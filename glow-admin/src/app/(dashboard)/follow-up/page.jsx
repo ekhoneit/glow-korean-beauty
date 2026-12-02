@@ -744,9 +744,16 @@ function FollowUpContent() {
                     task.nextFollowUpAt &&
                     new Date(task.nextFollowUpAt) < new Date() &&
                     !["Converted", "Archived", "Not Interested"].includes(task.status);
+                  // same IP + same device as another order (checked on the server)
+                  const duplicateOrders = Array.isArray(task.duplicateOrders) ? task.duplicateOrders : [];
+                  const isDuplicate = duplicateOrders.length > 0;
 
                   return (
-                    <tr key={task.id} className="hover:bg-gray-50/70 transition-colors">
+                    <tr
+                      key={task.id}
+                      className={`transition-colors ${isDuplicate ? "bg-amber-50 hover:bg-amber-100/70" : "hover:bg-gray-50/70"}`}
+                      title={isDuplicate ? `Possible duplicate: same IP and device as ${duplicateOrders.map((d) => "#" + d.orderNumber).join(", ")}` : undefined}
+                    >
                       {/* Customer Info */}
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="font-semibold text-gray-900">{task.customerName}</div>
@@ -780,6 +787,12 @@ function FollowUpContent() {
                             {task.deliverySuccessRate}% Delivery
                           </span>
                         </div>
+                        {isDuplicate && (
+                          <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-300 bg-amber-100 text-[10px] font-semibold text-amber-800 whitespace-nowrap">
+                            Same IP + device: {duplicateOrders.slice(0, 2).map((d) => `#${d.orderNumber}`).join(", ")}
+                            {duplicateOrders.length > 2 ? ` +${duplicateOrders.length - 2}` : ""}
+                          </div>
+                        )}
                       </td>
 
                       {/* Order / Cart Details */}

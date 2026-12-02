@@ -45,7 +45,8 @@ async function computeCustomerMetrics(phone, customerId) {
     0
   );
 
-  let badge = "Repeat";
+  // "Repeat" = the customer has ordered before (2+ orders, this one included)
+  let badge = orders.length >= 2 ? "Repeat" : "New";
   if (successRate < 60 && returnedOrCancelled >= 2) {
     badge = "High Return Risk";
   } else if (maxOrderVal >= 25000 || orders.length >= 3) {
@@ -53,6 +54,53 @@ async function computeCustomerMetrics(phone, customerId) {
   }
 
   return { badge, successRate };
+}
+
+// IP + device that checkout stores in the order note: "[IP: x]" / "[Device: y]"
+const readOrderFingerprint = (note) => {
+  const s = String(note || "");
+  const ip = (s.match(/\[IP: ([^\]\n]+)\]/) || [])[1]?.trim() || "";
+  const device = (s.match(/\[Device: ([^\]\n]+)\]/) || [])[1]?.trim() || "";
+  return ip.length > 2 && device.length > 10 ? { ip, device } : null;
+};
+
+/**
+ * For each task's order: other orders placed from the SAME IP and the SAME device
+ * within the store's duplicate-order window (Duplicate Orders settings, default 24h).
+ * Returns Map(orderId -> [{ id, orderNumber, customerName }]).
+ */
+async function findDuplicateOrders(orderIds) {
+  const result = new Map();
+  if (!orderIds.length) return result;
+  const [orders, settings] = await Promise.all([
+    prisma.onlineOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, note: true, createdAt: true } }),
+    prisma.storeSetting.findUnique({ where: { id: 1 }, select: { duplicateOrderWindowHours: true } }).catch(() => null),
+  ]);
+  const windowMs = Math.max(1, Number(settings?.duplicateOrderWindowHours) || 24) * 3600 * 1000;
+  const prints = orders.map((o) => ({ ...o, fp: readOrderFingerprint(o.note) })).filter((o) => o.fp);
+  if (!prints.length) return result;
+  const ips = [...new Set(prints.map((o) => o.fp.ip))];
+  const minTs = Math.min(...prints.map((o) => new Date(o.createdAt).getTime())) - windowMs;
+  const maxTs = Math.max(...prints.map((o) => new Date(o.createdAt).getTime())) + windowMs;
+  const candidates = await prisma.onlineOrder.findMany({
+    where: {
+      createdAt: { gte: new Date(minTs), lte: new Date(maxTs) },
+      OR: ips.map((ip) => ({ note: { contains: `[IP: ${ip}]` } })),
+    },
+    select: { id: true, orderNumber: true, note: true, createdAt: true, customer: { select: { fullName: true } } },
+  });
+  for (const o of prints) {
+    const t = new Date(o.createdAt).getTime();
+    const dups = candidates.filter((c) => {
+      if (c.id === o.id) return false;
+      const fp = readOrderFingerprint(c.note);
+      return fp && fp.ip === o.fp.ip && fp.device === o.fp.device && Math.abs(new Date(c.createdAt).getTime() - t) <= windowMs;
+    });
+    if (dups.length) {
+      result.set(o.id, dups.map((c) => ({ id: c.id, orderNumber: c.orderNumber, customerName: c.customer?.fullName || "" })));
+    }
+  }
+  return result;
 }
 
 // GET /api/follow-ups
@@ -159,9 +207,20 @@ exports.getFollowUps = async (req, res) => {
         .length,
     };
 
+    // same IP + same device as another order -> likely a duplicate order
+    let duplicates = new Map();
+    try {
+      duplicates = await findDuplicateOrders([...new Set(tasks.map((t) => t.orderId).filter(Boolean))]);
+    } catch (dupErr) {
+      console.warn("Duplicate order check failed:", dupErr.message);
+    }
+    const tasksWithDuplicates = tasks.map((t) =>
+      t.orderId && duplicates.has(t.orderId) ? { ...t, duplicateOrders: duplicates.get(t.orderId) } : t
+    );
+
     return res.json({
       success: true,
-      tasks,
+      tasks: tasksWithDuplicates,
       kpis: {
         todayScheduled,
         overdue,
@@ -283,6 +342,17 @@ const performFollowUpSync = async () => {
         where: { orderId: ord.id },
       });
 
+      if (exists && exists.status !== "Converted" && exists.status !== "Archived") {
+        // keep the history badge current (the customer may have ordered again since)
+        const fresh = await computeCustomerMetrics(phone, ord.customerId);
+        if (fresh.badge !== exists.customerHistoryBadge || fresh.successRate !== exists.deliverySuccessRate) {
+          await prisma.followUpTask.update({
+            where: { id: exists.id },
+            data: { customerHistoryBadge: fresh.badge, deliverySuccessRate: fresh.successRate },
+          });
+        }
+      }
+
       if (!exists) {
         const { badge, successRate } = await computeCustomerMetrics(
           phone,
@@ -334,6 +404,7 @@ const performFollowUpSync = async () => {
     return { createdCount, movedCount };
 };
 exports.performFollowUpSync = performFollowUpSync;
+exports.computeCustomerMetrics = computeCustomerMetrics;
 
 exports.syncFollowUps = async (req, res) => {
   try {

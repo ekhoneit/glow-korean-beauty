@@ -168,6 +168,9 @@ const createOrder = async (req, res) => {
                 // Extract exact client IP & User-Agent (matching BizMation style)
                 const currentUserAgent = (req.headers['user-agent'] || req.body.userAgent || '').trim();
                 const currentIp = (
+                    // behind Cloudflare the real visitor IP is in cf-connecting-ip (x-forwarded-for holds the edge IP)
+                    req.headers['cf-connecting-ip'] ||
+                    req.headers['true-client-ip'] ||
                     req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
                     req.headers['x-real-ip'] ||
                     req.socket?.remoteAddress ||
@@ -507,6 +510,9 @@ const createOrder = async (req, res) => {
 
             const clientUserAgent = (req.headers['user-agent'] || req.body.userAgent || '').trim();
             const clientIp = (
+                // behind Cloudflare the real visitor IP is in cf-connecting-ip (x-forwarded-for holds the edge IP)
+                req.headers['cf-connecting-ip'] ||
+                req.headers['true-client-ip'] ||
                 req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
                 req.headers['x-real-ip'] ||
                 req.socket?.remoteAddress ||
@@ -800,6 +806,8 @@ const createOrder = async (req, res) => {
                     },
                 });
             }
+            const { computeCustomerMetrics } = require('./followUpController');
+            const history = await computeCustomerMetrics(ordPhone, completeOrder.customerId);
             await prisma.followUpTask.create({
                 data: {
                     taskCode: `FU-${completeOrder.id}-PEN`,
@@ -809,8 +817,8 @@ const createOrder = async (req, res) => {
                     customerName: completeOrder.customer?.fullName || completeOrder.shippingAddress?.recipientName || "Customer",
                     customerPhone: ordPhone || "N/A",
                     customerEmail: completeOrder.customer?.email || null,
-                    customerHistoryBadge: "New",
-                    deliverySuccessRate: 100,
+                    customerHistoryBadge: history.badge,
+                    deliverySuccessRate: history.successRate,
                     orderId: completeOrder.id,
                     orderNumber: completeOrder.orderNumber,
                     cartItems: (completeOrder.orderItems || []).map((it) => ({

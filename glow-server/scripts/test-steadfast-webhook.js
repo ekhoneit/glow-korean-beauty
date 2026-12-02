@@ -350,11 +350,12 @@ async function cleanup() {
                     await prisma.product.update({ where: { id: product.id }, data: { quantity: { increment: created.stockTaken.get(id) || 0 } } });
                 }
             }
-            await prisma.followUpTask.deleteMany({ where: { orderId: { in: created.orders } } });
             await prisma.accountTransaction.deleteMany({ where: { orderId: { in: created.orders } } }).catch(() => {});
             await prisma.shipment.deleteMany({ where: { orderId: { in: created.orders } } });
             await prisma.orderItem.deleteMany({ where: { onlineOrderId: { in: created.orders } } });
             await prisma.onlineOrder.deleteMany({ where: { id: { in: created.orders } } });
+            // after the orders are gone, so a follow-up sync running meanwhile cannot leave tasks behind
+            await prisma.followUpTask.deleteMany({ where: { OR: [{ orderId: { in: created.orders } }, { customerName: 'Webhook Test' }] } });
         }
         if (created.customerId) await prisma.customer.delete({ where: { id: created.customerId } }).catch(() => {});
         if (product) {
