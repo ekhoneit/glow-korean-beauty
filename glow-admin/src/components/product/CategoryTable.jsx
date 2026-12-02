@@ -202,7 +202,7 @@ const CategoryTable = () => {
     if (isLoading) return <LoadingSpinner />
 
     return (
-        <div className="space-y-6 p-4 text-gray-900">
+        <div className="space-y-6 text-gray-900">
             {/* Header */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>

@@ -8,7 +8,8 @@ const {
     createOrder,
     getOrdersWithoutInvoice,
     trackOrderStatus,
-    recordAbandonedOrder
+    recordAbandonedOrder,
+    addOrderItems
 } = require('../controllers/onlineOrderController');
 const { authMiddleware } = require("../middlewares/authMiddleware");
 
@@ -21,6 +22,7 @@ router.post('/', createOrder);
 router.get('/', authMiddleware, getAllOrder);
 router.get('/:id', authMiddleware, getOrderById);
 router.patch('/:id', authMiddleware, updateOrder);
+router.post('/:id/add-items', authMiddleware, addOrderItems);
 router.delete('/:id', authMiddleware, deleteOrder);
 
 module.exports = router;

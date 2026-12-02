@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model AdminUser {
@@ -175,7 +176,7 @@ model Product {
   trackQuantity              Boolean   @default(false)
   preOrderMessage            String?
   images                     Json?
-  description                String?   @db.Text
+  description                String?
   taxType                    String?
   tax                        Float?
   discountType               String?
@@ -370,7 +371,7 @@ model OnlineOrder {
   grandTotal          Decimal          @db.Decimal(10, 2)
   paidAmount          Decimal?         @default(0) @db.Decimal(10, 2)
   dueAmount           Decimal?         @db.Decimal(10, 2)
-  note                String?          @db.Text
+  note                String?
   pointsEarned        Int?
   pointsRedeemed      Int?
   pointsRedeemedValue Decimal?         @db.Decimal(10, 2)
@@ -713,16 +714,16 @@ model BundleItem {
 }
 
 model ComboItem {
-  id              Int      @id @default(autoincrement())
-  comboProductId  Int
-  productId       Int
-  quantity        Int      @default(1)
-  sortOrder       Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id             Int      @id @default(autoincrement())
+  comboProductId Int
+  productId      Int
+  quantity       Int      @default(1)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  comboProduct    Product  @relation("ComboParent", fields: [comboProductId], references: [id], onDelete: Cascade)
-  product         Product  @relation("ComboComponent", fields: [productId], references: [id], onDelete: Cascade)
+  comboProduct Product @relation("ComboParent", fields: [comboProductId], references: [id], onDelete: Cascade)
+  product      Product @relation("ComboComponent", fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([comboProductId, productId])
   @@index([comboProductId])
@@ -794,7 +795,7 @@ model Hero {
   image     String
   link      String
   category  String
-  priority  Int     @default(0)
+  priority  Int    @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -808,9 +809,9 @@ model HeroSlider {
   image        String
   link         String?  // Button link e.g. "/product/..."
   categoryLink String?  // Optional browse categories link
+  priority     Int      @default(0)
   productId    Int?
   product      Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
-  priority     Int      @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1324,6 +1325,7 @@ model LandingPage {
   highlightsTitle       String?   @default("পণ্যটির আকর্ষণীয় ব্যবহার ও বৈশিষ্ট্য")
   highlights            Json?     // [{ title, image, desc }]
   reviews               Json?     // [{ name, rating, comment, date }]
+  relatedProductIds     Json?     // Array of related product IDs
   insideDhakaDelivery   Decimal?  @default(70.00) @db.Decimal(10, 2)
   outsideDhakaDelivery  Decimal?  @default(130.00) @db.Decimal(10, 2)
   offerPrice            Decimal?  @db.Decimal(10, 2) // Optional campaign special discount price
@@ -1331,7 +1333,6 @@ model LandingPage {
   fakeOrderCounter      Int?      @default(120) // Display count e.g. "১২০ জন ইতিমধ্যে অর্ডার করেছেন"
   themeColor            String?   @default("#F45116")
   template              String?   @default("default")
-  relatedProductIds     Json?     // Array of product IDs to show in "সম্পর্কিত অন্যান্য পণ্য" section e.g. [2, 5, 8]
   isPublished           Boolean   @default(true)
   viewsCount            Int       @default(0)
   createdAt             DateTime  @default(now())
@@ -1372,9 +1373,14 @@ model StoreSetting {
   duplicateOrderMessage       String?  @default("You recently placed an order. Our team is processing it. If you need to make changes, please contact us.")
 
   // Google Tag Manager (GTM)
-  // Google Tag Manager (GTM) & Meta Pixel
   gtmId                       String?  @default("")
   pixelId                     String?  @default("")
+  pixelTestEventCode          String?  @default("")
+
+  // Default delivery charges: used at checkout when the cart has more than one
+  // product, or the product has no delivery charge of its own
+  insideDhakaDeliveryCharge   Decimal  @default(80) @db.Decimal(10, 2)
+  outsideDhakaDeliveryCharge  Decimal  @default(150) @db.Decimal(10, 2)
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -1384,7 +1390,7 @@ model StoreSetting {
 
 
 // ==========================================
-// BETTER AUTH MODELS (Stored in 'herbalhub' schema)
+// BETTER AUTH MODELS (Stored in 'aurelle' schema)
 // ==========================================
 
 model User {
@@ -1445,4 +1451,48 @@ model Verification {
   updatedAt  DateTime @updatedAt
 
   @@map("verification")
+}
+
+model FollowUpTask {
+  id                  Int           @id @default(autoincrement())
+  taskCode            String        @unique
+  bucket              String        // ABANDONED_CART | PENDING_CONFIRMATION | CANCELLED_FAILED | REPEAT_REFILL | VIP_HIGH_VALUE
+  followUpType        String        // Abandoned Cart | Order Confirmation | Cancelled / Return Recovery | Repeat Sales | VIP Follow-up
+  customerId          Int?
+  customerName        String
+  customerPhone       String
+  customerEmail       String?
+  customerHistoryBadge String       @default("New") // New | Repeat | VIP | High Return Risk
+  deliverySuccessRate Float         @default(100)
+  orderId             Int?
+  orderNumber         String?
+  abandonedOrderId    Int?
+  cartItems           Json          @default("[]")
+  totalAmount         Float         @default(0)
+  orderDate           DateTime?
+  assignedAgentId     String?
+  assignedAgentName   String?
+  status              String        @default("Pending") // Pending | No Answer | Call Back Later | Converted | Not Interested | Archived
+  attemptCount        Int           @default(0)
+  maxAttempts         Int           @default(3)
+  nextFollowUpAt      DateTime?
+  lastContactedAt     DateTime?
+  convertedOrderId    Int?
+  recoveredRevenue    Float         @default(0)
+  notes               String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  logs                FollowUpLog[]
+}
+
+model FollowUpLog {
+  id             Int          @id @default(autoincrement())
+  followUpTaskId Int
+  followUpTask   FollowUpTask @relation(fields: [followUpTaskId], references: [id], onDelete: Cascade)
+  agentId        String?
+  agentName      String
+  disposition    String       // Phone Switched Off | Busy - Call Back | Price Issue | Delivery Charge Issue | No Answer | Confirmed | Not Interested | Other
+  note           String?
+  nextFollowUpAt DateTime?
+  createdAt      DateTime     @default(now())
 }

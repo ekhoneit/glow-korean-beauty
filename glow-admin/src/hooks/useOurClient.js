@@ -2,6 +2,10 @@
 import { fetcher, getAuthHeader } from "@/utils/authHeader";
 import useSWR from 'swr';
 
+// Stable fallbacks: a fresh [] / {} on every render makes effects that depend on
+// these values re-run forever ("Maximum update depth exceeded").
+const EMPTY_ARRAY = [];
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 // Hook for fetching all clients
@@ -12,7 +16,7 @@ export const useClients = (filters = {}) => {
     const { data, error, isLoading, mutate } = useSWR(url, fetcher);
 
     return {
-        clients: data || [],
+        clients: data || EMPTY_ARRAY,
         error,
         isLoading,
         mutate

@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import DateRangeSelect, { inCustomRange } from "@/components/ui/DateRangeSelect";
 
 import {
   ShoppingCart,
@@ -65,6 +66,14 @@ import {
   useOrders,
 } from "@/lib/dataFetch";
 import { useAdminUsers } from "@/hooks/useRBAC";
+
+const PERIOD_OPTIONS = [
+  { value: "all", label: "All-Time" },
+  { value: "today", label: "Today" },
+  { value: "yesterday", label: "Yesterday" },
+  { value: "weekly", label: "Last 7 Days" },
+  { value: "monthly", label: "Last 30 Days" },
+];
 
 export const ORDER_STATUS_CONFIG = {
   Pending: { label: "Pending", bg: "bg-amber-50 text-amber-700 ring-amber-600/20", chart: "#f59e0b", icon: Clock },
@@ -139,12 +148,16 @@ export const isSalesMetricStatus = (status) => {
 export default function Dashboard() {
   const { data: dashboardData, isLoading: summaryLoading } = useDashboardSummary();
   const [ordersByHourPeriod, setOrdersByHourPeriod] = useState("all");
+  const [ordersByHourRange, setOrdersByHourRange] = useState({ start: "", end: "" });
   const [revenueTrendPeriod, setRevenueTrendPeriod] = useState("monthly");
   const [orderTrendsMonths, setOrderTrendsMonths] = useState(6);
   const [cityPeriod, setCityPeriod] = useState("all");
   const [ratioPeriod, setRatioPeriod] = useState("all");
+  const [ratioRange, setRatioRange] = useState({ start: "", end: "" });
   const [statsPeriod, setStatsPeriod] = useState("all");
+  const [statsRange, setStatsRange] = useState({ start: "", end: "" });
   const [topProductsPeriod, setTopProductsPeriod] = useState("all");
+  const [topProductsRange, setTopProductsRange] = useState({ start: "", end: "" });
   const [courierPeriod, setCourierPeriod] = useState("all");
   const [courierStartDate, setCourierStartDate] = useState("");
   const [courierEndDate, setCourierEndDate] = useState("");
@@ -213,6 +226,7 @@ export default function Dashboard() {
         if (statsPeriod === "yesterday" && (date < yesterdayStart || date >= todayStart)) return;
         if (statsPeriod === "weekly" && date < weekAgo) return;
         if (statsPeriod === "monthly" && date < monthAgo) return;
+        if (statsPeriod === "custom" && !inCustomRange(date, statsRange)) return;
 
         totalRevenue += parseFloat(o.grandTotal || 0);
         orderCount++;
@@ -232,7 +246,7 @@ export default function Dashboard() {
       activeCustomers,
       conversionRate
     };
-  }, [allOrders, statsPeriod]);
+  }, [allOrders, statsPeriod, statsRange]);
 
   const filteredTopProducts = useMemo(() => {
     const productLookup = new Map();
@@ -262,6 +276,7 @@ export default function Dashboard() {
           if (topProductsPeriod === "yesterday" && (date < yesterdayStart || date >= todayStart)) return;
           if (topProductsPeriod === "weekly" && date < weekAgo) return;
           if (topProductsPeriod === "monthly" && date < monthAgo) return;
+          if (topProductsPeriod === "custom" && !inCustomRange(date, topProductsRange)) return;
 
           o.orderItems?.forEach(item => {
             const pid = item.productId || item.product?.id;
@@ -336,7 +351,7 @@ export default function Dashboard() {
     }
 
     return [];
-  }, [allOrders, dashboardData, topProductsPeriod, products]);
+  }, [allOrders, dashboardData, topProductsPeriod, topProductsRange, products]);
 
   const totalCityRevenue = useMemo(() => {
     return revenueByCity.reduce((sum, item) => sum + item.value, 0);
@@ -372,6 +387,7 @@ export default function Dashboard() {
         if (ordersByHourPeriod === "yesterday" && (date < yesterdayStart || date >= todayStart)) return;
         if (ordersByHourPeriod === "weekly" && date < weekAgo) return;
         if (ordersByHourPeriod === "monthly" && date < monthAgo) return;
+        if (ordersByHourPeriod === "custom" && !inCustomRange(date, ordersByHourRange)) return;
 
         const hour = date.getHours();
         if (hour >= 0 && hour < 24) {
@@ -383,7 +399,7 @@ export default function Dashboard() {
     });
 
     return hours;
-  }, [allOrders, ordersByHourPeriod]);
+  }, [allOrders, ordersByHourPeriod, ordersByHourRange]);
 
   const revenueTrendData = useMemo(() => {
     if (!dashboardData) return [];
@@ -674,6 +690,7 @@ export default function Dashboard() {
           if (ratioPeriod === "yesterday" && (date < yesterdayStart || date >= todayStart)) return;
           if (ratioPeriod === "weekly" && date < weekAgo) return;
           if (ratioPeriod === "monthly" && date < monthAgo) return;
+          if (ratioPeriod === "custom" && !inCustomRange(date, ratioRange)) return;
 
           const status = normalizeOrderStatus(o.status || "Pending");
           counts[status] = (counts[status] || 0) + 1;
@@ -702,7 +719,7 @@ export default function Dashboard() {
         color: details.chart
       };
     }).filter(item => item.count > 0);
-  }, [allOrders, dashboardData, ratioPeriod]);
+  }, [allOrders, dashboardData, ratioPeriod, ratioRange]);
 
   // Prepare courier operations and financial summary with date range filter
   const courierStats = useMemo(() => {
@@ -887,7 +904,10 @@ export default function Dashboard() {
     });
   }, [dashboardData?.orderStatusCounts, allOrders]);
 
-  const isInitialLoading = (ordersLoading && (!allOrders || allOrders.length === 0)) && summaryLoading;
+  // Keep the skeleton until BOTH sources have data — otherwise KPI cards flash ৳0 / 0 Order(s)
+  const isInitialLoading =
+    (ordersLoading && (!allOrders || allOrders.length === 0)) ||
+    (summaryLoading && !dashboardData);
 
   const summary = useMemo(() => {
     const rawSummary = dashboardData?.summary || {};
@@ -1180,10 +1200,10 @@ export default function Dashboard() {
           {/* Sales Performance Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             {/* Today Orders */}
-            <div className="rounded-2xl p-5 border border-blue-200/50 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-blue-100/90 via-blue-50/50 to-blue-200/60 transition-all hover:shadow-md h-[135px]">
+            <div className="rounded-lg p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[135px]">
               <div className="flex items-center justify-between">
                 <h4 className="text-xl font-bold text-slate-800">৳{orderStats.today.val.toLocaleString()}</h4>
-                <div className="p-2 bg-white/90 text-blue-600 rounded-full shadow-xs">
+                <div className="p-2 bg-blue-50 text-blue-600 rounded-md">
                   <ShoppingCart className="w-4 h-4" />
                 </div>
               </div>
@@ -1194,10 +1214,10 @@ export default function Dashboard() {
             </div>
 
             {/* Yesterday Orders */}
-            <div className="rounded-2xl p-5 border border-emerald-200/50 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-emerald-100/90 via-emerald-50/50 to-emerald-200/60 transition-all hover:shadow-md h-[135px]">
+            <div className="rounded-lg p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[135px]">
               <div className="flex items-center justify-between">
                 <h4 className="text-xl font-bold text-slate-800">৳{orderStats.yesterday.val.toLocaleString()}</h4>
-                <div className="p-2 bg-white/90 text-emerald-600 rounded-full shadow-xs">
+                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-md">
                   <RotateCcw className="w-4 h-4" />
                 </div>
               </div>
@@ -1208,10 +1228,10 @@ export default function Dashboard() {
             </div>
 
             {/* This Month */}
-            <div className="rounded-2xl p-5 border border-rose-200/50 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-rose-100/90 via-rose-50/50 to-purple-200/60 transition-all hover:shadow-md h-[135px]">
+            <div className="rounded-lg p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[135px]">
               <div className="flex items-center justify-between">
                 <h4 className="text-xl font-bold text-slate-800">৳{orderStats.thisMonth.val.toLocaleString()}</h4>
-                <div className="p-2 bg-white/90 text-rose-600 rounded-full shadow-xs">
+                <div className="p-2 bg-rose-50 text-rose-600 rounded-md">
                   <Tag className="w-4 h-4" />
                 </div>
               </div>
@@ -1222,10 +1242,10 @@ export default function Dashboard() {
             </div>
 
             {/* Last Month */}
-            <div className="rounded-2xl p-5 border border-cyan-200/50 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-cyan-100/90 via-cyan-50/50 to-teal-200/60 transition-all hover:shadow-md h-[135px]">
+            <div className="rounded-lg p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[135px]">
               <div className="flex items-center justify-between">
                 <h4 className="text-xl font-bold text-slate-800">৳{orderStats.lastMonth.val.toLocaleString()}</h4>
-                <div className="p-2 bg-white/90 text-cyan-600 rounded-full shadow-xs">
+                <div className="p-2 bg-cyan-50 text-cyan-600 rounded-md">
                   <Clock className="w-4 h-4" />
                 </div>
               </div>
@@ -1236,10 +1256,10 @@ export default function Dashboard() {
             </div>
 
             {/* All-Time Sales */}
-            <div className="rounded-2xl p-5 border border-purple-200/50 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-purple-100/90 via-purple-50/50 to-pink-200/60 transition-all hover:shadow-md h-[135px]">
+            <div className="rounded-lg p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[135px]">
               <div className="flex items-center justify-between">
                 <h4 className="text-xl font-bold text-slate-800">৳{orderStats.allTime.val.toLocaleString()}</h4>
-                <div className="p-2 bg-white/90 text-purple-600 rounded-full shadow-xs">
+                <div className="p-2 bg-purple-50 text-purple-600 rounded-md">
                   <TrendingUp className="w-4 h-4" />
                 </div>
               </div>
@@ -1270,10 +1290,10 @@ export default function Dashboard() {
           {/* Delivered Revenue KPI Cards Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
             {/* This Week Revenue */}
-            <div className="rounded-2xl p-5 border border-emerald-200/60 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-emerald-100/90 via-emerald-50/50 to-teal-200/60 transition-all hover:shadow-md h-[135px]">
+            <div className="rounded-lg p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[135px]">
               <div className="flex items-center justify-between">
                 <h4 className="text-xl font-bold text-slate-800">৳{revenueStats.thisWeek.val.toLocaleString()}</h4>
-                <div className="p-2 bg-white/90 text-emerald-600 rounded-full shadow-xs">
+                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-md">
                   <CalendarClock className="w-4 h-4" />
                 </div>
               </div>
@@ -1284,10 +1304,10 @@ export default function Dashboard() {
             </div>
 
             {/* This Month Revenue */}
-            <div className="rounded-2xl p-5 border border-teal-200/60 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-teal-100/90 via-teal-50/50 to-cyan-200/60 transition-all hover:shadow-md h-[135px]">
+            <div className="rounded-lg p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[135px]">
               <div className="flex items-center justify-between">
                 <h4 className="text-xl font-bold text-slate-800">৳{revenueStats.thisMonth.val.toLocaleString()}</h4>
-                <div className="p-2 bg-white/90 text-teal-600 rounded-full shadow-xs">
+                <div className="p-2 bg-teal-50 text-teal-600 rounded-md">
                   <DollarSign className="w-4 h-4" />
                 </div>
               </div>
@@ -1298,10 +1318,10 @@ export default function Dashboard() {
             </div>
 
             {/* Last Month Revenue */}
-            <div className="rounded-2xl p-5 border border-sky-200/60 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-sky-100/90 via-sky-50/50 to-blue-200/60 transition-all hover:shadow-md h-[135px]">
+            <div className="rounded-lg p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[135px]">
               <div className="flex items-center justify-between">
                 <h4 className="text-xl font-bold text-slate-800">৳{revenueStats.lastMonth.val.toLocaleString()}</h4>
-                <div className="p-2 bg-white/90 text-sky-600 rounded-full shadow-xs">
+                <div className="p-2 bg-sky-50 text-sky-600 rounded-md">
                   <Clock className="w-4 h-4" />
                 </div>
               </div>
@@ -1312,10 +1332,10 @@ export default function Dashboard() {
             </div>
 
             {/* This Year Revenue */}
-            <div className="rounded-2xl p-5 border border-indigo-200/60 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-indigo-100/90 via-indigo-50/50 to-purple-200/60 transition-all hover:shadow-md h-[135px]">
+            <div className="rounded-lg p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[135px]">
               <div className="flex items-center justify-between">
                 <h4 className="text-xl font-bold text-slate-800">৳{revenueStats.thisYear.val.toLocaleString()}</h4>
-                <div className="p-2 bg-white/90 text-indigo-600 rounded-full shadow-xs">
+                <div className="p-2 bg-indigo-50 text-indigo-600 rounded-md">
                   <TrendingUp className="w-4 h-4" />
                 </div>
               </div>
@@ -1326,10 +1346,10 @@ export default function Dashboard() {
             </div>
 
             {/* All-Time Revenue */}
-            <div className="rounded-2xl p-5 border border-amber-200/60 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-amber-100/90 via-emerald-50/50 to-emerald-200/60 transition-all hover:shadow-md h-[135px]">
+            <div className="rounded-lg p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[135px]">
               <div className="flex items-center justify-between">
                 <h4 className="text-xl font-bold text-slate-800">৳{revenueStats.allTime.val.toLocaleString()}</h4>
-                <div className="p-2 bg-white/90 text-amber-600 rounded-full shadow-xs">
+                <div className="p-2 bg-amber-50 text-amber-600 rounded-md">
                   <Award className="w-4 h-4" />
                 </div>
               </div>
@@ -1415,7 +1435,7 @@ export default function Dashboard() {
           </div>
 
           {/* Courier Operations & Financial Summary */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-6">
+          <div className="bg-white rounded-lg p-6 border border-slate-200 shadow-xs space-y-6">
             {/* Section Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
               <div>
@@ -1537,7 +1557,7 @@ export default function Dashboard() {
               <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Courier Financial Performance (COD)</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* KPI 1: Total Booked Courier COD */}
-                <div className="rounded-xl p-4 border border-indigo-200/70 bg-gradient-to-tr from-indigo-50/70 to-blue-50/30 shadow-xs flex flex-col justify-between">
+                <div className="rounded-lg p-4 border border-slate-200 bg-white shadow-xs flex flex-col justify-between">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-600">Total Booked COD</span>
                     <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
@@ -1555,7 +1575,7 @@ export default function Dashboard() {
                 </div>
 
                 {/* KPI 2: Collected / Realized COD */}
-                <div className="rounded-xl p-4 border border-emerald-200/70 bg-gradient-to-tr from-emerald-50/70 to-teal-50/30 shadow-xs flex flex-col justify-between">
+                <div className="rounded-lg p-4 border border-slate-200 bg-white shadow-xs flex flex-col justify-between">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-600">Collected / Realized COD</span>
                     <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
@@ -1578,7 +1598,7 @@ export default function Dashboard() {
                 </div>
 
                 {/* KPI 3: In-Transit / Pending COD */}
-                <div className="rounded-xl p-4 border border-amber-200/70 bg-gradient-to-tr from-amber-50/70 to-orange-50/30 shadow-xs flex flex-col justify-between">
+                <div className="rounded-lg p-4 border border-slate-200 bg-white shadow-xs flex flex-col justify-between">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-600">Pending / In-Transit COD</span>
                     <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
@@ -1601,7 +1621,7 @@ export default function Dashboard() {
                 </div>
 
                 {/* KPI 4: Returned COD (Stock Restored) */}
-                <div className="rounded-xl p-4 border border-rose-200/70 bg-gradient-to-tr from-rose-50/70 to-pink-50/30 shadow-xs flex flex-col justify-between">
+                <div className="rounded-lg p-4 border border-slate-200 bg-white shadow-xs flex flex-col justify-between">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-600">Returned COD Value</span>
                     <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
@@ -1931,17 +1951,7 @@ export default function Dashboard() {
                   <h3 className="text-base font-semibold text-slate-900">Orders by Hour</h3>
                   <p className="text-xs text-slate-500">Order traffic peak time analysis throughout the day</p>
                 </div>
-                <select
-                  value={ordersByHourPeriod}
-                  onChange={(e) => setOrdersByHourPeriod(e.target.value)}
-                  className="text-xs font-semibold px-2 py-1.5 bg-slate-50 border border-slate-200 text-slate-600 rounded focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-                >
-                  <option value="all">All-Time</option>
-                  <option value="today">Today</option>
-                  <option value="yesterday">Yesterday</option>
-                  <option value="weekly">Last 7 Days</option>
-                  <option value="monthly">Last 30 Days</option>
-                </select>
+                <DateRangeSelect value={ordersByHourPeriod} onChange={setOrdersByHourPeriod} range={ordersByHourRange} onRangeChange={setOrdersByHourRange} options={PERIOD_OPTIONS} className="text-xs font-semibold px-2 py-1.5 bg-slate-50 border border-slate-200 text-slate-600 rounded focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer" />
               </div>
               <ResponsiveContainer width="100%" height={260}>
                 <AreaChart data={ordersByHour} margin={{ top: 10, right: 20, left: -20, bottom: 0 }}>
@@ -2012,17 +2022,7 @@ export default function Dashboard() {
             <div className="lg:col-span-2 bg-white rounded-xl p-6 border border-slate-200/80 shadow-xs">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-base font-semibold text-slate-900">Order Ratio Distribution</h3>
-                <select
-                  value={ratioPeriod}
-                  onChange={(e) => setRatioPeriod(e.target.value)}
-                  className="text-xs font-semibold px-2 py-1.5 bg-slate-50 border border-slate-200 text-slate-600 rounded focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-                >
-                  <option value="all">All-Time</option>
-                  <option value="today">Today</option>
-                  <option value="yesterday">Yesterday</option>
-                  <option value="weekly">Last 7 Days</option>
-                  <option value="monthly">Last 30 Days</option>
-                </select>
+                <DateRangeSelect value={ratioPeriod} onChange={setRatioPeriod} range={ratioRange} onRangeChange={setRatioRange} options={PERIOD_OPTIONS} className="text-xs font-semibold px-2 py-1.5 bg-slate-50 border border-slate-200 text-slate-600 rounded focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer" />
               </div>
               <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
                 <div className="w-52 h-52 flex-shrink-0">
@@ -2069,17 +2069,7 @@ export default function Dashboard() {
             <div className="bg-white rounded-xl p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-semibold text-slate-900">Key Statistics</h3>
-                <select
-                  value={statsPeriod}
-                  onChange={(e) => setStatsPeriod(e.target.value)}
-                  className="text-xs font-semibold px-2 py-1 bg-slate-50 border border-slate-200 text-slate-600 rounded focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-                >
-                  <option value="all">All-Time</option>
-                  <option value="today">Today</option>
-                  <option value="yesterday">Yesterday</option>
-                  <option value="weekly">Last 7 Days</option>
-                  <option value="monthly">Last 30 Days</option>
-                </select>
+                <DateRangeSelect value={statsPeriod} onChange={setStatsPeriod} range={statsRange} onRangeChange={setStatsRange} options={PERIOD_OPTIONS} className="text-xs font-semibold px-2 py-1 bg-slate-50 border border-slate-200 text-slate-600 rounded focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer" />
               </div>
               <div className="space-y-3">
                 <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200/60 flex items-center justify-between">
@@ -2161,17 +2151,7 @@ export default function Dashboard() {
                     <h3 className="text-base font-semibold text-slate-900">Top Products</h3>
                     <p className="text-xs text-slate-500">Highest grossing items</p>
                   </div>
-                  <select
-                    value={topProductsPeriod}
-                    onChange={(e) => setTopProductsPeriod(e.target.value)}
-                    className="text-xs font-semibold px-2.5 py-1 bg-slate-50 border border-slate-200 text-slate-600 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-2xs"
-                  >
-                    <option value="all">All-Time</option>
-                    <option value="today">Today</option>
-                    <option value="yesterday">Yesterday</option>
-                    <option value="weekly">Last 7 Days</option>
-                    <option value="monthly">Last 30 Days</option>
-                  </select>
+                  <DateRangeSelect value={topProductsPeriod} onChange={setTopProductsPeriod} range={topProductsRange} onRangeChange={setTopProductsRange} options={PERIOD_OPTIONS} className="text-xs font-semibold px-2.5 py-1 bg-slate-50 border border-slate-200 text-slate-600 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-2xs" />
                 </div>
                 <div className="space-y-2.5">
                   {filteredTopProducts.length > 0 ? (

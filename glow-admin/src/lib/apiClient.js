@@ -1,7 +1,11 @@
 
 import { clearSession, notifyAuthChange, isTokenExpired, refreshToken } from './auth-helpers';
+import { handleDemoApi, isDemoMode } from './demoApi';
 
 export async function apiClient(endpoint, options = {}) {
+    if (isDemoMode()) {
+        return handleDemoApi(endpoint, options);
+    }
     const baseURL = process.env.NEXT_PUBLIC_API_URL;
 
     let token =

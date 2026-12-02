@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
+import { prefetchFollowUps } from "@/hooks/useFollowUps";
 import Topbar from "@/components/shared/Topbar";
 import Sidebar from "@/components/shared/Sidebar";
 import { AuthProvider } from "@/context/AuthContext";
@@ -11,6 +12,12 @@ const Layout = ({ children }) => {
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+    // Warm Follow-up data in the background so the page opens without a skeleton
+    useEffect(() => {
+        const t = setTimeout(prefetchFollowUps, 300);
+        return () => clearTimeout(t);
+    }, []);
 
     const toggleSidebar = useCallback(() => {
         setSidebarCollapsed(prev => !prev);
@@ -43,7 +50,7 @@ const Layout = ({ children }) => {
                 onCloseMobile={closeMobileSidebar}
             />
             <div
-                className={`transition-all duration-300 ${sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-72'
+                className={`transition-all duration-300 ${sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
                     }`}
                 onClick={closeUserMenu}>
                 <Topbar
@@ -55,7 +62,7 @@ const Layout = ({ children }) => {
                 />
 
                 <AuthProvider>
-                    <main className="py-6 px-4 sm:px-6 lg:px-8 text-gray-800">
+                    <main className="admin-main py-5 sm:py-6 px-3 sm:px-6 lg:px-8 text-slate-800 max-w-[1600px] mx-auto w-full">
                         {children}
                     </main>
                 </AuthProvider>

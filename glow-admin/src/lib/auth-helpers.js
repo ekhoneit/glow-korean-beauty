@@ -44,9 +44,54 @@ export function clearSession() {
         localStorage.removeItem('supabase_access_token');
         localStorage.removeItem('supabase_refresh_token');
         localStorage.removeItem('supabase_user');
+        localStorage.removeItem('admin_session_expires_at');
+        // cached admin profile + cached API data belong to this session only
+        localStorage.removeItem('vg_admin_profile');
+        localStorage.removeItem('vg_swr_cache_v1');
+        localStorage.removeItem('vg_followups_cache_v1');
         sessionStorage.clear();
+        window.dispatchEvent(new Event('vg-cache-purge'));
     }
     cachedUser = null;
+}
+
+// ---- Per-account cache safety ----
+// Every cache is tagged with the signed-in account. A different account (or no
+// account) never sees another person's cached menu, permissions or data.
+export function currentSessionOwner() {
+    try {
+        const u = JSON.parse(localStorage.getItem('supabase_user') || 'null');
+        return (u?.email || u?.id || '').toLowerCase() || null;
+    } catch {
+        return null;
+    }
+}
+export function readOwnedProfileCache() {
+    try {
+        const raw = JSON.parse(localStorage.getItem('vg_admin_profile') || 'null');
+        const owner = currentSessionOwner();
+        return raw && owner && raw.owner === owner ? raw.profile : null;
+    } catch {
+        return null;
+    }
+}
+export function purgeAccountCaches() {
+    try {
+        localStorage.removeItem('vg_admin_profile');
+        localStorage.removeItem('vg_swr_cache_v1');
+        localStorage.removeItem('vg_followups_cache_v1');
+    } catch {}
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('vg-cache-purge'));
+}
+
+// Last known user from this browser session — used when the API is briefly unreachable
+function readStoredUser() {
+    try {
+        const raw = localStorage.getItem('supabase_user');
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
 }
 
 
@@ -91,9 +136,12 @@ export async function verifyOtp(email, otp, isPasswordReset = false) {
         });
 
         if (response.data.success && response.data.data.session) {
-            // Store session in localStorage
+            // New sign-in: drop anything cached for the previous account first
+            purgeAccountCaches();
+            // Store session in localStorage (30-minute session)
             localStorage.setItem('supabase_access_token', response.data.data.session.access_token);
             localStorage.setItem('supabase_refresh_token', response.data.data.session.refresh_token);
+            localStorage.setItem('admin_session_expires_at', String(Date.now() + 30 * 60 * 1000));
 
             // Store user data
             localStorage.setItem('supabase_user', JSON.stringify(response.data.data.user));
@@ -119,9 +167,12 @@ export async function login(email, password) {
         });
 
         if (response.data.success && response.data.data.session) {
-            // Store session in localStorage
+            // New sign-in: drop anything cached for the previous account first
+            purgeAccountCaches();
+            // Store session in localStorage (30-minute session)
             localStorage.setItem('supabase_access_token', response.data.data.session.access_token);
             localStorage.setItem('supabase_refresh_token', response.data.data.session.refresh_token);
+            localStorage.setItem('admin_session_expires_at', String(Date.now() + 30 * 60 * 1000));
 
             // Store user data
             localStorage.setItem('supabase_user', JSON.stringify(response.data.data.user));
@@ -246,8 +297,11 @@ export async function getCurrentUser() {
         if (error.response?.status === 401) {
             clearSession();
             notifyAuthChange();
+            return null;
         }
-        return null;
+        // Network blip / server 5xx: keep the admin signed in with the stored user.
+        // Every API call is still verified server-side with the token.
+        return readStoredUser();
     }
 }
 
@@ -279,11 +333,18 @@ export async function refreshToken() {
 }
 
 
-// Check if user is authenticated
+// Check if user is authenticated (30-minute localStorage session)
 export function isAuthenticated() {
+    if (typeof window === 'undefined') return false;
     const token = localStorage.getItem('supabase_access_token');
     const user = localStorage.getItem('supabase_user');
-    return !!(token && user);
+    if (!token || !user) return false;
+    const expiresAt = localStorage.getItem('admin_session_expires_at');
+    if (expiresAt && Date.now() > Number(expiresAt)) {
+        clearSession();
+        return false;
+    }
+    return true;
 }
 
 
@@ -324,14 +385,16 @@ export async function getCurrentAdminProfile() {
             },
         });
 
+        try { localStorage.setItem('vg_admin_profile', JSON.stringify({ owner: currentSessionOwner(), profile: res.data })); } catch {}
         return res.data;
 
     } catch (error) {
         if (error.response?.status === 401) {
             clearSession();
             notifyAuthChange();
+            return null;
         }
-
-        return null;
+        // Transient failure: keep the last known permissions instead of hiding the whole menu
+        return readOwnedProfileCache();
     }
 }

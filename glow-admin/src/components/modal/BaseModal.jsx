@@ -24,7 +24,7 @@ const BaseModal = ({ isOpen, onClose, title, children, size = '2xl', zIndex = 'z
                 <div className={`fixed inset-0 ${zIndex} overflow-y-auto flex items-center justify-center p-3 sm:p-4 md:p-6`}>
                     {/* Backdrop */}
                     <motion.div
-                        className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+                        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px]"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
@@ -34,7 +34,7 @@ const BaseModal = ({ isOpen, onClose, title, children, size = '2xl', zIndex = 'z
 
                     {/* Modal Window */}
                     <motion.div
-                        className={`relative w-full ${sizeMap[size] || sizeMap['2xl']} bg-white rounded shadow-2xl p-6 flex flex-col max-h-[90vh] overflow-y-auto border border-gray-200 z-10`}
+                        className={`relative w-full ${sizeMap[size] || sizeMap['2xl']} bg-white rounded-xl shadow-2xl p-5 sm:p-6 flex flex-col max-h-[90vh] overflow-y-auto border border-slate-200 z-10`}
                         initial={{ scale: 0.96, opacity: 0, y: 8 }}
                         animate={{ scale: 1, opacity: 1, y: 0 }}
                         exit={{ scale: 0.96, opacity: 0, y: 8 }}
@@ -44,11 +44,11 @@ const BaseModal = ({ isOpen, onClose, title, children, size = '2xl', zIndex = 'z
                         <button
                             type="button"
                             onClick={onClose}
-                            className="absolute top-4 right-4 text-gray-500 hover:text-gray-800 transition cursor-pointer p-1 rounded-md hover:bg-gray-100 z-20"
+                            className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer p-1.5 rounded-md hover:bg-slate-100 z-20"
                         >
                             <X className="w-5 h-5" />
                         </button>
-                        {title && <h2 className="text-xl font-semibold mb-4 font-exo text-gray-900 pr-8">{title}</h2>}
+                        {title && <h2 className="text-lg font-semibold text-slate-900 pr-10 pb-3.5 mb-5 border-b border-slate-100">{title}</h2>}
                         {children}
                     </motion.div>
                 </div>

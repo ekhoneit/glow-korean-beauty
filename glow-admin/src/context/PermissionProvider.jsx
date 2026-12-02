@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { getCurrentAdminProfile } from "@/lib/auth-helpers";
+import { getCurrentAdminProfile, readOwnedProfileCache } from "@/lib/auth-helpers";
 
 const PermissionContext = createContext(null);
 
@@ -32,9 +32,23 @@ export const PermissionProvider = ({ children }) => {
 
     const loadUser = useCallback(async () => {
         try {
-            setLoading(true);
+            // Show the last known menu/permissions instantly, then refresh in the background
+            let hadCache = false;
+            try {
+                const cached = typeof window !== 'undefined' && readOwnedProfileCache();
+                const token = typeof window !== 'undefined' && localStorage.getItem('supabase_access_token');
+                if (cached && token) {
+                    const data = cached;
+                    setUser(data);
+                    setPermissions(normalizePermissions(data));
+                    setLoading(false);
+                    hadCache = true;
+                }
+            } catch {}
+            if (!hadCache) setLoading(true);
 
-            const currentUser = await getCurrentAdminProfile();
+            const fetched = await getCurrentAdminProfile();
+            const currentUser = fetched?.data || fetched;
 
             if (!currentUser) {
                 setUser(null);
@@ -77,37 +91,44 @@ export const PermissionProvider = ({ children }) => {
             const roleName = user?.role?.name?.toLowerCase() || '';
             if (
                 roleName === 'super admin' ||
-                roleName === 'admin' ||
                 roleName === 'system_admin' ||
                 roleName === 'super_admin' ||
+                roleName === 'admin' ||
                 roleName.includes('admin')
             ) {
                 return true;
             }
-            if (permissions.includes(slug)) return true;
-            if ((slug === 'stock_adjustment.update_stock' || slug === 'manage_stock.update') && permissions.includes('product.update')) {
-                return true;
+            const checkSingle = (s) => {
+                if (!s) return true;
+                if (permissions.includes(s)) return true;
+                if ((s === 'stock_adjustment.update_stock' || s === 'manage_stock.update') && permissions.includes('product.update')) {
+                    return true;
+                }
+                if ((s === 'stock_adjustment.view' || s === 'manage_stock.view') && permissions.includes('product.view')) {
+                    return true;
+                }
+                // Fallback for collection permissions if not explicitly defined in DB
+                if (s === 'collection.view' && (permissions.includes('product.view') || permissions.includes('category.view'))) {
+                    return true;
+                }
+                if (s === 'collection.create' && (permissions.includes('product.create') || permissions.includes('category.create'))) {
+                    return true;
+                }
+                if (s === 'collection.update' && (permissions.includes('product.update') || permissions.includes('category.update'))) {
+                    return true;
+                }
+                if (s === 'collection.delete' && (permissions.includes('product.delete') || permissions.includes('category.delete'))) {
+                    return true;
+                }
+                if (s === 'collection.status_update' && (permissions.includes('status_update') || permissions.includes('product.update') || permissions.includes('category.update'))) {
+                    return true;
+                }
+                return false;
+            };
+            if (Array.isArray(slug)) {
+                return slug.some(checkSingle);
             }
-            if ((slug === 'stock_adjustment.view' || slug === 'manage_stock.view') && permissions.includes('product.view')) {
-                return true;
-            }
-            // Fallback for collection permissions if not explicitly defined in DB
-            if (slug === 'collection.view' && (permissions.includes('product.view') || permissions.includes('category.view'))) {
-                return true;
-            }
-            if (slug === 'collection.create' && (permissions.includes('product.create') || permissions.includes('category.create'))) {
-                return true;
-            }
-            if (slug === 'collection.update' && (permissions.includes('product.update') || permissions.includes('category.update'))) {
-                return true;
-            }
-            if (slug === 'collection.delete' && (permissions.includes('product.delete') || permissions.includes('category.delete'))) {
-                return true;
-            }
-            if (slug === 'collection.status_update' && (permissions.includes('status_update') || permissions.includes('product.update') || permissions.includes('category.update'))) {
-                return true;
-            }
-            return false;
+            return checkSingle(slug);
         },
         [permissions, user]
     );

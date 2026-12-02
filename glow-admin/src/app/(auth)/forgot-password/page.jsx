@@ -49,7 +49,7 @@ const ForgotPassword = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA] p-4">
-      <div className="bg-white rounded-2xl shadow-[0_8px_30px_rgb(16,45,80,0.08)] border border-gray-100 p-8 md:p-10 max-w-md w-full">
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8 md:p-10 max-w-md w-full">
         <div className="text-center mb-8">
           <h1 className="text-2xl md:text-3xl font-bold text-[#102D50] mb-2 font-inter">
             Forgot Password?
@@ -77,7 +77,7 @@ const ForgotPassword = () => {
               type="email"
               placeholder="admin@glowkoreanbeautybd.com"
               disabled={isLoading}
-              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#D48B80]/30 focus:border-[#D48B80] transition text-[#102D50]"
+              className="w-full px-4 py-2.5 rounded-lg border border-gray-200 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition text-[#102D50]"
             />
             {errors.email && (
               <p className="mt-1.5 text-xs text-red-500 font-medium">
@@ -90,7 +90,7 @@ const ForgotPassword = () => {
           <button
             type="submit"
             disabled={isLoading}
-            className="bg-[#D48B80] hover:bg-[#BF756A] px-4 py-3 text-white w-full cursor-pointer font-semibold rounded-xl transition duration-200 shadow-md shadow-[#D48B80]/20 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="bg-primary hover:bg-primary-hover px-4 py-3 text-white w-full cursor-pointer font-semibold rounded-xl transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isLoading ? "Sending..." : "Send Reset Code"}
           </button>
@@ -101,7 +101,7 @@ const ForgotPassword = () => {
             Remember your password?{" "}
             <Link
               href="/"
-              className="text-[#D48B80] hover:text-[#BF756A] hover:underline font-semibold"
+              className="text-primary hover:text-primary-hover hover:underline font-semibold"
             >
               Sign in
             </Link>

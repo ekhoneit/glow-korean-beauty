@@ -136,7 +136,7 @@ const SignUp = () => {
   return (
     <ProtectedRoute>
       <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA] p-4">
-        <div className="w-full max-w-xl rounded-2xl overflow-hidden shadow-[0_8px_30px_rgb(16,45,80,0.08)] bg-white border border-gray-100">
+        <div className="w-full max-w-xl rounded-xl overflow-hidden shadow-sm bg-white border border-gray-100">
           <div className="w-full p-6 md:p-8 lg:p-12">
             <div className="max-w-md mx-auto">
               {/* Header */}
@@ -269,7 +269,7 @@ const SignUp = () => {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="bg-[#D48B80] hover:bg-[#BF756A] px-4 py-3 rounded-xl font-semibold text-white w-full cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-[#D48B80]/20 transition-all duration-300 disabled:opacity-50"
+                  className="bg-primary hover:bg-primary-hover px-4 py-3 rounded-xl font-semibold text-white w-full cursor-pointer flex items-center justify-center gap-2 transition-colors duration-200 disabled:opacity-50"
                 >
                   {isLoading ? (
                     <>
@@ -288,7 +288,7 @@ const SignUp = () => {
                   Already have an account?{" "}
                   <Link
                     href="/"
-                    className="text-[#D48B80] hover:text-[#BF756A] font-semibold hover:underline transition-colors"
+                    className="text-primary hover:text-primary-hover font-semibold hover:underline transition-colors"
                   >
                     Sign in
                   </Link>

@@ -74,7 +74,7 @@ const BundleAddModal = ({ isOpen, onClose, onSuccess }) => {
     const [errors, setErrors] = useState({});
 
     const { data, isLoading: productsLoading } = useProducts();
-    const productsData = data?.products || [];
+    const productsData = useMemo(() => data?.products || [], [data]);
 
     const [formData, setFormData] = useState({
         name: "",

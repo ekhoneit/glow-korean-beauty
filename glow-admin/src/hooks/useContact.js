@@ -2,6 +2,10 @@
 import { fetcher, getAuthHeader } from "@/utils/authHeader";
 import useSWR from 'swr';
 
+// Stable fallbacks: a fresh [] / {} on every render makes effects that depend on
+// these values re-run forever ("Maximum update depth exceeded").
+const EMPTY_OBJECT = {};
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 // Hook for fetching contact data
@@ -12,7 +16,7 @@ export const useContact = () => {
     );
 
     return {
-        contactData: data?.data || {},
+        contactData: data?.data || EMPTY_OBJECT,
         error,
         isLoading,
         mutate

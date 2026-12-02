@@ -1,0 +1,24 @@
+const express = require("express");
+const router = express.Router();
+const { authMiddleware } = require("../middlewares/authMiddleware");
+const {
+  getFollowUps,
+  syncFollowUps,
+  claimFollowUpTask,
+  logFollowUpCall,
+  assignFollowUpAgent,
+  convertFollowUpToOrder,
+  cancelFollowUpOrder,
+  updateFollowUpStatus,
+} = require("../controllers/followUpController");
+
+router.get("/", authMiddleware, getFollowUps);
+router.post("/sync", authMiddleware, syncFollowUps);
+router.post("/:id/claim", authMiddleware, claimFollowUpTask);
+router.post("/:id/log", authMiddleware, logFollowUpCall);
+router.patch("/:id/assign", authMiddleware, assignFollowUpAgent);
+router.post("/:id/convert", authMiddleware, convertFollowUpToOrder);
+router.post("/:id/cancel", authMiddleware, cancelFollowUpOrder);
+router.patch("/:id/status", authMiddleware, updateFollowUpStatus);
+
+module.exports = router;

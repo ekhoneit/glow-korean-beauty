@@ -16,7 +16,16 @@ const DEFAULT_SETTINGS = {
   duplicateOrderWindowHours: 24,
   duplicateOrderMessage: "আপনি সম্প্রতি একটি অর্ডার করেছেন। আমাদের টিম সেটি প্রসেস করছে। অর্ডারে কোনো পরিবর্তন করতে চাইলে অনুগ্রহ করে আমাদের সাথে যোগাযোগ করুন।",
   gtmId: "",
-  pixelId: ""
+  pixelId: "",
+  pixelTestEventCode: "",
+  insideDhakaDeliveryCharge: 80,
+  outsideDhakaDeliveryCharge: 150
+};
+
+// a delivery charge must be a non-negative number; anything else keeps the default
+const toCharge = (value, fallback) => {
+  const n = parseFloat(value);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : fallback;
 };
 
 // Get Store Settings (Public for Storefront and Admin)
@@ -55,12 +64,16 @@ const updateStoreSettings = async (req, res) => {
       duplicateOrderWindowHours,
       duplicateOrderMessage,
       gtmId,
-      pixelId
+      pixelId,
+      pixelTestEventCode,
+      insideDhakaDeliveryCharge,
+      outsideDhakaDeliveryCharge
     } = req.body;
 
     const dataToUpdate = {};
     if (gtmId !== undefined) dataToUpdate.gtmId = gtmId?.trim() || "";
     if (pixelId !== undefined) dataToUpdate.pixelId = pixelId?.trim() || "";
+    if (pixelTestEventCode !== undefined) dataToUpdate.pixelTestEventCode = pixelTestEventCode?.trim() || "";
     if (siteTitle !== undefined) dataToUpdate.siteTitle = siteTitle.trim() || 'Glow Korean Beauty';
     if (logo !== undefined) dataToUpdate.logo = logo || null;
     if (footerLogo !== undefined) dataToUpdate.footerLogo = footerLogo || null;
@@ -71,6 +84,8 @@ const updateStoreSettings = async (req, res) => {
     if (secondaryColor !== undefined) dataToUpdate.secondaryColor = secondaryColor || '#153008';
     if (checkDuplicateOrder !== undefined) dataToUpdate.checkDuplicateOrder = Boolean(checkDuplicateOrder);
     if (duplicateOrderWindowHours !== undefined) dataToUpdate.duplicateOrderWindowHours = Math.max(1, parseInt(duplicateOrderWindowHours) || 24);
+    if (insideDhakaDeliveryCharge !== undefined) dataToUpdate.insideDhakaDeliveryCharge = toCharge(insideDhakaDeliveryCharge, DEFAULT_SETTINGS.insideDhakaDeliveryCharge);
+    if (outsideDhakaDeliveryCharge !== undefined) dataToUpdate.outsideDhakaDeliveryCharge = toCharge(outsideDhakaDeliveryCharge, DEFAULT_SETTINGS.outsideDhakaDeliveryCharge);
     if (duplicateOrderMessage !== undefined) dataToUpdate.duplicateOrderMessage = duplicateOrderMessage?.trim() || null;
 
     const updated = await prisma.storeSetting.upsert({

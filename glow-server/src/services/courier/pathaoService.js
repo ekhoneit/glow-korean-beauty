@@ -275,6 +275,8 @@ class PathaoService extends BaseCourierService {
 
         if (lower.includes('return')) return 'Returned';
         if (lower.includes('cancel')) return 'Cancelled';
+        // "Delivery Failed" / "Pickup Failed" contain "deliver"/"pick" but are NOT delivered
+        if (lower.includes('fail')) return 'Hold';
         if (lower.includes('deliver') && !lower.includes('partial')) return 'Delivered';
         if (lower.includes('partialdeliver')) return 'PartialDelivered';
         if (lower.includes('hold')) return 'Hold';

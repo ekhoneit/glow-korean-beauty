@@ -10,7 +10,8 @@ const {
     checkFraud,
     handleWebhook,
     markProductDelivered,
-    markReturnReceived
+    markReturnReceived,
+    updateShipmentSettlement
 } = require('../controllers/shipmentController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
 
@@ -23,6 +24,7 @@ router.post('/sync/:id', authMiddleware, syncShipmentStatus);
 router.post('/bulk-sync', authMiddleware, bulkSyncStatus);
 router.post('/deliver/:id', authMiddleware, markProductDelivered);
 router.post('/return-received/:id', authMiddleware, markReturnReceived);
+router.post('/settlement/:id', authMiddleware, updateShipmentSettlement);
 router.get('/orders', authMiddleware, getShipmentOrders);
 router.get('/balance', authMiddleware, getCourierBalance);
 router.get('/fraud-check/:phone', authMiddleware, checkFraud);

@@ -2,6 +2,10 @@
 import { fetcher, getAuthHeader } from "@/utils/authHeader";
 import useSWR from "swr";
 
+// Stable fallbacks: a fresh [] / {} on every render makes effects that depend on
+// these values re-run forever ("Maximum update depth exceeded").
+const EMPTY_ARRAY = [];
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 export const usePopupBanners = () => {
@@ -11,7 +15,7 @@ export const usePopupBanners = () => {
   );
 
   return {
-    banners: data?.data || data || [],
+    banners: data?.data || data || EMPTY_ARRAY,
     error,
     isLoading,
     mutate,

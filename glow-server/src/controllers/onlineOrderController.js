@@ -2,7 +2,7 @@ const prisma = require('../utils/db.js');
 const { generateNumber } = require('../utils/generateNumber.js');
 const { errorResponse, successResponse } = require("../utils/responseHandler");
 const axios = require('axios');
-const BizMationService = require('../services/bizmationService');
+// BizMation removed — abandoned/failed orders are handled natively via FollowUpTask
 
 const normalizeOrderStatus = (status) => {
     if (!status) return undefined;
@@ -336,7 +336,8 @@ const createOrder = async (req, res) => {
                     sku: variant.sku || item.sku || product.sku,
                     variant,
                     isVariant: true,
-                    stockToUpdate: isTracked,
+                    // Always count stock (may go negative) — trackQuantity only controls blocking, never counting
+                    stockToUpdate: true,
                     actualPrice: parseFloat(variant.price || product.price)
                 });
             } else {
@@ -350,7 +351,7 @@ const createOrder = async (req, res) => {
                     isVariant: false,
                     isCombo: product.productType === 'combo' && product.comboItems?.length > 0,
                     comboItems: product.comboItems || [],
-                    stockToUpdate: isTracked && product.productType !== 'variant' && product.productType !== 'combo',
+                    stockToUpdate: product.productType !== 'variant' && product.productType !== 'combo',
                     actualPrice: parseFloat(product.price)
                 });
             }
@@ -624,7 +625,7 @@ const createOrder = async (req, res) => {
                         // Deduct stock from each single component product in the combo
                         for (const cItem of item.comboItems) {
                             const cQty = parseInt(cItem.quantity || 1) * qty;
-                            if (cItem.productId && cItem.product?.trackQuantity !== false) {
+                            if (cItem.productId) {
                                 await tx.product.update({
                                     where: { id: cItem.productId },
                                     data: { quantity: { decrement: cQty } }
@@ -775,17 +776,66 @@ const createOrder = async (req, res) => {
         });
 
         // ============================================
+        // LIVE FOLLOW-UP QUEUE SYNC (Move Failed Order -> Pending Confirmation)
+        // ============================================
+        try {
+            const ordPhone = completeOrder.customer?.phone || completeOrder.shippingAddress?.phoneNumber || "";
+            // Failed-order tasks store the phone as local 01XXXXXXXXX, while customers may
+            // type +880/880 prefixes — match every variant so the task is always cleared.
+            const toLocal = (p) => {
+                const d = String(p || "").replace(/\D/g, "");
+                return d.startsWith("880") ? d.slice(2) : d;
+            };
+            const phoneVariants = [...new Set(
+                [completeOrder.customer?.phone, completeOrder.shippingAddress?.phoneNumber]
+                    .filter(Boolean)
+                    .flatMap((p) => [String(p), toLocal(p)])
+                    .filter(Boolean)
+            )];
+            if (phoneVariants.length) {
+                await prisma.followUpTask.deleteMany({
+                    where: {
+                        customerPhone: { in: phoneVariants },
+                        bucket: { in: ["FAILED_ORDER", "ABANDONED_CART"] },
+                    },
+                });
+            }
+            await prisma.followUpTask.create({
+                data: {
+                    taskCode: `FU-${completeOrder.id}-PEN`,
+                    bucket: "PENDING_CONFIRMATION",
+                    followUpType: "Order Confirmation",
+                    customerId: completeOrder.customerId || null,
+                    customerName: completeOrder.customer?.fullName || completeOrder.shippingAddress?.recipientName || "Customer",
+                    customerPhone: ordPhone || "N/A",
+                    customerEmail: completeOrder.customer?.email || null,
+                    customerHistoryBadge: "New",
+                    deliverySuccessRate: 100,
+                    orderId: completeOrder.id,
+                    orderNumber: completeOrder.orderNumber,
+                    cartItems: (completeOrder.orderItems || []).map((it) => ({
+                        productId: it.productId,
+                        productName: it.product?.productName || "Item",
+                        quantity: it.quantity,
+                        price: Number(it.unitPrice || it.product?.price || 0),
+                    })),
+                    totalAmount: Number(completeOrder.grandTotal || 0),
+                    orderDate: completeOrder.orderDate || completeOrder.createdAt,
+                    assignedAgentId: null,
+                    assignedAgentName: null,
+                    status: "Pending",
+                    nextFollowUpAt: new Date(),
+                },
+            });
+        } catch (fuErr) {
+            console.warn("Follow-up create on order failed:", fuErr.message);
+        }
+
+        // ============================================
         // SEND ORDER CONFIRMATION EMAIL (NON-BLOCKING)
         // ============================================
         sendOrderConfirmationEmail(completeOrder).catch(error => {
             console.error(`Background email sending failed for order #${completeOrder.orderNumber}:`, error.message);
-        });
-
-        // ============================================
-        // FORWARD ORDER TO BIZMATION INVENTORY (NON-BLOCKING)
-        // ============================================
-        BizMationService.sendSuccessfulOrder(completeOrder, req).catch(err => {
-            console.error(`[BizMation] Asynchronous dispatch failed for order #${completeOrder.orderNumber}:`, err.message);
         });
 
         // ============================================
@@ -803,12 +853,6 @@ const createOrder = async (req, res) => {
 
     } catch (error) {
         console.error("Order creation error:", error);
-
-        // Forward failed/abandoned order attempt to BizMation (NON-BLOCKING)
-        BizMationService.sendFailedOrder(req.body, req).catch(err => {
-            console.error('[BizMation] Failed to forward failed order attempt:', err.message);
-        });
-
         return errorResponse(res, error.message || "Failed to create order", 500);
     }
 };
@@ -1071,10 +1115,12 @@ const updateOrder = async (req, res) => {
                         product: {
                             select: {
                                 productType: true,
+                                trackQuantity: true,
                                 comboItems: {
                                     select: {
                                         productId: true,
-                                        quantity: true
+                                        quantity: true,
+                                        product: { select: { trackQuantity: true } }
                                     }
                                 }
                             }
@@ -1084,6 +1130,7 @@ const updateOrder = async (req, res) => {
                 shipment: {
                     select: {
                         id: true,
+                        status: true,
                         isStockRestored: true
                     }
                 }
@@ -1091,6 +1138,22 @@ const updateOrder = async (req, res) => {
         });
 
         if (!existingOrder) return errorResponse(res, "Order not found", 404);
+
+        // ---- Courier-controlled statuses are locked ----
+        // "Courier Submitted" and everything after it come only from Steadfast/Pathao.
+        if (status !== undefined) {
+            const nextNorm = normalizeOrderStatus(status);
+            const curNorm = normalizeOrderStatus(existingOrder.status);
+            if (nextNorm !== curNorm) {
+                if (["InCourier", "Shipped"].includes(nextNorm)) {
+                    return errorResponse(res, "This status is set automatically when the parcel is submitted to Steadfast / Pathao.", 400);
+                }
+                const shipmentActive = existingOrder.shipment && !["Cancelled", "Returned"].includes(existingOrder.shipment.status);
+                if (shipmentActive) {
+                    return errorResponse(res, "This order is with the courier — its status updates automatically from Steadfast / Pathao.", 409);
+                }
+            }
+        }
 
         const updatedOrder = await prisma.$transaction(async (tx) => {
             // Only update items if items array is provided in the request
@@ -1223,6 +1286,35 @@ const updateOrder = async (req, res) => {
             });
         });
 
+        // Live sync FollowUpTask bucket on order status change (Confirmed / Cancelled / Returned)
+        if (updatedOrder?.status) {
+            try {
+                const st = updatedOrder.status;
+                if (st === "Confirmed") {
+                    await prisma.followUpTask.updateMany({
+                        where: { orderId: updatedOrder.id },
+                        data: {
+                            bucket: "CONFIRMED",
+                            followUpType: "Confirmed Order",
+                            status: "Converted",
+                            recoveredRevenue: Number(updatedOrder.grandTotal || 0),
+                        },
+                    });
+                } else if (["Cancelled", "Returned"].includes(st)) {
+                    await prisma.followUpTask.updateMany({
+                        where: { orderId: updatedOrder.id },
+                        data: {
+                            bucket: "CANCELLED",
+                            followUpType: "Cancelled Order",
+                            status: "Pending",
+                        },
+                    });
+                }
+            } catch (fuSyncErr) {
+                console.warn("Follow-up status sync warning:", fuSyncErr.message);
+            }
+        }
+
         return successResponse(res, updatedOrder, "Order updated successfully");
     } catch (error) {
         console.error("Error updating order:", error);
@@ -1236,7 +1328,7 @@ const deleteOrder = async (req, res) => {
         const { id } = req.params;
         const existingOrder = await prisma.onlineOrder.findUnique({
             where: { id: Number(id) },
-            include: { orderItems: true, shipment: true }
+            include: { orderItems: { include: { product: { select: { trackQuantity: true } } } }, shipment: true }
         });
 
         if (!existingOrder) return errorResponse(res, "Order not found", 404);
@@ -1392,23 +1484,276 @@ const trackOrderStatus = async (req, res) => {
 const recordAbandonedOrder = async (req, res) => {
     try {
         const body = req.body || {};
-        // Only forward if there is at least a mobile number or name
+        // Record failed/incomplete checkout natively into FollowUpTask (replaces BizMation)
         const rawPhone = body.phoneNumber || body.phone || body.shippingAddress?.phoneNumber || '';
-        const formattedPhone = BizMationService.formatMobileNumber(rawPhone);
+        const digits = String(rawPhone).replace(/\D/g, '');
+        const formattedPhone = digits.startsWith('880') ? digits.slice(2) : digits;
 
-        if (!formattedPhone) {
+        if (!formattedPhone || formattedPhone.length < 10) {
             return res.status(200).json({ success: true, message: "Ignored (no valid mobile number)" });
         }
 
-        // Run BizMation call asynchronously so it responds instantly
-        BizMationService.sendFailedOrder(body, req).catch((err) => {
-            console.error("[BizMation] Failed to forward abandoned order:", err.message);
+        const existingTask = await prisma.followUpTask.findFirst({
+            where: {
+                customerPhone: formattedPhone,
+                bucket: "FAILED_ORDER",
+                status: { in: ["Pending", "No Answer", "Call Back Later"] }
+            }
         });
 
-        return res.status(200).json({ success: true, message: "Abandoned order recorded" });
+        const rawItems = Array.isArray(body.items) ? body.items : [];
+        const cartItems = rawItems.map((it) => ({
+            productId: it.productId || it.id || null,
+            productName: it.productName || it.name || it.title || "Item",
+            quantity: Number(it.quantity || 1),
+            price: Number(it.price || it.unitPrice || 0),
+        }));
+        const itemsSum = cartItems.reduce((s, it) => s + it.price * it.quantity, 0);
+        const totalAmount = Number(body.totalAmount || body.grandTotal || 0) || (itemsSum + Number(body.shippingCost || 0));
+        const customerName = body.name || body.customerName || body.fullName || body.shippingAddress?.fullName || "Guest Customer";
+        const addrText = body.address || body.shippingAddress?.address || "Address not provided";
+
+        if (existingTask) {
+            await prisma.followUpTask.update({
+                where: { id: existingTask.id },
+                data: {
+                    customerName,
+                    cartItems: cartItems.length ? cartItems : existingTask.cartItems,
+                    totalAmount: totalAmount > 0 ? totalAmount : existingTask.totalAmount,
+                    notes: `Address: ${addrText}`,
+                },
+            });
+        } else {
+            await prisma.followUpTask.create({
+                data: {
+                    taskCode: `FU-FL-${Date.now().toString().slice(-6)}`,
+                    bucket: "FAILED_ORDER",
+                    followUpType: "Failed Order",
+                    customerName,
+                    customerPhone: formattedPhone,
+                    customerEmail: body.email || body.shippingAddress?.email || null,
+                    customerHistoryBadge: "New",
+                    deliverySuccessRate: 100,
+                    cartItems,
+                    totalAmount,
+                    orderDate: new Date(),
+                    assignedAgentId: null,
+                    assignedAgentName: null,
+                    status: "Pending",
+                    nextFollowUpAt: new Date(Date.now() + 15 * 60 * 1000),
+                    notes: `Address: ${addrText}`,
+                },
+            });
+        }
+
+        return res.status(200).json({ success: true, message: "Failed order recorded in Follow-up queue" });
     } catch (error) {
         console.error("Error in recordAbandonedOrder:", error);
         return res.status(200).json({ success: true, message: "Handled" });
+    }
+};
+
+// Order statuses where items can still be added (before the parcel goes to the courier)
+const UPSELL_ALLOWED_STATUSES = ['Pending', 'Confirmed', 'Processing', 'ReadyToShip', 'Hold', 'ShipLater', 'PreOrder'];
+
+/**
+ * Upsell: add more products to an existing order (telesales / follow-up call).
+ * POST /api/order/:id/add-items
+ * body: { items: [{ productId, productVariantId?, quantity, unitPrice? }], shippingCost?, note? }
+ * - only before the parcel is submitted to the courier
+ * - stock is deducted the same way as a new order
+ * - totals and due are recalculated; the follow-up task (if any) gets a log entry
+ * Kept to as few database round trips as possible (the DB is remote).
+ */
+const addOrderItems = async (req, res) => {
+    try {
+        const orderId = Number(req.params.id);
+        const { items = [], shippingCost, note } = req.body || {};
+        const agentName = req.user?.name || req.user?.email || 'Sales Agent';
+        const agentId = req.user?.id || null;
+
+        if (!Array.isArray(items) || items.length === 0) {
+            return errorResponse(res, 'Add at least one product', 400);
+        }
+        const wanted = items.map((raw) => ({
+            productId: parseInt(raw.productId),
+            productVariantId: raw.productVariantId ? parseInt(raw.productVariantId) : null,
+            quantity: parseInt(raw.quantity),
+            unitPrice: raw.unitPrice,
+        }));
+        if (wanted.some((w) => !w.productId || !Number.isFinite(w.quantity) || w.quantity < 1)) {
+            return errorResponse(res, 'Each product needs a valid quantity (1 or more)', 400);
+        }
+
+        // order, products and variants in parallel (one round trip each)
+        const productIds = [...new Set(wanted.map((w) => w.productId))];
+        const variantIds = [...new Set(wanted.map((w) => w.productVariantId).filter(Boolean))];
+        const [order, products, variants] = await Promise.all([
+            prisma.onlineOrder.findUnique({
+                where: { id: orderId },
+                select: {
+                    id: true, status: true, note: true, totalAmount: true, shippingCost: true, grandTotal: true, paidAmount: true,
+                    orderItems: { select: { id: true, productId: true, productVariantId: true, unitPrice: true, discount: true } },
+                    shipment: { select: { status: true } },
+                },
+            }),
+            prisma.product.findMany({
+                where: { id: { in: productIds } },
+                select: { id: true, productName: true, sku: true, price: true, productType: true, comboItems: { select: { productId: true, quantity: true } } },
+            }),
+            variantIds.length
+                ? prisma.productVariant.findMany({ where: { id: { in: variantIds } }, select: { id: true, productId: true, sku: true, price: true } })
+                : Promise.resolve([]),
+        ]);
+        if (!order) return errorResponse(res, 'Order not found', 404);
+
+        const currentStatus = normalizeOrderStatus(order.status);
+        const shipmentActive = order.shipment && !['Cancelled', 'Returned'].includes(order.shipment.status);
+        if (shipmentActive || !UPSELL_ALLOWED_STATUSES.includes(currentStatus)) {
+            return errorResponse(res, 'Products can only be added before the parcel is submitted to the courier.', 409);
+        }
+
+        const productById = new Map(products.map((p) => [p.id, p]));
+        const variantById = new Map(variants.map((v) => [v.id, v]));
+        const lines = [];
+        for (const w of wanted) {
+            const product = productById.get(w.productId);
+            if (!product) return errorResponse(res, `Product #${w.productId} not found`, 404);
+            let variant = null;
+            if (w.productVariantId) {
+                variant = variantById.get(w.productVariantId);
+                if (!variant || variant.productId !== product.id) return errorResponse(res, `Variant #${w.productVariantId} not found`, 404);
+            } else if (product.productType === 'variant') {
+                return errorResponse(res, `Choose a variant for "${product.productName}"`, 400);
+            }
+            const listPrice = parseFloat(variant?.price ?? product.price) || 0;
+            const unitPrice = w.unitPrice !== undefined && w.unitPrice !== null && w.unitPrice !== '' ? parseFloat(w.unitPrice) : listPrice;
+            if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+                return errorResponse(res, `Invalid price for "${product.productName}"`, 400);
+            }
+            lines.push({
+                product,
+                variant,
+                productId: product.id,
+                productVariantId: variant?.id || null,
+                quantity: w.quantity,
+                unitPrice: Math.round(unitPrice * 100) / 100,
+                lineTotal: Math.round(unitPrice * w.quantity * 100) / 100,
+                isCombo: product.productType === 'combo' && product.comboItems?.length > 0,
+            });
+        }
+
+        const addedTotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
+        const oldShipping = parseFloat(order.shippingCost || 0);
+        let newShipping = oldShipping;
+        if (shippingCost !== undefined && shippingCost !== null && shippingCost !== '') {
+            const n = parseFloat(shippingCost);
+            if (!Number.isFinite(n) || n < 0) return errorResponse(res, 'Invalid delivery charge', 400);
+            newShipping = Math.round(n * 100) / 100;
+        }
+        const newTotalAmount = parseFloat(order.totalAmount || 0) + addedTotal;
+        const newGrandTotal = Math.max(0, parseFloat(order.grandTotal || 0) + addedTotal + (newShipping - oldShipping));
+        const newDue = Math.max(0, newGrandTotal - parseFloat(order.paidAmount || 0));
+
+        const summary = lines
+            .map((l) => `${l.product.productName}${l.variant?.sku ? ` (${l.variant.sku})` : ''} × ${l.quantity} @ ৳${l.unitPrice}`)
+            .join(', ');
+        const noteLine = `[Upsell by ${agentName}] +৳${addedTotal}: ${summary}${newShipping !== oldShipping ? ` | Delivery ৳${oldShipping} → ৳${newShipping}` : ''}${note ? ` | ${String(note).trim()}` : ''}`;
+
+        // all writes in one batched transaction (no interactive round trips)
+        const ops = [];
+        for (const l of lines) {
+            // same product + variant + price already in the order -> increase that line
+            const same = order.orderItems.find((it) =>
+                it.productId === l.productId &&
+                (it.productVariantId || null) === (l.productVariantId || null) &&
+                parseFloat(it.unitPrice) === l.unitPrice &&
+                !parseFloat(it.discount || 0)
+            );
+            ops.push(same
+                ? prisma.orderItem.update({ where: { id: same.id }, data: { quantity: { increment: l.quantity }, lineTotal: { increment: l.lineTotal } } })
+                : prisma.orderItem.create({
+                    data: {
+                        onlineOrderId: orderId,
+                        productId: l.productId,
+                        productVariantId: l.productVariantId,
+                        sku: l.variant?.sku || l.product.sku || null,
+                        quantity: l.quantity,
+                        unitPrice: l.unitPrice,
+                        discount: 0,
+                        tax: 0,
+                        lineTotal: l.lineTotal,
+                    },
+                }));
+            // stock: same rules as a new order
+            if (l.productVariantId) {
+                ops.push(prisma.productVariant.update({ where: { id: l.productVariantId }, data: { quantity: { decrement: l.quantity } } }));
+            } else if (l.isCombo) {
+                for (const c of l.product.comboItems) {
+                    if (c.productId) ops.push(prisma.product.update({ where: { id: c.productId }, data: { quantity: { decrement: parseInt(c.quantity || 1) * l.quantity } } }));
+                }
+            } else if (l.product.productType !== 'variant' && l.product.productType !== 'combo') {
+                ops.push(prisma.product.update({ where: { id: l.productId }, data: { quantity: { decrement: l.quantity } } }));
+            }
+        }
+        ops.push(prisma.onlineOrder.update({
+            where: { id: orderId },
+            data: {
+                totalAmount: newTotalAmount,
+                shippingCost: newShipping,
+                grandTotal: newGrandTotal,
+                dueAmount: newDue,
+                note: order.note ? `${order.note}\n${noteLine}` : noteLine,
+            },
+            select: {
+                id: true, orderNumber: true, status: true, totalAmount: true, shippingCost: true, grandTotal: true, paidAmount: true, dueAmount: true, note: true,
+                orderItems: {
+                    select: {
+                        id: true, productId: true, productVariantId: true, quantity: true, unitPrice: true, lineTotal: true,
+                        product: { select: { id: true, productName: true, sku: true } },
+                        productVariant: true,
+                    },
+                },
+                shipment: { select: { status: true } },
+            },
+        }));
+        const results = await prisma.$transaction(ops);
+        const updated = results[results.length - 1];
+
+        res.status(200).json({ success: true, message: `Added ${lines.length} product${lines.length > 1 ? 's' : ''} to the order`, data: updated });
+
+        // after the response: keep the follow-up task in step (amount, items, activity log)
+        try {
+            const tasks = await prisma.followUpTask.findMany({ where: { orderId }, select: { id: true, cartItems: true, status: true } });
+            await Promise.all(tasks.flatMap((task) => [
+                prisma.followUpTask.update({
+                    where: { id: task.id },
+                    data: {
+                        totalAmount: newGrandTotal,
+                        cartItems: [
+                            ...(Array.isArray(task.cartItems) ? task.cartItems : []),
+                            ...lines.map((l) => ({
+                                productId: l.productId,
+                                productVariantId: l.productVariantId,
+                                productName: l.product.productName,
+                                quantity: l.quantity,
+                                price: l.unitPrice,
+                                upsell: true,
+                            })),
+                        ],
+                        ...(task.status === 'Converted' ? { recoveredRevenue: newGrandTotal } : {}),
+                    },
+                }),
+                prisma.followUpLog.create({
+                    data: { followUpTaskId: task.id, agentId, agentName, disposition: 'Upsell Added', note: noteLine },
+                }),
+            ]));
+        } catch (fuErr) {
+            console.warn('Upsell follow-up sync warning:', fuErr.message);
+        }
+    } catch (error) {
+        console.error('Error adding order items:', error);
+        if (!res.headersSent) return errorResponse(res, error.message || 'Failed to add products', 500);
     }
 };
 
@@ -1420,5 +1765,6 @@ module.exports = {
     deleteOrder,
     getOrdersWithoutInvoice,
     trackOrderStatus,
-    recordAbandonedOrder
+    recordAbandonedOrder,
+    addOrderItems
 };

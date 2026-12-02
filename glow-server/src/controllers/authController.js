@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 const { render } = require('@react-email/render');
 const { resend, fromAddresses, emailTemplates } = require('./emailController');
 
-const prisma = new PrismaClient();
+const prisma = require('../utils/db');
 const JWT_SECRET = process.env.JWT_SECRET || process.env.BETTER_AUTH_SECRET || 'glowbeauty-jwt-secret-key';
 const TOKEN_EXPIRY = '7d';
 

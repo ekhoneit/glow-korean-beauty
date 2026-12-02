@@ -1,6 +1,10 @@
 // hooks/useBentoImageCard.js
 import useSWR from 'swr';
 
+// Stable fallbacks: a fresh [] / {} on every render makes effects that depend on
+// these values re-run forever ("Maximum update depth exceeded").
+const EMPTY_ARRAY = [];
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 const fetcher = async (url) => {
@@ -22,7 +26,7 @@ export const useBentoImageCards = () => {
   );
 
   return {
-    bentoImageCards: data || [],
+    bentoImageCards: data || EMPTY_ARRAY,
     error,
     isLoading,
     mutate

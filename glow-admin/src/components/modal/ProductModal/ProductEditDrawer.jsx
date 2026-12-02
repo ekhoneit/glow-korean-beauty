@@ -465,8 +465,8 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                     preOrderMessage: data.preOrderMessage || null,
                     price: firstVarSelling,
                     regularPrice: firstVarRegular > 0 ? firstVarRegular : null,
-                    insideDhakaDeliveryCharge: data.insideDhakaDeliveryCharge ? parseFloat(data.insideDhakaDeliveryCharge) : undefined,
-                    outsideDhakaDeliveryCharge: data.outsideDhakaDeliveryCharge ? parseFloat(data.outsideDhakaDeliveryCharge) : undefined,
+                    insideDhakaDeliveryCharge: data.insideDhakaDeliveryCharge === '' || data.insideDhakaDeliveryCharge == null ? null : parseFloat(data.insideDhakaDeliveryCharge),
+                    outsideDhakaDeliveryCharge: data.outsideDhakaDeliveryCharge === '' || data.outsideDhakaDeliveryCharge == null ? null : parseFloat(data.outsideDhakaDeliveryCharge),
                     collectionIds: selectedCollections,
                     variants: variants.map(v => {
                         const varRegular = v.regularPrice ? parseFloat(v.regularPrice) : parseFloat(v.price);
@@ -517,8 +517,8 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                         quantity: Math.max(1, parseInt(item.quantity) || 1),
                         sortOrder: idx
                     })),
-                    insideDhakaDeliveryCharge: data.insideDhakaDeliveryCharge ? parseFloat(data.insideDhakaDeliveryCharge) : undefined,
-                    outsideDhakaDeliveryCharge: data.outsideDhakaDeliveryCharge ? parseFloat(data.outsideDhakaDeliveryCharge) : undefined,
+                    insideDhakaDeliveryCharge: data.insideDhakaDeliveryCharge === '' || data.insideDhakaDeliveryCharge == null ? null : parseFloat(data.insideDhakaDeliveryCharge),
+                    outsideDhakaDeliveryCharge: data.outsideDhakaDeliveryCharge === '' || data.outsideDhakaDeliveryCharge == null ? null : parseFloat(data.outsideDhakaDeliveryCharge),
                     collectionIds: selectedCollections,
                     mainCategory: undefined,
                     category: undefined,
@@ -547,8 +547,8 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                         : undefined,
                     images: images.filter(Boolean),
                     productType: 'single',
-                    insideDhakaDeliveryCharge: data.insideDhakaDeliveryCharge ? parseFloat(data.insideDhakaDeliveryCharge) : undefined,
-                    outsideDhakaDeliveryCharge: data.outsideDhakaDeliveryCharge ? parseFloat(data.outsideDhakaDeliveryCharge) : undefined,
+                    insideDhakaDeliveryCharge: data.insideDhakaDeliveryCharge === '' || data.insideDhakaDeliveryCharge == null ? null : parseFloat(data.insideDhakaDeliveryCharge),
+                    outsideDhakaDeliveryCharge: data.outsideDhakaDeliveryCharge === '' || data.outsideDhakaDeliveryCharge == null ? null : parseFloat(data.outsideDhakaDeliveryCharge),
                     collectionIds: selectedCollections,
                     mainCategory: undefined,
                     category: undefined,
@@ -1147,7 +1147,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                     placeholder="Enter delivery charge for inside Dhaka"
                                     className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                                 />
-                                <p className="text-xs text-gray-500 mt-1">Delivery charge for orders inside Dhaka city</p>
+                                <p className="text-xs text-gray-500 mt-1">Delivery charge for orders inside Dhaka city. Leave empty to use the store charge from Settings → Delivery Charge.</p>
                             </div>
 
                             <div>
@@ -1161,7 +1161,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                     placeholder="Enter delivery charge for outside Dhaka"
                                     className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                                 />
-                                <p className="text-xs text-gray-500 mt-1">Delivery charge for orders outside Dhaka city</p>
+                                <p className="text-xs text-gray-500 mt-1">Delivery charge for orders outside Dhaka city. Leave empty to use the store charge from Settings → Delivery Charge.</p>
                             </div>
                         </div>
                     </div>

@@ -1,10 +1,12 @@
 'use client';
 
 import { logout, getCurrentUser } from "@/lib/auth-helpers";
+import { isDemoMode, resetDemoDatabase } from "@/lib/demoApi";
 import {
   ChevronDown,
   LogOut,
   Menu,
+  RotateCcw,
   UserPlus
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -53,7 +55,7 @@ const Topbar = ({ onToggleSidebar, onToggleMobileSidebar, userMenuOpen, onToggle
       text: 'Are you sure you want to logout?',
       icon: 'question',
       showCancelButton: true,
-      confirmButtonColor: '#14b8a6',
+      confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#2563EB',
       cancelButtonColor: '#6b7280',
       confirmButtonText: 'Yes, logout',
       cancelButtonText: 'Cancel'
@@ -106,12 +108,12 @@ const Topbar = ({ onToggleSidebar, onToggleMobileSidebar, userMenuOpen, onToggle
       <div className="relative">
         <button
           onClick={onToggleUserMenu}
-          className="flex items-center gap-2 h-10 px-3 rounded text-gray-700 hover:bg-gray-100 transition-all duration-200 disabled:opacity-50 cursor-pointer"
+          className="flex items-center gap-2 h-9 px-1.5 sm:px-2 rounded-md text-slate-700 hover:bg-gray-100 transition-all duration-200 disabled:opacity-50 cursor-pointer"
           aria-expanded={userMenuOpen}
           aria-haspopup="true"
           disabled={isLoggingOut}
         >
-          <div className="w-8 h-8 bg-gradient-to-br from-primary to-secound rounded flex items-center justify-center shadow-sm">
+          <div className="w-7 h-7 bg-primary rounded-md flex items-center justify-center shadow-sm">
             <span className="text-white font-semibold text-sm">
               {user?.initials || 'U'}
             </span>
@@ -126,11 +128,11 @@ const Topbar = ({ onToggleSidebar, onToggleMobileSidebar, userMenuOpen, onToggle
               onClick={onToggleUserMenu}
               aria-hidden="true"
             />
-            <div className="absolute right-0 mt-2 w-64 rounded shadow-2xl bg-white border border-gray-200 z-50 overflow-hidden">
+            <div className="absolute right-0 mt-2 w-64 rounded-lg shadow-lg bg-white border border-slate-200 z-50 overflow-hidden">
               {/* User Info Header */}
-              <div className="px-4 py-3 bg-gradient-to-r from-stone-100 to-neutral-100 border-b border-gray-200">
+              <div className="px-4 py-3 bg-slate-50 border-b border-gray-200">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gradient-to-br from-secound to-primary rounded flex items-center justify-center shadow-sm">
+                  <div className="w-10 h-10 bg-primary rounded-md flex items-center justify-center shadow-sm">
                     <span className="text-white font-semibold text-sm">
                       {user?.initials || 'HR'}
                     </span>
@@ -157,6 +159,23 @@ const Topbar = ({ onToggleSidebar, onToggleMobileSidebar, userMenuOpen, onToggle
                 </>
               )}
 
+              {isDemoMode() && (
+                <>
+                  <button
+                    onClick={() => {
+                      resetDemoDatabase();
+                      toast.success("Demo data reset to default!");
+                      window.location.reload();
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-blue-600 hover:bg-blue-600 hover:text-white cursor-pointer transition-colors duration-300"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Reset Demo Data</span>
+                  </button>
+                  <div className="border-t border-gray-200"></div>
+                </>
+              )}
+
               {/* Sign Out Button */}
               <button
                 onClick={onLogout}
@@ -176,13 +195,13 @@ const Topbar = ({ onToggleSidebar, onToggleMobileSidebar, userMenuOpen, onToggle
   return (
     <>
       {/* Main Topbar */}
-      <div className="sticky top-0 z-30 bg-white border border-stone-200 shadow-sm mx-7 my-3 rounded-xl">
-        <div className="flex h-14 items-center justify-between px-4">
+      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85 border-b border-slate-200">
+        <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           {/* Left Section */}
           <div className="flex items-center gap-3 flex-shrink-0">
             <button
               onClick={onToggleSidebar}
-              className="hidden lg:inline-flex h-10 w-10 items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-800 cursor-pointer"
+              className="hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
               aria-label="Toggle sidebar"
             >
               <Menu className="h-5 w-5" />
@@ -191,7 +210,7 @@ const Topbar = ({ onToggleSidebar, onToggleMobileSidebar, userMenuOpen, onToggle
               <Link
                 href={process.env.NEXT_PUBLIC_FRONTEND_URL || "https://glowkoreanbeautybd.com"}
                 target="_blank"
-                className="group flex items-center gap-2 px-4 py-2 rounded-lg border border-primary/20 text-primary hover:bg-primary hover:text-white transition-all duration-300 text-xs font-bold tracking-wide uppercase shadow-sm shadow-primary/5 whitespace-nowrap"
+                className="group flex items-center gap-2 px-2.5 sm:px-3 h-8 rounded-md border border-primary/25 bg-primary-light text-primary hover:bg-primary hover:text-white transition-colors duration-200 text-[11px] sm:text-xs font-semibold tracking-wide uppercase whitespace-nowrap"
               >
                 <span className="relative flex h-1.5 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75 group-hover:bg-white"></span>
@@ -202,7 +221,7 @@ const Topbar = ({ onToggleSidebar, onToggleMobileSidebar, userMenuOpen, onToggle
             </div>
             <button
               onClick={onToggleMobileSidebar || onToggleSidebar}
-              className="lg:hidden inline-flex h-10 w-10 items-center justify-center text-gray-800 hover:bg-gray-100 rounded-lg cursor-pointer transition-all duration-200"
+              className="lg:hidden order-first -ml-1 inline-flex h-9 w-9 items-center justify-center text-slate-700 hover:bg-slate-100 rounded-md cursor-pointer transition-colors"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
@@ -220,7 +239,7 @@ const Topbar = ({ onToggleSidebar, onToggleMobileSidebar, userMenuOpen, onToggle
                 gradientWidth={50}
               >
                 <div className="flex items-center gap-8">
-                  <h2 className="text-md text-orange-600 whitespace-nowrap font-exo">
+                  <h2 className="text-sm text-amber-600 whitespace-nowrap font-medium">
                     ⚡ Notice: Updates made from the admin panel may take a few moments to reflect on the website. Thank you for your patience.
                   </h2>
                 </div>

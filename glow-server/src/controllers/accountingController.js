@@ -369,125 +369,8 @@ exports.deleteAccountHead = async (req, res) => {
  */
 exports.seedDefaultHeads = async (req, res) => {
   try {
-    const defaultHeads = [
-      // Incomes
-      {
-        code: "AH-INC-001",
-        title: "Direct Product Sales",
-        type: "INCOME",
-        description: "Revenue from direct e-commerce product orders",
-        isSystem: true,
-      },
-      {
-        code: "AH-INC-002",
-        title: "Delivery / Shipping Charges Collected",
-        type: "INCOME",
-        description: "Delivery fees collected from customers",
-        isSystem: true,
-      },
-      {
-        code: "AH-INC-003",
-        title: "Other Income & Cashback",
-        type: "INCOME",
-        description: "Discounts received, cashbacks, or auxiliary receipts",
-        isSystem: false,
-      },
-      {
-        code: "AH-INC-004",
-        title: "Affiliate & Partner Commission",
-        type: "INCOME",
-        description: "Incomes from affiliates, ads or brand partnerships",
-        isSystem: false,
-      },
-
-      // Expenses
-      {
-        code: "AH-EXP-001",
-        title: "Digital Marketing & Ads",
-        type: "EXPENSE",
-        description:
-          "Facebook ads, Google ads, TikTok promos, influencer marketing",
-        isSystem: true,
-      },
-      {
-        code: "AH-EXP-002",
-        title: "Courier Delivery Charges",
-        type: "EXPENSE",
-        description: "Steadfast, Pathao & other courier service shipping fees",
-        isSystem: true,
-      },
-      {
-        code: "AH-EXP-003",
-        title: "Packaging & Supplies",
-        type: "EXPENSE",
-        description: "Boxes, flyers, bubble wrap, poly bags, tape, and labels",
-        isSystem: true,
-      },
-      {
-        code: "AH-EXP-004",
-        title: "Staff Salaries & Allowances",
-        type: "EXPENSE",
-        description: "Employee salaries, bonuses, and staff incentives",
-        isSystem: false,
-      },
-      {
-        code: "AH-EXP-005",
-        title: "Office Rent & Warehouse",
-        type: "EXPENSE",
-        description: "Monthly office and warehouse rental payments",
-        isSystem: false,
-      },
-      {
-        code: "AH-EXP-006",
-        title: "Utilities (Electricity, Internet)",
-        type: "EXPENSE",
-        description: "Electricity, high-speed internet, water, and gas bills",
-        isSystem: false,
-      },
-      {
-        code: "AH-EXP-007",
-        title: "Software, Domain & Hosting",
-        type: "EXPENSE",
-        description: "Cloud servers, domain renewals, SaaS subscriptions",
-        isSystem: false,
-      },
-      {
-        code: "AH-EXP-008",
-        title: "Returned / Damaged Goods Loss",
-        type: "EXPENSE",
-        description:
-          "Customer return delivery charges and damaged parcel losses",
-        isSystem: true,
-      },
-      {
-        code: "AH-EXP-009",
-        title: "Office Stationery & Refreshment",
-        type: "EXPENSE",
-        description: "Tea, snacks, cleaning, printing papers, and consumables",
-        isSystem: false,
-      },
-      {
-        code: "AH-EXP-010",
-        title: "Miscellaneous Expenses",
-        type: "EXPENSE",
-        description: "Uncategorized day-to-day general expenses",
-        isSystem: false,
-      },
-    ];
-
-    let createdCount = 0;
-    for (const head of defaultHeads) {
-      const exists = await prisma.accountHead.findFirst({
-        where: {
-          OR: [{ title: { equals: head.title } }, { code: head.code }],
-        },
-      });
-      if (!exists) {
-        await prisma.accountHead.create({ data: head });
-        createdCount++;
-      }
-    }
-
+    const { ensureAccountHeads } = require("../utils/defaultAccountHeads");
+    const createdCount = await ensureAccountHeads(prisma);
     return successResponse(
       res,
       `Default account heads initialized (${createdCount} new heads created)`,
@@ -1379,6 +1262,7 @@ exports.getProfitAndLossReport = async (req, res) => {
       expenseTransactions,
       returnsAgg,
       contactRecord,
+      returnedParcels,
     ] = await Promise.all([
       prisma.onlineOrder.findMany({
         where: orderWhere,
@@ -1399,6 +1283,8 @@ exports.getProfitAndLossReport = async (req, res) => {
           shipment: {
             select: {
               recipientAddress: true,
+              courierCharge: true,
+              metadata: true,
             },
           },
           orderItems: {
@@ -1453,7 +1339,46 @@ exports.getProfitAndLossReport = async (req, res) => {
           primary_email: true,
         },
       }),
+      // Parcels the courier took out and brought back: the merchant pays the
+      // courier for them, and some customers paid the delivery fee.
+      prisma.shipment.findMany({
+        where: {
+          order: {
+            status: { in: ["Returned", "Cancelled"] },
+            ...(dateFilter ? { orderDate: dateFilter } : {}),
+          },
+        },
+        select: {
+          courierCharge: true,
+          metadata: true,
+          order: { select: { shippingCost: true } },
+        },
+      }),
     ]);
+
+    const settlementOf = (shipment) =>
+      shipment && shipment.metadata && typeof shipment.metadata === "object"
+        ? shipment.metadata.settlement || null
+        : null;
+
+    // Returned parcels
+    let paidReturnCount = 0;
+    let unpaidReturnCount = 0;
+    let returnFeeCollected = 0;
+    let returnCourierCost = 0;
+    returnedParcels.forEach((sh) => {
+      const st = settlementOf(sh);
+      const charge = parseFloat(sh.courierCharge || 0);
+      returnCourierCost += charge > 0 ? charge : parseFloat(sh.order?.shippingCost || 0);
+      if (st && st.outcome === "PAID_RETURN") {
+        paidReturnCount += 1;
+        returnFeeCollected += parseFloat(st.collectedAmount || 0);
+      } else {
+        unpaidReturnCount += 1;
+      }
+    });
+    let partialShortfall = 0;
+    let actualCourierChargeCount = 0;
 
     let totalSales = 0;
     let grossProductSales = 0;
@@ -1463,7 +1388,19 @@ exports.getProfitAndLossReport = async (req, res) => {
     let totalShippingCost = 0;
 
     orders.forEach((o) => {
-      const saleAmt = parseFloat(o.grandTotal || o.totalAmount || 0);
+      let saleAmt = parseFloat(o.grandTotal || o.totalAmount || 0);
+      // Courier collected less than the bill (partial delivery): count real cash
+      const st = settlementOf(o.shipment);
+      if (
+        st &&
+        ["PARTIAL", "DELIVERED"].includes(st.outcome) &&
+        st.collectedAmount !== null &&
+        st.collectedAmount !== undefined &&
+        parseFloat(st.collectedAmount) < saleAmt
+      ) {
+        partialShortfall += saleAmt - parseFloat(st.collectedAmount);
+        saleAmt = parseFloat(st.collectedAmount);
+      }
       totalSales += saleAmt;
       const productAmt = parseFloat(o.totalAmount || 0);
       const discountAmt =
@@ -1506,10 +1443,15 @@ exports.getProfitAndLossReport = async (req, res) => {
         });
       }
 
+      // Real courier bill when the courier reported it, otherwise an estimate
+      const actualCharge = parseFloat(o.shipment?.courierCharge || 0);
+      if (actualCharge > 0) actualCourierChargeCount += 1;
       const orderShipping =
-        parseFloat(o.shippingCost || 0) > 0
-          ? parseFloat(o.shippingCost)
-          : maxProductShipping;
+        actualCharge > 0
+          ? actualCharge
+          : parseFloat(o.shippingCost || 0) > 0
+            ? parseFloat(o.shippingCost)
+            : maxProductShipping;
 
       totalShippingCost += orderShipping;
     });
@@ -1519,10 +1461,12 @@ exports.getProfitAndLossReport = async (req, res) => {
       (acc, t) => acc + parseFloat(t.amount || 0),
       0,
     );
-    const totalRevenue = totalSales + otherIncomeTotal;
-    const grossProfit = totalSales - totalCOGS - totalShippingCost;
+    const totalRevenue = totalSales + returnFeeCollected + otherIncomeTotal;
+    const grossProfit =
+      totalSales + returnFeeCollected - totalCOGS - totalShippingCost - returnCourierCost;
+    const grossBase = totalSales + returnFeeCollected;
     const grossMarginPercent =
-      totalSales > 0 ? ((grossProfit / totalSales) * 100).toFixed(2) : 0;
+      grossBase > 0 ? ((grossProfit / grossBase) * 100).toFixed(2) : 0;
 
     const expensesByHead = {};
     let totalRecordedExpenses = 0;
@@ -1533,16 +1477,19 @@ exports.getProfitAndLossReport = async (req, res) => {
       totalRecordedExpenses += amt;
     });
 
-    expensesByHead["Shipping & Courier Charges"] = totalShippingCost;
-    const totalExpenses = totalRecordedExpenses + totalShippingCost;
+    // Courier costs are shown under Cost of Sales, not repeated here
+    const totalExpenses = totalRecordedExpenses + totalShippingCost + returnCourierCost;
     const totalRefunds = parseFloat(returnsAgg._sum?.refundAmount || 0);
 
     const netProfit = grossProfit + otherIncomeTotal - totalRecordedExpenses;
     const netMarginPercent =
       totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(2) : 0;
 
+    const storeRecord = await prisma.storeSetting
+      .findFirst({ select: { siteTitle: true } })
+      .catch(() => null);
     const companyInfo = {
-      name: "Glow Korean Beauty",
+      name: storeRecord?.siteTitle || "Glow Korean Beauty",
       address: contactRecord?.address || "Dhaka, Bangladesh",
       phone:
         contactRecord?.phone_number ||
@@ -1563,12 +1510,16 @@ exports.getProfitAndLossReport = async (req, res) => {
           discountsAndPromos: parseFloat(totalDiscounts.toFixed(2)),
           netProductSales: parseFloat(netProductSales.toFixed(2)),
           shippingIncome: parseFloat(totalShippingCollected.toFixed(2)),
+          returnDeliveryFees: parseFloat(returnFeeCollected.toFixed(2)),
+          partialDeliveryShortfall: parseFloat(partialShortfall.toFixed(2)),
           otherIncome: parseFloat(otherIncomeTotal.toFixed(2)),
           totalRevenue: parseFloat(totalRevenue.toFixed(2)),
         },
         shippingCost: {
           totalShippingCost: parseFloat(totalShippingCost.toFixed(2)),
           orderCount: orders.length,
+          actualChargeCount: actualCourierChargeCount,
+          returnCourierCost: parseFloat(returnCourierCost.toFixed(2)),
         },
         cogs: {
           costOfGoodsSold: parseFloat(totalCOGS.toFixed(2)),
@@ -1585,11 +1536,16 @@ exports.getProfitAndLossReport = async (req, res) => {
           })),
           accountHeadExpenses: parseFloat(totalRecordedExpenses.toFixed(2)),
           shippingCost: parseFloat(totalShippingCost.toFixed(2)),
+          returnCourierCost: parseFloat(returnCourierCost.toFixed(2)),
           total: parseFloat(totalExpenses.toFixed(2)),
         },
         returnsAndLosses: {
           directRefunds: parseFloat(totalRefunds.toFixed(2)),
           returnCount: returnsAgg._count.id || 0,
+          paidReturnCount,
+          unpaidReturnCount,
+          returnDeliveryFees: parseFloat(returnFeeCollected.toFixed(2)),
+          returnCourierCost: parseFloat(returnCourierCost.toFixed(2)),
         },
         netProfit: {
           amount: parseFloat(netProfit.toFixed(2)),
@@ -1636,7 +1592,7 @@ exports.getProductWiseSalesReport = async (req, res) => {
     // Fetch OrderItems within date filter (excluding cancelled orders)
     const itemWhere = {
       onlineOrder: {
-        status: { not: "Cancelled" },
+        status: { notIn: ["Cancelled", "Returned"] },
         ...(dateFilter ? { orderDate: dateFilter } : {}),
       },
     };
@@ -1820,7 +1776,7 @@ exports.getDateWiseReport = async (req, res) => {
     const { dateFilter, startDate, endDate } = parseDateFilter(req.query);
 
     // Fetch Orders
-    const orderWhere = { status: { not: "Cancelled" } };
+    const orderWhere = { status: { notIn: ["Cancelled", "Returned"] } };
     if (dateFilter) orderWhere.orderDate = dateFilter;
     const orders = await prisma.onlineOrder.findMany({
       where: orderWhere,

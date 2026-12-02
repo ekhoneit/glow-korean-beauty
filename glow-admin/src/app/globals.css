@@ -5,22 +5,27 @@
   --foreground: #102D50;
   
   /* Brand Color Palette - Korean Rose Gold Theme */
+  /* ============================================================
+     THEME — change these values to re-brand the admin.
+     ============================================================ */
   --primary: #D48B80;
+  --secondary: #B88348;
+
   --primary-hover: #BF756A;
   --primary-light: #FAF7F2;
-  
+  --primary-soft: color-mix(in srgb, var(--primary) 15%, white);
+
   /* Secondary / Deep Forest & Earth */
-  --secondary: #B88348;
   --secondary-hover: #9E6B34;
   --secondary-light: #b07a2d;
-  --secound: #B88348;
-  --secound-hover: #9E6B34;
+  --secound: var(--secondary);
+  --secound-hover: var(--secondary-hover);
 
   /* Neutral tones */
   --light-gray: #F5F7FA;
   --card-bg: #FFFFFF;
   --card-border: #E5E9F0;
-  --border-radius: 12px;
+  --border-radius: 8px;
 }
 
 @theme inline {
@@ -38,6 +43,12 @@
   --color-secound: var(--secound);
   --color-secound-hover: var(--secound-hover);
   --color-light-gray: var(--light-gray);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+
+  /* Calmer, more professional corner radii across the whole admin */
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.75rem;
 }
 
 .font-hind {
@@ -79,7 +90,7 @@ body {
 .herbalhub-btn-primary {
   background-color: var(--primary);
   color: #FFFFFF;
-  border-radius: 10px;
+  border-radius: 8px;
   font-weight: 600;
   transition: all 0.2s ease-in-out;
 }
@@ -91,7 +102,7 @@ body {
 .herbalhub-btn-navy {
   background-color: var(--secondary);
   color: #FFFFFF;
-  border-radius: 10px;
+  border-radius: 8px;
   font-weight: 600;
   transition: all 0.2s ease-in-out;
 }
@@ -135,3 +146,125 @@ body {
 .border-\[\#102d50\] {
   border-color: var(--secondary) !important;
 }
+
+/* ---- Extra colour bridges: hard-coded brand hex classes follow theme variables ---- */
+.text-\[\#1D4ED8\], .hover\:text-\[\#1D4ED8\]:hover { color: var(--primary-hover) !important; }
+.bg-\[\#1D4ED8\], .hover\:bg-\[\#1D4ED8\]:hover { background-color: var(--primary-hover) !important; }
+.hover\:bg-\[\#2563EB\]:hover { background-color: var(--primary) !important; }
+.hover\:text-\[\#2563EB\]:hover { color: var(--primary) !important; }
+.focus\:ring-\[\#2563EB\]:focus { --tw-ring-color: var(--primary) !important; }
+.focus\:border-\[\#2563EB\]:focus { border-color: var(--primary) !important; }
+.bg-\[\#F5F7FA\] { background-color: var(--background) !important; }
+.from-\[\#102D50\] { --tw-gradient-from: var(--secondary) !important; }
+.to-\[\#102D50\] { --tw-gradient-to: var(--secondary) !important; }
+.to-\[\#1E4675\] { --tw-gradient-to: var(--secondary-hover) !important; }
+.from-\[\#2563EB\] { --tw-gradient-from: var(--primary) !important; }
+
+/* Thin, unobtrusive horizontal scrollbars for every data table */
+.overflow-x-auto { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+.overflow-x-auto::-webkit-scrollbar { height: 6px; width: 6px; }
+.overflow-x-auto::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; }
+.overflow-x-auto::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+.overflow-x-auto::-webkit-scrollbar-track { background: transparent; }
+
+/* =====================================================================
+   ADMIN DESIGN SYSTEM LAYER
+   Scoped to the dashboard <main class="admin-main">. Pure presentation:
+   unifies headings, tables, shadows and focus states across every page.
+   Soft defaults use :where() (zero specificity) so page-specific classes
+   still win; only cross-page consistency rules are forced.
+   ===================================================================== */
+@theme {
+  /* calmer, flatter elevation */
+  --shadow-xs: 0 1px 1px rgb(15 23 42 / 0.03);
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow: 0 1px 3px rgb(15 23 42 / 0.06), 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-md: 0 2px 6px -1px rgb(15 23 42 / 0.07), 0 1px 3px rgb(15 23 42 / 0.04);
+  --shadow-lg: 0 8px 20px -6px rgb(15 23 42 / 0.10), 0 2px 6px -2px rgb(15 23 42 / 0.05);
+  --shadow-xl: 0 16px 32px -10px rgb(15 23 42 / 0.14), 0 4px 10px -4px rgb(15 23 42 / 0.06);
+  --radius-xl: 0.625rem;
+}
+
+/* ---- Page titles: one size, one weight, everywhere ---- */
+.admin-main h1 {
+  font-family: var(--font-inter), system-ui, sans-serif !important;
+  font-size: 1.375rem !important;
+  line-height: 1.85rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.015em;
+}
+@media (min-width: 640px) {
+  .admin-main h1 { font-size: 1.5rem !important; line-height: 2rem !important; }
+}
+.admin-main h1[class*="bg-clip-text"] {
+  background: none !important;
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a;
+}
+.admin-main .font-philosopher,
+.admin-main .font-exo { font-family: var(--font-inter), system-ui, sans-serif; }
+
+/* ---- Data tables: identical header + row treatment on every page ---- */
+.admin-main table thead,
+.admin-main table thead tr {
+  background-color: #f8fafc !important;
+}
+.admin-main table thead th {
+  color: #64748b !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  white-space: nowrap;
+  border-bottom: 1px solid #e2e8f0;
+}
+.admin-main :where(table tbody tr) { transition: background-color 0.12s ease; }
+.admin-main :where(table tbody tr:hover) { background-color: #f8fafc; }
+.admin-main :where(table td) { font-variant-numeric: tabular-nums; }
+
+/* ---- Forms: consistent brand focus ring ---- */
+.admin-main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]), select, textarea):focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+.admin-main :where(input, select, textarea)::placeholder { color: #94a3b8; }
+
+/* ---- Interaction polish ---- */
+.admin-main :where(button:not(:disabled), [role="button"], summary) { cursor: pointer; }
+.admin-main :where(button:disabled) { cursor: not-allowed; }
+.admin-main :where(a, button):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline-offset: 2px;
+}
+::selection { background: color-mix(in srgb, var(--primary) 18%, transparent); }
+
+/* ---- SweetAlert2: consistent, professional dialogs ----
+   Swal writes button colours inline (serialized as rgb()). Generic/off-brand
+   colours are remapped to the theme; destructive reds are left untouched. */
+.swal2-popup { border-radius: 12px !important; font-family: var(--font-inter), system-ui, sans-serif !important; padding: 1.5rem 1.25rem 1.25rem !important; }
+.swal2-title { font-size: 1.2rem !important; font-weight: 700 !important; color: #0f172a !important; }
+.swal2-html-container { font-size: 0.9rem !important; color: #475569 !important; }
+.swal2-actions { gap: 0.5rem; }
+.swal2-styled { border-radius: 8px !important; font-weight: 600 !important; font-size: 0.875rem !important; padding: 0.55rem 1.1rem !important; box-shadow: none !important; }
+.swal2-confirm[style*="rgb(48, 133, 214)"],
+.swal2-confirm[style*="rgb(20, 184, 166)"],
+.swal2-confirm[style*="rgb(15, 118, 110)"],
+.swal2-confirm[style*="rgb(37, 99, 235)"],
+.swal2-confirm[style*="rgb(0, 0, 0)"] { background-color: var(--primary) !important; }
+.swal2-cancel[style*="rgb(221, 51, 51)"],
+.swal2-cancel[style*="rgb(48, 133, 214)"],
+.swal2-cancel[style*="rgb(107, 114, 128)"],
+.swal2-cancel[style*="rgb(100, 116, 139)"] { background-color: #fff !important; color: #334155 !important; border: 1px solid #cbd5e1 !important; }
+.swal2-cancel:hover { background-color: #f8fafc !important; }
+
+/* remaining hard-coded focus rings follow the theme */
+.focus\:ring-blue-500:focus { --tw-ring-color: color-mix(in srgb, var(--primary) 40%, transparent) !important; }
+
+/* ---- Page shell consistency ---- */
+/* Some pages wrap themselves in their own full-height grey canvas — let the shared admin canvas show through */
+.admin-main .min-h-screen.bg-gray-50 { background-color: transparent !important; min-height: auto !important; }
+/* Warm "stone" borders → the same cool slate used everywhere else */
+.admin-main .border-stone-100 { border-color: #f1f5f9 !important; }
+.admin-main .border-stone-200 { border-color: #e2e8f0 !important; }
+.admin-main .border-stone-300 { border-color: #cbd5e1 !important; }

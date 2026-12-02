@@ -47,205 +47,188 @@ import {
   Calendar,
   CopyCheck,
   X,
+  PhoneCall,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import brandLogo from "../../../public/glowbeauty.png";
 import { useStoreSetting } from "@/hooks/useStoreSetting";
+import { usePermission } from "@/context/PermissionProvider";
 import "./style.css";
 
+// Menu order follows how a store team works day-to-day:
+// sell -> manage catalog -> ship -> market -> storefront -> finance -> admin.
 const NAVIGATION_ITEMS = [
+  // ----- OVERVIEW -----
+  { id: "dashboard", name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, section: "Overview", permission: "dashboard.view" },
+
+  // ----- SALES -----
   {
-    id: "dashboard",
-    name: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-    category: "main"
+    id: "sales",
+    name: "Orders",
+    icon: ShoppingCart,
+    section: "Sales",
+    subItems: [
+      { name: "Online Orders", href: "/online-order", icon: ShoppingCart, permission: "order.view" },
+      { name: "Packaging", href: "/packaging", icon: Boxes, permission: "packaging.view" },
+      { name: "Follow-up", href: "/follow-up", icon: PhoneCall, permission: "follow_up.view" },
+      { name: "Invoices", href: "/invoice", icon: FileSpreadsheet, permission: "invoice.view" },
+    ]
   },
+  { id: "customers", name: "Customers", href: "/customers", icon: Users, section: "Sales", permission: "customer.view" },
+
+  // ----- CATALOG -----
   {
     id: "products",
     name: "Products",
     icon: Package,
-    category: "management",
+    section: "Catalog",
     subItems: [
-      { name: "All Products", href: "/products", icon: Package },
-      { name: "Create Product", href: "/create-product", icon: PlusSquare },
+      { name: "All Products", href: "/products", icon: Package, permission: "product.view" },
+      { name: "Create Product", href: "/create-product", icon: PlusSquare, permission: ["create_product.view", "product.create"] },
+      { name: "Collections", href: "/collections", icon: Sparkles, permission: "collections.view" },
+      { name: "Brands", href: "/brands", icon: Award, permission: "brand.view" },
     ]
   },
   {
     id: "categories",
     name: "Categories",
     icon: Layers3,
-    category: "management",
+    section: "Catalog",
     subItems: [
-      { name: "Main Category", href: "/main-category", icon: Layers3 },
-      { name: "Category", href: "/category", icon: ListTree },
-      { name: "Sub Category", href: "/sub-category", icon: GitBranch },
+      { name: "Main Category", href: "/main-category", icon: Layers3, permission: "main_category.view" },
+      { name: "Category", href: "/category", icon: ListTree, permission: "category.view" },
+      { name: "Sub Category", href: "/sub-category", icon: GitBranch, permission: "sub_category.view" },
     ]
   },
   {
-    id: "collections",
-    name: "Collections",
-    href: "/collections",
-    icon: Sparkles,
-    category: "management"
-  },
-  {
-    id: "brands",
-    name: "Brands",
-    href: "/brands",
-    icon: Award,
-    category: "management"
-  },
-  {
-    id: "units",
-    name: "Units",
-    href: "/unit",
-    icon: Ruler,
-    category: "management"
-  },
-  {
-    id: "variants",
-    name: "Variant Attributes",
-    href: "/variant-attributes",
+    id: "attributes",
+    name: "Product Setup",
     icon: Settings2,
-    category: "management"
-  },
-  {
-    id: "warranties",
-    name: "Warranties",
-    href: "/warranties",
-    icon: ShieldCheck,
-    category: "management"
+    section: "Catalog",
+    subItems: [
+      { name: "Variant Attributes", href: "/variant-attributes", icon: Settings2, permission: "variant_attribute.view" },
+      { name: "Units", href: "/unit", icon: Ruler, permission: "unit.view" },
+      { name: "Warranties", href: "/warranties", icon: ShieldCheck, permission: "warranty.view" },
+    ]
   },
   {
     id: "inventory",
     name: "Inventory",
     icon: Boxes,
-    category: "inventory",
+    section: "Catalog",
     subItems: [
-      { name: "Manage Stock", href: "/manage-stock", icon: Boxes },
-      { name: "Stock Adjustment", href: "/stock-adjustment", icon: RefreshCcw },
+      { name: "Manage Stock", href: "/manage-stock", icon: Boxes, permission: "manage_stock.view" },
+      { name: "Stock Adjustment", href: "/stock-adjustment", icon: RefreshCcw, permission: "stock_adjustment.view" },
     ]
   },
-  {
-    id: "sales",
-    name: "Sales",
-    icon: ShoppingCart,
-    category: "sales",
-    subItems: [
-      { name: "Online Orders", href: "/online-order", icon: ShoppingCart },
-      // { name: "POS System", href: "/pos", icon: Store },
-      { name: "Invoices", href: "/invoice", icon: FileSpreadsheet },
-    ]
-  },
-  {
-    id: "accounting",
-    name: "Accounting",
-    icon: Landmark,
-    category: "accounting",
-    subItems: [
-      { name: "Accounting Dashboard", href: "/accounting", icon: LayoutDashboard },
-      { name: "Account Heads", href: "/accounting/heads", icon: ListTree },
-      { name: "Income & Expense", href: "/accounting/transactions", icon: Receipt },
-      { name: "Head-wise Expenses", href: "/accounting/head-wise-expenses", icon: BarChart3 },
-      { name: "Sales & Collection", href: "/accounting/sales-collection", icon: FileSpreadsheet },
-      { name: "Profit & Loss (P&L)", href: "/accounting/profit-and-loss", icon: Scale },
-      { name: "Product-wise Sales", href: "/accounting/product-sales", icon: Package },
-      { name: "Date-wise Report", href: "/accounting/date-wise-report", icon: Calendar },
-      { name: "Courier-wise Sales", href: "/accounting/courier-report", icon: Truck },
-    ]
-  },
+
+  // ----- SHIPPING -----
   {
     id: "courier",
     name: "Courier",
     icon: BaggageClaim,
-    category: "management",
+    section: "Shipping",
     subItems: [
-      { name: "SteadFast", href: "/steadfast", icon: Truck },
-      { name: "Pathao", href: "/pathao", icon: Truck },
+      { name: "SteadFast", href: "/steadfast", icon: Truck, permission: "courier.steadfast" },
+      { name: "Pathao", href: "/pathao", icon: Truck, permission: "courier.pathao" },
     ]
   },
+
+  // ----- MARKETING -----
   {
     id: "marketing",
-    name: "Marketing",
+    name: "Promotions",
     icon: BadgePercent,
-    category: "marketing",
+    section: "Marketing",
     subItems: [
       // { name: "Coupons", href: "/coupon", icon: BadgePercent },
-      { name: "Discounts", href: "/discount", icon: Scissors },
+      { name: "Discounts", href: "/discount", icon: Scissors, permission: "discount.view" },
       // { name: "Bundles", href: "/bundle-product", icon: Layers },
     ]
   },
   {
     id: "landing-page",
-    name: "Build Landing Page",
+    name: "Landing Pages",
     icon: LayoutTemplate,
-    category: "marketing",
+    section: "Marketing",
     subItems: [
-      { name: "All Landing Pages", href: "/landing-pages", icon: LayoutTemplate },
-      { name: "Create Landing Page", href: "/landing-pages/create", icon: PlusSquare },
-    ]
-  },
-  {
-    id: "customers",
-    name: "Customers",
-    href: "/customers",
-    icon: Users,
-    category: "people"
-  },
-  {
-    id: "cms",
-    name: "CMS",
-    icon: FileText,
-    category: "content",
-    subItems: [
-      { name: "Hero Section", href: "/hero", icon: FileText },
-      { name: "Popup Banner", href: "/popup-banner", icon: Sparkles },
-      { name: "Landing Page", href: "/landing-page", icon: LayoutDashboard },
-      // { name: "About Us", href: "/about-us", icon: Users },
-      // { name: "Blogs", href: "/blogs", icon: PenLine },
-      // { name: "Our Clients", href: "/our-client", icon: Briefcase },
-      { name: "Testimonials", href: "/testimonials", icon: UsersRound },
-      { name: "Our Stores", href: "/our-store", icon: Store },
-      { name: "Contact", href: "/contact", icon: Phone },
-      { name: "Enquiries", href: "/enquiry-us", icon: MailQuestion },
-    ]
-  },
-  {
-    id: "acl",
-    name: "Access Control",
-    icon: Shield,
-    category: "admin",
-    subItems: [
-      { name: "All Users", href: "/admin-management", icon: User },
-      { name: "Role Manage", href: "/role-management", icon: Shield },
-      { name: "Role Create", href: "/create-role", icon: Key },
-      { name: "Permissions", href: "/create-permissions", icon: Key },
+      { name: "All Landing Pages", href: "/landing-pages", icon: LayoutTemplate, permission: "cms.view" },
+      { name: "Create Landing Page", href: "/landing-pages/create", icon: PlusSquare, permission: "cms.create" },
     ]
   },
   {
     id: "analytics",
     name: "Analytics & Tracking",
     icon: ChartColumn,
-    category: "admin",
+    section: "Marketing",
     subItems: [
-      { name: "Google Analytics", href: "/google-analytics", icon: BarChart3 },
-      // { name: "Meta Pixel", href: "/meta-pixel", icon: Activity },
-      // { name: "Microsoft Clarity", href: "/microsoft-clarity", icon: Key }
+      { name: "Google Analytics", href: "/google-analytics", icon: BarChart3, permission: "analytics.google_view" },
+      { name: "Pixel & GTM", href: "/tracking-settings", icon: Activity, permission: "cms.update" },
+    ]
+  },
+
+  // ----- STOREFRONT -----
+  {
+    id: "cms",
+    name: "Online Store",
+    icon: Store,
+    section: "Storefront",
+    subItems: [
+      { name: "Hero Section", href: "/hero", icon: FileText, permission: "cms.view" },
+      { name: "Homepage Sections", href: "/landing-page", icon: LayoutDashboard, permission: "cms.view" },
+      { name: "Popup Banner", href: "/popup-banner", icon: Sparkles, permission: "cms.view" },
+      { name: "Testimonials", href: "/testimonials", icon: UsersRound, permission: "cms.view" },
+      { name: "Our Stores", href: "/our-store", icon: Store, permission: "cms.view" },
+      { name: "Contact", href: "/contact", icon: Phone, permission: "cms.view" },
+      { name: "Enquiries", href: "/enquiry-us", icon: MailQuestion, permission: "enquiry_us.view" },
+    ]
+  },
+
+  // ----- FINANCE -----
+  {
+    id: "accounting",
+    name: "Accounting",
+    icon: Landmark,
+    section: "Finance",
+    subItems: [
+      { name: "Accounting Dashboard", href: "/accounting", icon: LayoutDashboard, permission: "accounting.view" },
+      { name: "Income & Expense", href: "/accounting/transactions", icon: Receipt, permission: "accounting.view" },
+      { name: "Account Heads", href: "/accounting/heads", icon: ListTree, permission: "accounting.view" },
+      { name: "Profit & Loss (P&L)", href: "/accounting/profit-and-loss", icon: Scale, permission: "accounting.view" },
+      { name: "Sales & Collection", href: "/accounting/sales-collection", icon: FileSpreadsheet, permission: "accounting.view" },
+      { name: "Product-wise Sales", href: "/accounting/product-sales", icon: Package, permission: "accounting.view" },
+      { name: "Head-wise Expenses", href: "/accounting/head-wise-expenses", icon: BarChart3, permission: "accounting.view" },
+      { name: "Date-wise Report", href: "/accounting/date-wise-report", icon: Calendar, permission: "accounting.view" },
+      { name: "Courier-wise Sales", href: "/accounting/courier-report", icon: Truck, permission: "accounting.view" },
+    ]
+  },
+
+  // ----- ADMINISTRATION -----
+  {
+    id: "acl",
+    name: "Users & Roles",
+    icon: Shield,
+    section: "Administration",
+    subItems: [
+      { name: "All Users", href: "/admin-management", icon: User, permission: ["dashboard.create_admin", "user_role.view", "access_management.view"] },
+      { name: "Role Manage", href: "/role-management", icon: Shield, permission: "role_management.view" },
+      { name: "Role Create", href: "/create-role", icon: Key, permission: "role_management.create" },
+      { name: "Permissions", href: "/create-permissions", icon: Key, permission: ["user_permission.view", "access_management.assign_role_permissions"] },
     ]
   },
   {
     id: "settings",
     name: "Settings",
     icon: Settings,
-    category: "admin",
+    section: "Administration",
     subItems: [
-      { name: "My Account", href: "/settings", icon: Settings },
-      { name: "Branding & Colors", href: "/branding-settings", icon: Palette },
-      { name: "Duplicate Orders", href: "/duplicate-order-settings", icon: CopyCheck },
+      { name: "My Account", href: "/settings", icon: Settings, permission: null },
+      { name: "Branding & Colors", href: "/branding-settings", icon: Palette, permission: "cms.update" },
+      { name: "Delivery Charge", href: "/delivery-charge", icon: Truck, permission: "cms.update" },
+      { name: "Duplicate Orders", href: "/duplicate-order-settings", icon: CopyCheck, permission: "access_management.view" },
     ]
   },
 ];
@@ -256,15 +239,18 @@ const Sidebar = ({
   onCloseMobile: controlledCloseMobile,
 }) => {
   const [internalMobileOpen, setInternalMobileOpen] = useState(false);
-  const [expandedItems, setExpandedItems] = useState({
-    products: true,
-    categories: false,
-    inventory: false,
-    sales: false,
-    marketing: false,
-    cms: false,
-    acl: false,
-  });
+  const pathname = usePathname();
+  const [expandedItems, setExpandedItems] = useState({ sales: true });
+
+  // Keep the group that contains the current page open
+  useEffect(() => {
+    const active = NAVIGATION_ITEMS.find((item) =>
+      item.subItems?.some((sub) => sub.href === pathname)
+    );
+    if (active) {
+      setExpandedItems((prev) => (prev[active.id] ? prev : { ...prev, [active.id]: true }));
+    }
+  }, [pathname]);
 
   const isMobileOpen = controlledCloseMobile !== undefined ? controlledMobileOpen : internalMobileOpen;
 
@@ -298,7 +284,7 @@ const Sidebar = ({
             className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
             onClick={closeMobileSidebar}
           />
-          <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] p-3 flex flex-col">
+          <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] flex flex-col shadow-xl">
             <SidebarContent
               {...contentProps}
               isMobile
@@ -309,8 +295,8 @@ const Sidebar = ({
       )}
 
       <aside
-        className={` hidden lg:fixed lg:inset-y-0 lg:z-40 lg:flex lg:flex-col  transition-all duration-300 ease-in-out  m-4  rounded-xl  bg-white  border border-gray-100/50 shadow-[0_8px_20px_rgb(0,0,0,0.1)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.16)]
-          ${sidebarCollapsed ? "lg:w-20" : "lg:w-68"}`}
+        className={`hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:flex-col bg-white border-r border-slate-200 transition-[width] duration-300 ease-in-out
+          ${sidebarCollapsed ? "lg:w-20" : "lg:w-64"}`}
         aria-label="Sidebar navigation"
       >
         <SidebarContent {...contentProps} />
@@ -329,11 +315,27 @@ const SidebarContent = ({
 }) => {
   const pathname = usePathname();
   const { settings } = useStoreSetting();
+  const { hasPermission, loading: permLoading, user: profile } = usePermission();
+  // First visit (nothing cached yet): show a menu skeleton instead of a half-empty menu
+  const showNavSkeleton = permLoading && !profile;
+
+  const visibleNavigationItems = useMemo(() => {
+    return navigationItems
+      .filter((item) => !item.permission || hasPermission(item.permission))
+      .map((item) => {
+        if (!item.subItems) return item;
+        const filteredSubItems = item.subItems.filter(
+          (sub) => !sub.permission || hasPermission(sub.permission)
+        );
+        return { ...item, subItems: filteredSubItems };
+      })
+      .filter((item) => !item.subItems || item.subItems.length > 0);
+  }, [navigationItems, hasPermission]);
 
   return (
-    <div className="flex flex-col h-full bg-white rounded-xl overflow-hidden">
-      <div className="flex-shrink-0 p-5 border-b border-gray-100">
-        <div className="relative flex items-center justify-center w-full min-h-[40px]">
+    <div className="flex flex-col h-full bg-white overflow-hidden">
+      <div className="flex-shrink-0 h-14 px-4 flex items-center border-b border-slate-200">
+        <div className="relative flex items-center justify-center w-full">
           {isMobile && (
             <button
               onClick={onCloseMobile}
@@ -345,13 +347,13 @@ const SidebarContent = ({
           )}
 
           {sidebarCollapsed && !isMobile ? (
-            <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-md">
-              <span className="text-white font-bold text-sm">E</span>
+            <div className="w-9 h-9 bg-primary rounded-md flex items-center justify-center">
+              <span className="text-white font-bold text-sm">V</span>
             </div>
           ) : (
             <div className="flex items-center justify-center">
               <div
-                className={`relative w-40 h-11 flex items-center justify-center rounded-lg p-1 ${
+                className={`relative w-36 h-9 flex items-center justify-center rounded-md p-1 ${
                   settings?.navbarLogoBg ? "bg-white shadow-2xs border border-slate-100" : ""
                 }`}
               >
@@ -368,9 +370,34 @@ const SidebarContent = ({
         </div>
       </div>
 
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
-        <div className="space-y-1.5">
-          {navigationItems.map((item) => (
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 scrollbar-thin">
+        {showNavSkeleton ? (
+          <div className="space-y-1 px-1" aria-busy="true" aria-label="Loading menu">
+            {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+              <div key={i}>
+                {(i === 0 || i === 2 || i === 6) && <div className="h-2.5 w-16 bg-slate-200/70 rounded animate-pulse mt-4 mb-2 mx-2" />}
+                <div className="flex items-center gap-3 px-2 py-2">
+                  <div className="w-[18px] h-[18px] rounded bg-slate-200/70 animate-pulse" />
+                  {!(sidebarCollapsed && !isMobile) && <div className="h-3 rounded bg-slate-200/70 animate-pulse" style={{ width: `${55 + ((i * 37) % 40)}%` }} />}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+        <div className="space-y-0.5">
+          {visibleNavigationItems.map((item, idx) => {
+            const prev = visibleNavigationItems[idx - 1];
+            const showSection = item.section && item.section !== prev?.section;
+            const collapsed = sidebarCollapsed && !isMobile;
+            return (
+            <div key={item.id}>
+              {showSection && (collapsed ? (
+                idx > 0 && <div className="my-2 mx-3 border-t border-slate-100" />
+              ) : (
+                <div className={`px-3 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400 ${idx > 0 ? "pt-4" : "pt-1"}`}>
+                  {item.section}
+                </div>
+              ))}
             <NavItem
               key={item.id}
               item={item}
@@ -382,8 +409,11 @@ const SidebarContent = ({
               isMobile={isMobile}
               onCloseMobile={onCloseMobile}
             />
-          ))}
+            </div>
+            );
+          })}
         </div>
+        )}
       </nav>
     </div>
   );
@@ -421,8 +451,8 @@ const NavItem = ({
       <div className="relative group py-0.5">
         <div
           className={`
-            flex items-center justify-center p-3 rounded-xl
-            transition-all duration-200 cursor-pointer
+            flex items-center justify-center p-2.5 rounded-md
+            transition-colors duration-150 cursor-pointer
             ${hasActiveSubItem || isCurrent
               ? "bg-primary/10 text-primary"
               : "text-gray-600 hover:bg-gray-50"
@@ -446,8 +476,8 @@ const NavItem = ({
         href={item.href}
         onClick={handleLinkClick}
         className={`
-          flex items-center justify-center p-3 rounded-xl
-          transition-all duration-200 relative group
+          flex items-center justify-center p-2.5 rounded-md
+          transition-colors duration-150 relative group
           ${isCurrent
             ? "bg-primary/10 text-primary"
             : "text-gray-600 hover:bg-gray-50"
@@ -464,22 +494,22 @@ const NavItem = ({
   }
 
   return (
-    <div className="mb-1.5">
+    <div>
       {hasSubItems ? (
         <div
           className={`
-            flex items-center gap-3 px-3.5 py-3 rounded-xl
-            transition-all duration-200 cursor-pointer
+            flex items-center gap-3 px-3 py-2 rounded-md
+            transition-colors duration-150 cursor-pointer select-none
             ${hasActiveSubItem || isCurrent
-              ? "bg-primary/10 text-primary font-medium"
-              : "text-gray-700 hover:bg-gray-50"
+              ? "text-slate-900"
+              : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
             }
           `}
           onClick={onToggle}
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
-            <Icon className={`w-5 h-5 flex-shrink-0 ${hasActiveSubItem || isCurrent ? "text-primary" : "text-gray-500"}`} />
-            <span className="text-sm font-medium truncate">{item.name}</span>
+            <Icon className={`w-[18px] h-[18px] flex-shrink-0 ${hasActiveSubItem || isCurrent ? "text-primary" : "text-slate-400"}`} />
+            <span className="text-[13.5px] font-medium truncate">{item.name}</span>
           </div>
 
           <ChevronDown
@@ -495,21 +525,21 @@ const NavItem = ({
           href={item.href}
           onClick={handleLinkClick}
           className={`
-            flex items-center gap-3 px-3.5 py-3 rounded-lg
-            transition-all duration-200
+            flex items-center gap-3 px-3 py-2 rounded-md
+            transition-colors duration-150
             ${isCurrent
-              ? "bg-primary/10 text-secound font-medium"
-              : "text-gray-700 hover:bg-gray-50"
+              ? "bg-primary-light text-primary"
+              : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
             }
           `}
         >
-          <Icon className={`w-5 h-5 flex-shrink-0 ${isCurrent ? "text-primary" : "text-gray-500"}`} />
-          <span className="text-sm font-medium truncate">{item.name}</span>
+          <Icon className={`w-[18px] h-[18px] flex-shrink-0 ${isCurrent ? "text-primary" : "text-slate-400"}`} />
+          <span className="text-[13.5px] font-medium truncate">{item.name}</span>
         </Link>
       )}
 
       {hasSubItems && isExpanded && !isCollapsed && (
-        <div className="ml-10 mt-2 space-y-1.5 border-l-2 border-gray-100 pl-3">
+        <div className="ml-[21px] mt-0.5 mb-1 space-y-0.5 border-l border-slate-200 pl-3">
           {item.subItems.map((subItem) => {
             const SubIcon = subItem.icon;
             const isSubActive = pathname === subItem.href;
@@ -520,20 +550,19 @@ const NavItem = ({
                 href={subItem.href}
                 onClick={handleLinkClick}
                 className={`
-                  flex items-center gap-3 px-3.5 py-2.5 rounded-md
-                  transition-all duration-200 text-sm
+                  relative flex items-center gap-2.5 px-2.5 py-1.5 rounded-md
+                  transition-colors duration-150 text-[13px]
                   ${isSubActive
-                    ? "bg-primary/5 text-primary font-medium"
-                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                    ? "bg-primary-light text-primary font-medium"
+                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
                   }
                 `}
               >
-                <SubIcon className={`w-4 h-4 flex-shrink-0 ${isSubActive ? "text-primary" : "text-gray-400"}`} />
+                {isSubActive && <span className="absolute -left-[13px] top-1.5 bottom-1.5 w-[2px] rounded-full bg-primary" />}
+                <SubIcon className={`w-[15px] h-[15px] flex-shrink-0 ${isSubActive ? "text-primary" : "text-slate-400"}`} />
                 <span className="truncate">{subItem.name}</span>
 
-                {isSubActive && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-secound flex-shrink-0" />
-                )}
+
               </Link>
             );
           })}

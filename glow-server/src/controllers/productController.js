@@ -651,8 +651,8 @@ const updateProduct = async (req, res) => {
             data.discountType = null;
             data.discountValue = 0;
         }
-        if (data.insideDhakaDeliveryCharge !== undefined) data.insideDhakaDeliveryCharge = parseFloat(data.insideDhakaDeliveryCharge);
-        if (data.outsideDhakaDeliveryCharge !== undefined) data.outsideDhakaDeliveryCharge = parseFloat(data.outsideDhakaDeliveryCharge);
+        if (data.insideDhakaDeliveryCharge !== undefined) data.insideDhakaDeliveryCharge = (data.insideDhakaDeliveryCharge === null || data.insideDhakaDeliveryCharge === '' || isNaN(parseFloat(data.insideDhakaDeliveryCharge))) ? null : parseFloat(data.insideDhakaDeliveryCharge);
+        if (data.outsideDhakaDeliveryCharge !== undefined) data.outsideDhakaDeliveryCharge = (data.outsideDhakaDeliveryCharge === null || data.outsideDhakaDeliveryCharge === '' || isNaN(parseFloat(data.outsideDhakaDeliveryCharge))) ? null : parseFloat(data.outsideDhakaDeliveryCharge);
         if (data.trackQuantity !== undefined) data.trackQuantity = data.trackQuantity === true || data.trackQuantity === 'true';
         if (data.stockStatus !== undefined) data.stockStatus = String(data.stockStatus).toUpperCase().trim();
         if (data.preOrderMessage !== undefined) data.preOrderMessage = data.preOrderMessage ? String(data.preOrderMessage).trim() : null;

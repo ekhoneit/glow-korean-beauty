@@ -3,7 +3,7 @@
 const jwt = require("jsonwebtoken");
 const { PrismaClient } = require("@prisma/client");
 
-const prisma = new PrismaClient();
+const prisma = require('../utils/db');
 const JWT_SECRET = process.env.JWT_SECRET || process.env.BETTER_AUTH_SECRET || "glowbeauty-jwt-secret-key";
 
 exports.authMiddleware = async (req, res, next) => {

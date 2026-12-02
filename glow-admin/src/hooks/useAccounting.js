@@ -3,6 +3,10 @@
 import useSWR from "swr";
 import { fetcher } from "@/utils/authHeader";
 
+// Stable fallbacks: a fresh [] / {} on every render makes effects that depend on
+// these values re-run forever ("Maximum update depth exceeded").
+const EMPTY_ARRAY = [];
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 const swrConfig = {
@@ -32,7 +36,7 @@ export const useAccountingHeads = (params = {}) => {
     );
 
     return {
-        heads: data?.data || [],
+        heads: data?.data || EMPTY_ARRAY,
         summary: data?.summary || null,
         error,
         isLoading,
@@ -69,7 +73,7 @@ export const useAccountingDashboard = (filter = {}) => {
 
     return {
         kpiData: kpiData?.data || null,
-        headBreakdown: headData?.data?.breakdown || [],
+        headBreakdown: headData?.data?.breakdown || EMPTY_ARRAY,
         dateWiseData: (dateWiseData?.data?.records || []).slice(0, 14).reverse(),
         isLoading: kpiLoading && !kpiData,
         error: kpiError || headError || dateError,
@@ -87,7 +91,7 @@ export const useAccountingTransactions = (params = {}) => {
     );
 
     return {
-        transactions: data?.data?.transactions || [],
+        transactions: data?.data?.transactions || EMPTY_ARRAY,
         summary: data?.data?.summary || { totalIncome: 0, totalExpense: 0, netBalance: 0 },
         pagination: data?.data?.pagination || { totalItems: 0, totalPages: 1, currentPage: 1, limit: 20 },
         error,
@@ -108,7 +112,7 @@ export const useCourierReport = (params = {}) => {
 
     return {
         courierStats: data?.data?.couriers || { STEADFAST: {}, PATHAO: {} },
-        shipments: data?.data?.shipments || [],
+        shipments: data?.data?.shipments || EMPTY_ARRAY,
         error,
         isLoading: isLoading && !data,
         isValidating,
@@ -144,7 +148,7 @@ export const useHeadWiseExpenses = (params = {}) => {
     );
 
     return {
-        breakdown: data?.data?.breakdown || [],
+        breakdown: data?.data?.breakdown || EMPTY_ARRAY,
         totalExpenses: data?.data?.totalExpenses || 0,
         error,
         isLoading: isLoading && !data,
@@ -163,7 +167,7 @@ export const useProductSalesReport = (params = {}) => {
     );
 
     return {
-        products: data?.data?.products || [],
+        products: data?.data?.products || EMPTY_ARRAY,
         summary: data?.data?.summary || { totalRevenue: 0, totalGrossProfit: 0, totalUnitsSold: 0, totalProducts: 0 },
         pagination: data?.data?.pagination || { totalItems: 0, totalPages: 1, currentPage: 1, limit: 20 },
         error,
@@ -183,7 +187,7 @@ export const useDateWiseReport = (params = {}) => {
     );
 
     return {
-        records: data?.data?.records || [],
+        records: data?.data?.records || EMPTY_ARRAY,
         summary: data?.data?.summary || { totalSales: 0, totalCollections: 0, totalExpenses: 0, netCashFlow: 0 },
         error,
         isLoading: isLoading && !data,
@@ -202,7 +206,7 @@ export const useSalesCollectionReport = (params = {}) => {
     );
 
     return {
-        orders: data?.data?.orders || [],
+        orders: data?.data?.orders || EMPTY_ARRAY,
         summary: data?.data?.summary || { totalSales: 0, totalCollected: 0, totalDue: 0 },
         pagination: data?.data?.pagination || { totalItems: 0, totalPages: 1, currentPage: 1, limit: 20 },
         error,

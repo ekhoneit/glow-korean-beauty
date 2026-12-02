@@ -231,7 +231,7 @@ const SubCategoryTable = () => {
     if (isLoading) return <LoadingSpinner />
 
     return (
-        <div className="space-y-6 p-4 text-gray-900">
+        <div className="space-y-6 text-gray-900">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h1 className="text-2xl font-bold font-philosopher">Manage Sub Categories</h1>

@@ -1,4 +1,5 @@
 // utils/authHeader.js
+import { handleDemoApi, isDemoMode } from "@/lib/demoApi";
 
 export const getAuthHeader = () => {
     const token = localStorage.getItem("supabase_access_token");
@@ -13,6 +14,9 @@ export const getAuthHeader = () => {
 
 
 export const fetcher = async (url) => {
+    if (isDemoMode()) {
+        return handleDemoApi(url);
+    }
     const res = await fetch(url, {
         headers: {
             "Content-Type": "application/json",

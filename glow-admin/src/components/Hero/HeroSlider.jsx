@@ -304,14 +304,14 @@ const HeroSliderSection = () => {
   return (
     <div className="bg-white p-4 rounded-xl shadow-xs space-y-6 border border-stone-200 font-sans">
       {/* Header */}
-      <div className="bg-gradient-to-r from-slate-900 to-[#102D50] text-white p-6 rounded-xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/10 text-white text-xs font-bold mb-2">
-            <Sparkles size={13} className="text-amber-400" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-primary-light text-primary rounded-md text-xs font-semibold mb-2">
+            <Sparkles size={13} />
             <span>Home Page Hero Section</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Hero Slider & Showcase Manager</h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
             Choose products to feature in the hero section, set custom promo headlines, badges, and background banner images.
           </p>
         </div>

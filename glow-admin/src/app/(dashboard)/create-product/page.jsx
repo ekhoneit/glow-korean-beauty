@@ -896,7 +896,7 @@ const CreateProduct = () => {
                                     placeholder="Enter delivery charge for inside Dhaka"
                                     className="w-full p-2 border border-stone-300 rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition"
                                 />
-                                <p className="text-xs text-gray-500 mt-1">Delivery charge for orders inside Dhaka city</p>
+                                <p className="text-xs text-gray-500 mt-1">Delivery charge for orders inside Dhaka city. Leave empty to use the store charge from Settings → Delivery Charge.</p>
                             </div>
 
                             {/* Outside Dhaka Delivery Charge */}
@@ -911,7 +911,7 @@ const CreateProduct = () => {
                                     placeholder="Enter delivery charge for outside Dhaka"
                                     className="w-full p-2 border border-stone-300 rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition"
                                 />
-                                <p className="text-xs text-gray-500 mt-1">Delivery charge for orders outside Dhaka city</p>
+                                <p className="text-xs text-gray-500 mt-1">Delivery charge for orders outside Dhaka city. Leave empty to use the store charge from Settings → Delivery Charge.</p>
                             </div>
                         </div>
                     </div>

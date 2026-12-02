@@ -11,7 +11,8 @@
     "prisma:migrate": "prisma migrate dev --name init",
     "seed": "node prisma/seed.js",
     "postinstall": "prisma generate",
-    "seed:all": "node prisma/seed_all.js"
+    "seed:all": "node prisma/seed_all.js",
+    "test:steadfast": "node scripts/test-steadfast-webhook.js"
   },
   "keywords": [
     "glowbeauty",

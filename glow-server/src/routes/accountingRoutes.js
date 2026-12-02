@@ -1,6 +1,24 @@
 const express = require('express');
 const router = express.Router();
 const accountingController = require('../controllers/accountingController');
+const { authMiddleware } = require('../middlewares/authMiddleware');
+const prisma = require('../utils/db');
+
+// Financial data: only signed-in admin-panel users (never public, never customers)
+const requireAdminUser = async (req, res, next) => {
+    try {
+        const email = String(req.user?.email || '').toLowerCase();
+        const admin = await prisma.adminUser.findFirst({
+            where: { OR: [{ authId: req.user?.id || '__none__' }, ...(email ? [{ email: { equals: email, mode: 'insensitive' } }] : [])] },
+            select: { id: true },
+        });
+        if (!admin) return res.status(403).json({ success: false, message: 'Admin access required' });
+        next();
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
+    }
+};
+router.use(authMiddleware, requireAdminUser);
 
 // Account Heads
 router.get('/heads', accountingController.getAccountHeads);

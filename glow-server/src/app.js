@@ -58,12 +58,14 @@ const adminRoutes = require('./routes/adminRoutes');
 const rbacRoutes = require('./routes/rbacRoute');
 const { authMiddleware } = require("./middlewares/authMiddleware");
 const analyticsRoutes = require('./routes/analyticsRoutes');
+const followUpRoutes = require('./routes/followUpRoutes');
 
 
 
+const path = require('path');
 const app = express();
 
-app.use(helmet());
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors());
 app.use(express.json());
 app.use(morgan('dev'));
@@ -100,6 +102,7 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/shipments', shipmentRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/accounting', accountingRoutes);
+app.use('/api/follow-ups', followUpRoutes);
 app.use('/api/landing-page', landingPageRoutes);
 app.use('/api/ai', aiRoutes);
 

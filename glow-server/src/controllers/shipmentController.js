@@ -10,7 +10,7 @@ async function restoreOrderStockInTransaction(tx, orderId) {
     const orderItems = await tx.orderItem.findMany({
         where: { onlineOrderId: Number(orderId) },
         include: {
-            product: true,
+            product: { include: { comboItems: true } },
             productVariant: true
         }
     });
@@ -19,6 +19,25 @@ async function restoreOrderStockInTransaction(tx, orderId) {
 
     for (const item of orderItems) {
         const qty = parseInt(item.quantity || 1);
+
+        // Combo: checkout deducted each component product, so restore those
+        if (!item.productVariantId && item.product?.productType === 'combo' && item.product?.comboItems?.length > 0) {
+            for (const cItem of item.product.comboItems) {
+                const cQty = parseInt(cItem.quantity || 1) * qty;
+                await tx.product.update({
+                    where: { id: cItem.productId },
+                    data: { quantity: { increment: cQty } }
+                });
+            }
+            restoredItems.push({
+                productId: item.productId,
+                productVariantId: null,
+                productName: item.product?.productName,
+                quantity: qty,
+                type: 'combo'
+            });
+            continue;
+        }
 
         if (item.productVariantId) {
             await tx.productVariant.update({
@@ -54,6 +73,295 @@ async function restoreOrderStockInTransaction(tx, orderId) {
  * Create a new courier shipment for an existing order
  * POST /api/shipments/create
  */
+/**
+ * ORDER PIPELINE ← COURIER
+ * Pending → Confirmed → Processing (packaging) → ReadyToShip → InCourier
+ *   → Shipped (in transit) ⇄ Hold → Delivered | Returned | Cancelled
+ *
+ * Maps the normalized courier shipment status onto the order pipeline so
+ * orders move between Online-Order tabs automatically. Never moves an order
+ * backwards and never reopens a finished order.
+ */
+const ORDER_STATUS_FROM_SHIPMENT = {
+    Pending: 'InCourier',
+    InReview: 'InCourier',
+    Dispatched: 'InCourier',
+    InTransit: 'Shipped',
+    Hold: 'Hold',
+    Delivered: 'Delivered',
+    PartialDelivered: 'Delivered',
+    Returned: 'Returned',
+    Cancelled: 'Cancelled',
+};
+const PIPELINE_RANK = {
+    Pending: 0, Confirmed: 0, Processing: 0, ReadyToShip: 0, ShipLater: 0, PreOrder: 0,
+    InCourier: 1, Shipped: 2, Hold: 2, Delivered: 3, Returned: 4, Cancelled: 4,
+};
+
+/**
+ * Courier updates can arrive out of order (webhook retries, delayed polls).
+ * A shipment never moves backwards: an older status must not overwrite a newer
+ * one (e.g. "in_transit" arriving after "delivered").
+ */
+const SHIPMENT_RANK = {
+    Pending: 1, InReview: 1, Dispatched: 1,
+    InTransit: 2, Hold: 2,
+    Delivered: 3, PartialDelivered: 3,
+    Returned: 4, Cancelled: 4,
+};
+const isStaleShipmentUpdate = (currentStatus, nextStatus) => {
+    const cur = SHIPMENT_RANK[currentStatus];
+    const next = SHIPMENT_RANK[nextStatus];
+    if (cur === undefined || next === undefined) return false;
+    return next < cur;
+};
+
+/**
+ * Read a courier status against where the shipment already is.
+ *  - "unknown" / "unknown_approval_pending": the courier itself doesn't know
+ *    yet. Record it, but don't move the order or touch money → returns null.
+ *  - Steadfast sends "pending" again when a parcel on hold is released. That is
+ *    the parcel moving again, not going back to the start → InTransit.
+ */
+const resolveCourierStatus = (currentStatus, normalizedStatus, rawStatus) => {
+    const key = String(rawStatus || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
+    if (key.startsWith('unknown')) return null;
+    if (currentStatus === 'Hold' && ['Pending', 'InReview', 'Dispatched'].includes(normalizedStatus)) return 'InTransit';
+    return normalizedStatus;
+};
+
+/** Keep the follow-up queue in step with courier-driven order changes. */
+const syncFollowUpForOrderStatus = async (tx, orderId, status) => {
+    if (['Returned', 'Cancelled'].includes(status)) {
+        await tx.followUpTask.updateMany({
+            where: { orderId, bucket: { not: 'CANCELLED' } },
+            // courier-driven: the customer refused / couldn't be reached at delivery
+            data: { bucket: 'CANCELLED', followUpType: 'Courier Return', status: 'Pending' },
+        });
+    }
+};
+
+const applyCourierStatusToOrder = async (tx, orderId, normalizedShipmentStatus) => {
+    if (!orderId) return null;
+    const target = ORDER_STATUS_FROM_SHIPMENT[normalizedShipmentStatus];
+    if (!target) return null;
+    const order = await tx.onlineOrder.findUnique({ where: { id: orderId } });
+    if (!order) return null;
+
+    const currentRank = PIPELINE_RANK[order.status];
+    // Finished orders (Returned / Cancelled) stay as they are — but make sure the
+    // follow-up queue reflects it (the return branch may have just set it).
+    if (currentRank >= 4) {
+        await syncFollowUpForOrderStatus(tx, orderId, order.status);
+        return null;
+    }
+    if (order.status === target) return null;
+    // Manual states we don't model (Missing, Lost, Fake, Trash) stay untouched
+    if (currentRank === undefined) return null;
+    // Delivered can only turn into Returned/Cancelled (e.g. a later return), nothing else
+    if (order.status === 'Delivered' && PIPELINE_RANK[target] < 4) return null;
+    // Never move backwards (Hold ⇄ Shipped share a rank and may swap)
+    if (PIPELINE_RANK[target] < currentRank) return null;
+
+    const data = { status: target };
+    if (target === 'Delivered' && order.paymentMethod === 'COD') {
+        // Same settlement as the manual "Mark Delivered" action
+        data.paymentStatus = 'Paid';
+        data.paidAmount = order.grandTotal;
+        data.dueAmount = 0;
+    }
+    await tx.onlineOrder.update({ where: { id: orderId }, data });
+    await syncFollowUpForOrderStatus(tx, orderId, target);
+    return target;
+};
+
+/**
+ * ---------------------------------------------------------------------------
+ * Courier settlement — what money actually came back for a parcel
+ * ---------------------------------------------------------------------------
+ * Bangladesh couriers report these outcomes:
+ *   DELIVERED      customer paid in full
+ *   PAID_RETURN    customer refused the product but paid the delivery fee.
+ *                  Steadfast: rider marks it "partial_delivered" with cod_amount
+ *                  equal to the delivery fee. Pathao: "Paid Return".
+ *   UNPAID_RETURN  customer refused and paid nothing (Steadfast "cancelled",
+ *                  Pathao "Return"). The merchant still pays the courier.
+ *   PARTIAL        customer kept some items and paid part of the COD.
+ * The result is stored on shipment.metadata.settlement and shipment.courierCharge
+ * so the accounting reports count real money instead of the order total.
+ */
+const SETTLEMENT_OUTCOMES = ['DELIVERED', 'PAID_RETURN', 'UNPAID_RETURN', 'PARTIAL'];
+const toAmount = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : null;
+};
+const readCourierAmounts = (raw) => {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    const d = r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? { ...r, ...r.data } : r;
+    return {
+        collected: toAmount(d.cod_amount ?? d.collected_amount ?? d.amount_collected ?? d.cash_collected),
+        charge: toAmount(d.delivery_charge ?? d.delivery_fee ?? d.total_fee),
+    };
+};
+const classifyCourierOutcome = ({ rawStatus, normalizedStatus, raw, order }) => {
+    const key = String(rawStatus || '').toLowerCase().replace(/[\s-]+/g, '_');
+    const { collected, charge } = readCourierAmounts(raw);
+    const shipFee = toAmount(order?.shippingCost) || 0;
+    const grand = toAmount(order?.grandTotal) || 0;
+
+    if (key.includes('paid_return') || key.includes('paidreturn')) {
+        return { outcome: 'PAID_RETURN', collectedAmount: collected ?? shipFee, courierCharge: charge, needsReview: collected === null };
+    }
+    if (normalizedStatus === 'Delivered') {
+        return { outcome: 'DELIVERED', collectedAmount: collected ?? grand, courierCharge: charge, needsReview: false };
+    }
+    if (normalizedStatus === 'PartialDelivered') {
+        if (collected === null) return { outcome: 'PARTIAL', collectedAmount: null, courierCharge: charge, needsReview: true };
+        // Only the delivery fee was collected => the product came back
+        const feeCap = Math.max(shipFee, charge || 0) + 1;
+        if (collected > 0 && collected <= feeCap && collected < grand) {
+            return { outcome: 'PAID_RETURN', collectedAmount: collected, courierCharge: charge, needsReview: false };
+        }
+        return { outcome: 'PARTIAL', collectedAmount: collected, courierCharge: charge, needsReview: false };
+    }
+    if (normalizedStatus === 'Returned' || normalizedStatus === 'Cancelled') {
+        return { outcome: 'UNPAID_RETURN', collectedAmount: 0, courierCharge: charge, needsReview: false };
+    }
+    return null;
+};
+
+/**
+ * Apply a settlement to the order (payment figures, return + stock for returns)
+ * and return the fields to write on the shipment.
+ * A settlement an admin entered by hand is never overwritten by the courier.
+ */
+const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatus, raw, manual = null }) => {
+    const prevMeta = shipment.metadata && typeof shipment.metadata === 'object' ? shipment.metadata : {};
+    const prevSettlement = prevMeta.settlement || null;
+    const metadataBase = raw && typeof raw === 'object' ? { ...raw } : { ...prevMeta };
+    delete metadataBase.settlement;
+    const keepPrev = () => ({ metadata: { ...metadataBase, ...(prevSettlement ? { settlement: prevSettlement } : {}) } });
+
+    if (!manual && prevSettlement?.source === 'manual') return keepPrev();
+
+    const order = await tx.onlineOrder.findUnique({
+        where: { id: shipment.orderId },
+        select: { id: true, status: true, grandTotal: true, shippingCost: true },
+    });
+    if (!order) return keepPrev();
+
+    const result = manual || classifyCourierOutcome({ rawStatus, normalizedStatus, raw, order });
+    if (!result) return keepPrev();
+
+    const grand = toAmount(order.grandTotal) || 0;
+    const collected = result.collectedAmount;
+    const out = {};
+
+    if (result.outcome === 'PAID_RETURN' || result.outcome === 'UNPAID_RETURN') {
+        if (!shipment.isStockRestored) {
+            await restoreOrderStockInTransaction(tx, shipment.orderId);
+            out.isStockRestored = true;
+            out.stockRestoredAt = new Date();
+        }
+        const paid = Math.max(0, collected || 0);
+        await tx.onlineOrder.update({
+            where: { id: order.id },
+            data: {
+                // a courier "cancelled" parcel stays Cancelled; everything else is Returned
+                ...(order.status === 'Cancelled' && result.outcome === 'UNPAID_RETURN' ? {} : { status: 'Returned' }),
+                paidAmount: paid,
+                dueAmount: 0,
+                paymentStatus: paid > 0 ? 'Partial' : 'Unpaid',
+            },
+        });
+        await syncFollowUpForOrderStatus(tx, order.id, 'Returned');
+    } else if (result.outcome === 'PARTIAL' && collected !== null) {
+        const rank = PIPELINE_RANK[order.status];
+        await tx.onlineOrder.update({
+            where: { id: order.id },
+            data: {
+                ...(rank !== undefined && rank < 4 ? { status: 'Delivered' } : {}),
+                paidAmount: collected,
+                dueAmount: Math.max(0, grand - collected),
+                paymentStatus: collected >= grand ? 'Paid' : 'Partial',
+            },
+        });
+    } else if (result.outcome === 'DELIVERED' && collected !== null && collected > 0 && collected < grand) {
+        // Rider collected less than the bill — keep the real figure
+        await tx.onlineOrder.update({
+            where: { id: order.id },
+            data: { paidAmount: collected, dueAmount: Math.max(0, grand - collected), paymentStatus: 'Partial' },
+        });
+    }
+
+    const charge = toAmount(result.courierCharge);
+    if (charge !== null && charge >= 0) out.courierCharge = charge;
+
+    out.metadata = {
+        ...metadataBase,
+        settlement: {
+            outcome: result.outcome,
+            collectedAmount: collected,
+            courierCharge: charge ?? (toAmount(shipment.courierCharge) || null),
+            needsReview: Boolean(result.needsReview),
+            courierStatus: rawStatus || null,
+            source: manual ? 'manual' : 'courier',
+            updatedAt: new Date().toISOString(),
+        },
+    };
+    return out;
+};
+
+/**
+ * Admin enters / corrects what the courier actually paid for a parcel
+ * POST /api/shipments/settlement/:id  { outcome, collectedAmount, courierCharge }
+ */
+const updateShipmentSettlement = async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        const { outcome } = req.body || {};
+        if (!SETTLEMENT_OUTCOMES.includes(outcome)) {
+            return errorResponse(res, `outcome must be one of ${SETTLEMENT_OUTCOMES.join(', ')}`, 400);
+        }
+        const collectedAmount = toAmount(req.body.collectedAmount);
+        const courierCharge = toAmount(req.body.courierCharge);
+        if (collectedAmount !== null && collectedAmount < 0) return errorResponse(res, 'Collected amount cannot be negative', 400);
+        if (courierCharge !== null && courierCharge < 0) return errorResponse(res, 'Courier charge cannot be negative', 400);
+
+        const shipment = await prisma.shipment.findUnique({ where: { id } });
+        if (!shipment) return errorResponse(res, 'Shipment not found', 404);
+        if (!['Delivered', 'PartialDelivered', 'Returned', 'Cancelled'].includes(shipment.status)) {
+            return errorResponse(res, 'Settlement can be set only after the courier has delivered or returned the parcel', 409);
+        }
+        if (['DELIVERED', 'PARTIAL'].includes(outcome) && ['Returned', 'Cancelled'].includes(shipment.status)) {
+            return errorResponse(res, 'A returned parcel cannot be settled as delivered', 409);
+        }
+        if (['PAID_RETURN', 'UNPAID_RETURN'].includes(outcome) && shipment.status === 'Delivered') {
+            return errorResponse(res, 'This parcel was delivered. Use Sale Return for a later return.', 409);
+        }
+
+        const updated = await prisma.$transaction(async (tx) => {
+            const order = await tx.onlineOrder.findUnique({ where: { id: shipment.orderId }, select: { shippingCost: true, grandTotal: true } });
+            const fallback = outcome === 'PAID_RETURN' ? toAmount(order?.shippingCost) || 0
+                : outcome === 'UNPAID_RETURN' ? 0 : toAmount(order?.grandTotal) || 0;
+            const manual = {
+                outcome,
+                collectedAmount: collectedAmount ?? fallback,
+                courierCharge: courierCharge ?? toAmount(shipment.courierCharge),
+                needsReview: false,
+            };
+            const fields = await applyCourierSettlement(tx, shipment, { rawStatus: shipment.courierStatus, normalizedStatus: shipment.status, raw: null, manual });
+            return tx.shipment.update({ where: { id }, data: fields });
+        }, { timeout: 20000 });
+
+        return successResponse(res, 'Courier settlement saved', { shipment: updated });
+    } catch (error) {
+        console.error('updateShipmentSettlement error:', error);
+        return errorResponse(res, error.message || 'Failed to save settlement', 500);
+    }
+};
+
 const createShipment = async (req, res) => {
     try {
         const {
@@ -182,11 +490,11 @@ const createShipment = async (req, res) => {
                 }
             });
 
-            // Update order status to Processing or Shipped if currently Pending
-            if (order.status === 'Pending' || order.status === 'Confirmed') {
+            // Submitted to courier → "In Courier" (Processing is reserved for packaging)
+            if (['Pending', 'Confirmed', 'Processing', 'ReadyToShip', 'ShipLater', 'Hold'].includes(order.status)) {
                 await tx.onlineOrder.update({
                     where: { id: order.id },
-                    data: { status: 'Processing' }
+                    data: { status: 'InCourier' }
                 });
             }
 
@@ -249,8 +557,21 @@ const syncShipmentStatus = async (req, res) => {
         }
 
         const newCourierStatus = statusResult.deliveryStatus;
-        const normalizedStatus = statusResult.normalizedStatus;
+        const normalizedStatus = resolveCourierStatus(shipment.status, statusResult.normalizedStatus, newCourierStatus);
         const isReturned = statusResult.isReturned;
+
+        if (!normalizedStatus) {
+            const updated = await prisma.shipment.update({ where: { id: shipment.id }, data: { courierStatus: String(newCourierStatus) } });
+            return successResponse(res, `Courier reports "${newCourierStatus}". Order left as it is until the courier confirms.`, {
+                shipment: updated, stockRestored: false, restoredItems: []
+            });
+        }
+
+        if (isStaleShipmentUpdate(shipment.status, normalizedStatus)) {
+            return successResponse(res, `Shipment is already "${shipment.status}" — older courier status "${newCourierStatus}" ignored.`, {
+                shipment, stockRestored: false, restoredItems: []
+            });
+        }
 
         let stockRestoredNow = false;
         let restoredItems = [];
@@ -271,9 +592,13 @@ const syncShipmentStatus = async (req, res) => {
                 // Update order status to Cancelled if returned
                 await tx.onlineOrder.update({
                     where: { id: shipment.orderId },
-                    data: { status: 'Cancelled' }
+                    data: { status: normalizedStatus === 'Returned' ? 'Returned' : 'Cancelled' }
                 });
             }
+
+            await applyCourierStatusToOrder(tx, shipment.orderId, normalizedStatus);
+            const settled = await applyCourierSettlement(tx, { ...shipment, isStockRestored }, { rawStatus: newCourierStatus, normalizedStatus, raw: statusResult.raw });
+            if (settled.isStockRestored) stockRestoredNow = true;
 
             return tx.shipment.update({
                 where: { id: shipment.id },
@@ -282,7 +607,7 @@ const syncShipmentStatus = async (req, res) => {
                     status: normalizedStatus,
                     isStockRestored,
                     stockRestoredAt,
-                    metadata: statusResult.raw || shipment.metadata
+                    ...settled
                 },
                 include: {
                     order: {
@@ -315,15 +640,15 @@ const syncShipmentStatus = async (req, res) => {
  * Bulk sync all active shipments
  * POST /api/shipments/bulk-sync
  */
-const bulkSyncStatus = async (req, res) => {
-    try {
+const performBulkSync = async () => {
         // Fetch active shipments (not yet Delivered and not yet Returned)
         const activeShipments = await prisma.shipment.findMany({
             where: {
                 status: {
-                    notIn: ['Delivered', 'Returned']
+                    notIn: ['Delivered', 'Returned', 'PartialDelivered', 'Cancelled'] // final courier states
                 }
             },
+            orderBy: { updatedAt: 'asc' }, // oldest-checked first so every parcel gets its turn
             take: 50 // process in manageable batches
         });
 
@@ -345,8 +670,16 @@ const bulkSyncStatus = async (req, res) => {
                 }
 
                 const newCourierStatus = statusResult.deliveryStatus;
-                const normalizedStatus = statusResult.normalizedStatus;
+                const normalizedStatus = resolveCourierStatus(shipment.status, statusResult.normalizedStatus, newCourierStatus);
                 const isReturned = statusResult.isReturned;
+
+                if (!normalizedStatus) {
+                    if (newCourierStatus && newCourierStatus !== shipment.courierStatus) {
+                        await prisma.shipment.update({ where: { id: shipment.id }, data: { courierStatus: String(newCourierStatus) } });
+                    }
+                    continue;
+                }
+                if (isStaleShipmentUpdate(shipment.status, normalizedStatus)) continue;
 
                 await prisma.$transaction(async (tx) => {
                     let isStockRestored = shipment.isStockRestored;
@@ -360,9 +693,13 @@ const bulkSyncStatus = async (req, res) => {
 
                         await tx.onlineOrder.update({
                             where: { id: shipment.orderId },
-                            data: { status: 'Cancelled' }
+                            data: { status: normalizedStatus === 'Returned' ? 'Returned' : 'Cancelled' }
                         });
                     }
+
+                    await applyCourierStatusToOrder(tx, shipment.orderId, normalizedStatus);
+                    const settled = await applyCourierSettlement(tx, { ...shipment, isStockRestored }, { rawStatus: newCourierStatus, normalizedStatus, raw: statusResult.raw });
+                    if (settled.isStockRestored) restoredCount++;
 
                     await tx.shipment.update({
                         where: { id: shipment.id },
@@ -371,7 +708,7 @@ const bulkSyncStatus = async (req, res) => {
                             status: normalizedStatus,
                             isStockRestored,
                             stockRestoredAt,
-                            metadata: statusResult.raw || shipment.metadata
+                            ...settled
                         }
                     });
                 });
@@ -386,13 +723,18 @@ const bulkSyncStatus = async (req, res) => {
             }
         }
 
-        return successResponse(res, `Bulk sync complete. Updated ${updatedCount} shipments. ${restoredCount} return stock restorations performed.`, {
+        return {
             totalChecked: activeShipments.length,
             updatedCount,
             restoredCount,
             errors
-        });
+        };
+};
 
+const bulkSyncStatus = async (req, res) => {
+    try {
+        const result = await performBulkSync();
+        return successResponse(res, `Bulk sync complete. Updated ${result.updatedCount} shipments. ${result.restoredCount} return stock restorations performed.`, result);
     } catch (error) {
         console.error("bulkSyncStatus error:", error);
         return errorResponse(res, error.message || "Failed to bulk sync shipments", 500);
@@ -410,7 +752,8 @@ const getAllShipments = async (req, res) => {
             limit = 20,
             search = '',
             status = 'all',
-            courier = 'all'
+            courier = 'all',
+            courierStatus = ''
         } = req.query;
 
         const skip = (parseInt(page) - 1) * parseInt(limit);
@@ -424,6 +767,15 @@ const getAllShipments = async (req, res) => {
 
         if (courier && courier !== 'all') {
             where.courier = courier.toUpperCase();
+        }
+
+        // Exact courier status as the courier shows it ("partial_delivered",
+        // "Partial Delivery", ...). Webhooks and the status API spell it
+        // differently, so match both spellings, case-insensitively.
+        if (courierStatus && courierStatus !== 'all') {
+            const key = String(courierStatus).toLowerCase().replace(/[\s-]+/g, '_');
+            const variants = [...new Set([key, key.replace(/_/g, ' '), key.replace(/_/g, '-')])];
+            where.AND = [{ OR: variants.map((v) => ({ courierStatus: { equals: v, mode: 'insensitive' } })) }];
         }
 
         if (search) {
@@ -445,7 +797,8 @@ const getAllShipments = async (req, res) => {
             kpiInTransit,
             kpiDelivered,
             kpiReturned,
-            kpiRestored
+            kpiRestored,
+            courierStatusGroups
         ] = await Promise.all([
             prisma.shipment.count({ where }),
             prisma.shipment.findMany({
@@ -517,8 +870,20 @@ const getAllShipments = async (req, res) => {
                     ...kpiWhere,
                     isStockRestored: true
                 }
+            }),
+            prisma.shipment.groupBy({
+                by: ['courierStatus'],
+                where: kpiWhere,
+                _count: { _all: true }
             })
         ]);
+
+        // { partial_delivered: 3, delivered: 12, ... } keyed the same way as the filter
+        const courierStatusCounts = {};
+        for (const g of courierStatusGroups) {
+            const key = String(g.courierStatus || 'pending').toLowerCase().trim().replace(/[\s-]+/g, '_');
+            courierStatusCounts[key] = (courierStatusCounts[key] || 0) + g._count._all;
+        }
 
         return successResponse(res, "Shipments retrieved successfully", {
             shipments,
@@ -529,6 +894,7 @@ const getAllShipments = async (req, res) => {
                 returned: kpiReturned,
                 stockRestored: kpiRestored
             },
+            courierStatusCounts,
             pagination: {
                 currentPage: parseInt(page),
                 limit: parseInt(limit),
@@ -696,12 +1062,13 @@ const markReturnReceived = async (req, res) => {
                 }
             });
 
-            // Update order status to Cancelled
+            // Parcel physically came back → order is Returned
             if (shipment.orderId) {
                 await tx.onlineOrder.update({
                     where: { id: shipment.orderId },
-                    data: { status: 'Cancelled' }
+                    data: { status: 'Returned' }
                 });
+                await syncFollowUpForOrderStatus(tx, shipment.orderId, 'Returned');
             }
 
             return {
@@ -838,6 +1205,10 @@ const getShipmentOrders = async (req, res) => {
 const getCourierBalance = async (req, res) => {
     try {
         const { courier = 'STEADFAST' } = req.query;
+        // Not an error when the store simply hasn't connected Steadfast yet
+        if (String(courier).toUpperCase() === 'STEADFAST' && (!process.env.STEADFAST_API_KEY || !process.env.STEADFAST_SECRET_KEY)) {
+            return successResponse(res, "Steadfast API credentials are not configured", { configured: false, balance: null });
+        }
         const courierService = getCourierService(courier);
         const balanceData = await courierService.getBalance();
         return successResponse(res, "Balance fetched successfully", balanceData);
@@ -867,8 +1238,21 @@ const checkFraud = async (req, res) => {
  * Webhook handler for Steadfast push updates
  * POST /api/shipments/webhook
  */
+// Steadfast expects { status: "success", message } with HTTP 200
+const ack = (message) => ({ status: 'success', success: true, message });
+
 const handleWebhook = async (req, res) => {
     try {
+        // Optional protection: set STEADFAST_WEBHOOK_TOKEN in .env and use the same
+        // value as the "Auth Token (Bearer)" in the Steadfast webhook settings.
+        const expectedToken = process.env.STEADFAST_WEBHOOK_TOKEN;
+        if (expectedToken) {
+            const auth = String(req.headers.authorization || '');
+            if (auth.replace(/^Bearer\s+/i, '').trim() !== expectedToken) {
+                return res.status(401).json({ status: 'error', success: false, message: 'Unauthorized webhook' });
+            }
+        }
+
         const payload = req.body;
         console.log("[STEADFAST WEBHOOK RECEIVED]:", JSON.stringify(payload));
 
@@ -878,7 +1262,11 @@ const handleWebhook = async (req, res) => {
         const deliveryStatus = payload.status || payload.delivery_status;
 
         if (!deliveryStatus) {
-            return res.status(400).json({ success: false, message: "Missing delivery status in webhook payload" });
+            // Steadfast also pushes "tracking_update" messages that carry no status
+            if (payload && payload.notification_type === 'tracking_update') {
+                return res.status(200).json(ack('Tracking update received.'));
+            }
+            return res.status(400).json({ status: 'error', success: false, message: "Missing delivery status in webhook payload" });
         }
 
         // Find shipment by consignment ID, tracking code, or invoice
@@ -897,12 +1285,23 @@ const handleWebhook = async (req, res) => {
 
         if (!shipment) {
             console.warn("[STEADFAST WEBHOOK] No matching shipment found for payload:", payload);
-            return res.status(200).json({ success: true, message: "Webhook acknowledged, no matching shipment." });
+            return res.status(200).json(ack("Webhook acknowledged, no matching shipment."));
         }
 
         const courierService = getCourierService('STEADFAST');
-        const normalizedStatus = courierService.normalizeStatus(deliveryStatus);
+        const normalizedStatus = resolveCourierStatus(shipment.status, courierService.normalizeStatus(deliveryStatus), deliveryStatus);
         const isReturned = courierService.isReturnedStatus(deliveryStatus);
+
+        if (!normalizedStatus) {
+            // "unknown": keep the courier's word for it, don't move the order
+            await prisma.shipment.update({ where: { id: shipment.id }, data: { courierStatus: String(deliveryStatus) } });
+            return res.status(200).json(ack("Status recorded; order unchanged until the courier confirms"));
+        }
+
+        if (isStaleShipmentUpdate(shipment.status, normalizedStatus)) {
+            console.log(`[STEADFAST WEBHOOK] Ignored stale "${deliveryStatus}" for shipment #${shipment.id} (already ${shipment.status})`);
+            return res.status(200).json(ack("Stale status ignored"));
+        }
 
         await prisma.$transaction(async (tx) => {
             let isStockRestored = shipment.isStockRestored;
@@ -917,9 +1316,12 @@ const handleWebhook = async (req, res) => {
 
                 await tx.onlineOrder.update({
                     where: { id: shipment.orderId },
-                    data: { status: 'Cancelled' }
+                    data: { status: normalizedStatus === 'Returned' ? 'Returned' : 'Cancelled' }
                 });
             }
+
+            await applyCourierStatusToOrder(tx, shipment.orderId, normalizedStatus);
+            const settled = await applyCourierSettlement(tx, { ...shipment, isStockRestored }, { rawStatus: deliveryStatus, normalizedStatus, raw: payload });
 
             await tx.shipment.update({
                 where: { id: shipment.id },
@@ -928,20 +1330,22 @@ const handleWebhook = async (req, res) => {
                     status: normalizedStatus,
                     isStockRestored,
                     stockRestoredAt,
-                    metadata: payload
+                    ...settled
                 }
             });
         });
 
-        return res.status(200).json({ success: true, message: "Webhook processed successfully" });
+        return res.status(200).json(ack("Webhook received successfully."));
 
     } catch (error) {
         console.error("handleWebhook error:", error);
-        return res.status(500).json({ success: false, message: error.message });
+        return res.status(500).json({ status: 'error', success: false, message: error.message });
     }
 };
 
 module.exports = {
+    restoreOrderStockInTransaction,
+    performBulkSync,
     createShipment,
     syncShipmentStatus,
     bulkSyncStatus,
@@ -951,6 +1355,8 @@ module.exports = {
     checkFraud,
     handleWebhook,
     markProductDelivered,
-    markReturnReceived
+    markReturnReceived,
+    updateShipmentSettlement,
+    classifyCourierOutcome
 };
 

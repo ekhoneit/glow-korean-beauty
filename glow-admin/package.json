@@ -18,6 +18,7 @@
     "bd-divisions-to-unions": "^1.0.3",
     "better-auth": "^1.7.25",
     "date-fns": "^4.1.0",
+    "exceljs": "^4.4.0",
     "framer-motion": "^12.23.24",
     "jsbarcode": "^3.12.3",
     "jspdf-autotable": "^5.0.8",

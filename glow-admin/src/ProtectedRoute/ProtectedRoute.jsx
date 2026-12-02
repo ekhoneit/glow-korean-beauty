@@ -9,7 +9,9 @@ import {
     clearSession,
     notifyAuthChange,
 } from '@/lib/auth-helpers';
-import LoadingSpinner from '@/components/LoadingSpinner/LoadingSpinner';
+import PageSkeleton from '@/components/shared/PageSkeleton';
+import { usePermission } from '@/context/PermissionProvider';
+import { ShieldAlert } from 'lucide-react';
 
 const AUTH_STATUS = {
     LOADING: 'loading',
@@ -52,6 +54,15 @@ export function useProtectedRoute(options = {}) {
                     redirect(redirectTo);
                     return;
                 }
+
+                // Render immediately for a returning admin; verification continues below
+                try {
+                    const stored = localStorage.getItem('supabase_user');
+                    if (stored && mounted) {
+                        setUser((u) => u || JSON.parse(stored));
+                        setStatus(AUTH_STATUS.AUTHENTICATED);
+                    }
+                } catch {}
 
                 let currentUser = await getCurrentUser();
 
@@ -149,25 +160,34 @@ export function ProtectedRoute({
     unauthorizedComponent = null,
     checkRole = false,
     allowedRoles = [],
+    requiredPermission = null,
 }) {
     const { user, loading, isAuthorized } = useProtectedRoute({
         redirectTo,
         checkRole,
         allowedRoles,
     });
+    const { hasPermission, loading: permLoading, user: profile } = usePermission();
 
     if (loading) {
-        return (
-            loadingComponent ?? (
-                <div>
-                    <LoadingSpinner />
-                </div>
-            )
-        );
+        return loadingComponent ?? <PageSkeleton />;
     }
 
     if (!isAuthorized) {
         return unauthorizedComponent ?? null;
+    }
+
+    if (requiredPermission) {
+        if (permLoading && !profile) return loadingComponent ?? <PageSkeleton />;
+        if (!hasPermission(requiredPermission)) {
+            return unauthorizedComponent ?? (
+                <div className="max-w-md mx-auto mt-16 text-center bg-white border border-slate-200 rounded-lg p-8">
+                    <ShieldAlert className="w-10 h-10 mx-auto text-amber-500" />
+                    <h2 className="mt-3 text-lg font-semibold text-slate-900">No access</h2>
+                    <p className="mt-1 text-sm text-slate-500">Your role doesn&apos;t include permission to open this page. Ask an administrator to grant it.</p>
+                </div>
+            );
+        }
     }
 
     return (

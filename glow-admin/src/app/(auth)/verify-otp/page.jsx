@@ -175,7 +175,7 @@ const VerifyOtp = () => {
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA] p-4">
-            <div className="bg-white rounded-2xl shadow-[0_8px_30px_rgb(16,45,80,0.08)] border border-gray-100 p-8 md:p-12 max-w-xl w-full">
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8 md:p-12 max-w-xl w-full">
                 <div className="text-center mb-8">
                     <h1 className="text-2xl md:text-3xl font-bold text-[#102D50] mb-2 font-inter">
                         Verify Your Email
@@ -210,7 +210,7 @@ const VerifyOtp = () => {
                     <button
                         type="submit"
                         disabled={isLoading}
-                        className="w-full py-3 px-4 bg-[#D48B80] hover:bg-[#BF756A] text-white font-semibold rounded-xl transition duration-200 shadow-md shadow-[#D48B80]/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        className="w-full py-3 px-4 bg-primary hover:bg-primary-hover text-white font-semibold rounded-lg transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                         {isLoading ? 'Verifying...' : 'Verify Email'}
                     </button>
@@ -222,7 +222,7 @@ const VerifyOtp = () => {
                                 type="button"
                                 onClick={handleResend}
                                 disabled={isLoading}
-                                className="text-[#D48B80] hover:text-[#BF756A] font-semibold text-sm disabled:text-gray-400 cursor-pointer"
+                                className="text-primary hover:text-primary-hover font-semibold text-sm disabled:text-gray-400 cursor-pointer"
                             >
                                 Resend Code
                             </button>
@@ -239,7 +239,7 @@ const VerifyOtp = () => {
                         Wrong email?{' '}
                         <button
                             onClick={() => router.push('/sign-up')}
-                            className="text-[#D48B80] hover:text-[#BF756A] hover:underline font-semibold cursor-pointer"
+                            className="text-primary hover:text-primary-hover hover:underline font-semibold cursor-pointer"
                         >
                             Go back
                         </button>

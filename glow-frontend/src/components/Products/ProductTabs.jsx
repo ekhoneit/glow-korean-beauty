@@ -2,9 +2,14 @@
 
 import { useState } from 'react';
 import { Truck, MapPin, Clock, ShieldCheck, RefreshCw } from 'lucide-react';
+import { useStoreSettings } from '@/lib/dataFetch';
+import { calculateDeliveryCharges, getStoreDeliveryCharges } from '@/lib/deliveryCharge';
 
 export default function ProductTabs({ product, selectedVariant = null }) {
     const [activeTab, setActiveTab] = useState('description');
+    const { storeSettings } = useStoreSettings();
+    // this product's own charge, or the store-wide charge when it has none
+    const delivery = calculateDeliveryCharges([product], getStoreDeliveryCharges(storeSettings));
 
     const tabs = [
         { id: 'description', label: 'Description' },
@@ -87,8 +92,8 @@ export default function ProductTabs({ product, selectedVariant = null }) {
                                 <div>
                                     <h4 className="font-bold text-gray-900 mb-1">Fast Nationwide Delivery</h4>
                                     <p className="text-xs text-gray-600 leading-relaxed">
-                                        Inside Dhaka: 1-2 business days (৳{product.insideDhakaDeliveryCharge ?? 70})<br />
-                                        Outside Dhaka: 2-4 business days (৳{product.outsideDhakaDeliveryCharge ?? 130})
+                                        Inside Dhaka: 1-2 business days (৳{delivery.insideDhaka})<br />
+                                        Outside Dhaka: 2-4 business days (৳{delivery.outsideDhaka})
                                     </p>
                                 </div>
                             </div>

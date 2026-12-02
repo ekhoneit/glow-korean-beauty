@@ -31,6 +31,10 @@ export default function ProfitAndLossPage() {
     const returns = pnlData?.returnsAndLosses || {};
     const netProfit = pnlData?.netProfit || {};
     const shippingCostVal = pnlData?.shippingCost?.totalShippingCost || 0;
+    const returnCourierCost = pnlData?.shippingCost?.returnCourierCost || 0;
+    const returnDeliveryFees = revenue.returnDeliveryFees || 0;
+    const paidReturnCount = returns.paidReturnCount || 0;
+    const unpaidReturnCount = returns.unpaidReturnCount || 0;
     const totalRev = parseFloat(revenue.totalRevenue || 0);
 
     const getPercent = (val) => {
@@ -66,10 +70,12 @@ export default function ProfitAndLossPage() {
 
     const exportRows = [
         { section: "Revenue", line: "Total Sales (Delivered Orders)", amount: revenue.totalSales || 0 },
+        { section: "Revenue", line: "Delivery Fees from Paid Returns", amount: returnDeliveryFees },
         { section: "Revenue", line: "Other Incomes & Receipts", amount: revenue.otherIncome || 0 },
         { section: "Revenue", line: "Total Revenue", amount: revenue.totalRevenue || 0 },
         { section: "COGS & Direct Cost", line: "Cost of Goods Sold (COGS)", amount: pnlData?.cogs?.costOfGoodsSold || 0 },
-        { section: "Direct Cost", line: "Shipping Cost (Order Charges)", amount: shippingCostVal },
+        { section: "Direct Cost", line: "Courier Charges (Delivered Orders)", amount: shippingCostVal },
+        { section: "Direct Cost", line: "Courier Charges (Returned Parcels)", amount: returnCourierCost },
         { section: "Gross Profit", line: "Gross Profit", amount: grossProfit.amount || 0 },
         ...(expenses.breakdown || []).map((exp) => ({
             section: "Operating Expenses",
@@ -77,9 +83,9 @@ export default function ProfitAndLossPage() {
             amount: exp.amount,
         })),
         { section: "Operating Expenses", line: "Total Operating Expenses", amount: expenses.accountHeadExpenses || 0 },
-        { section: "Operating Expenses", line: "Total Expense (Heads + Shipping)", amount: expenses.total || 0 },
+        { section: "Operating Expenses", line: "Total Expense (Heads + Courier)", amount: expenses.total || 0 },
         { section: "Returns & Losses", line: "Customer Refunds Issued", amount: returns.directRefunds || 0 },
-        { section: "Net Profit", line: "Net Profit (Total Revenue − Total Expense)", amount: netProfit.amount || 0 },
+        { section: "Net Profit", line: "Net Profit (Revenue − COGS − Courier − Expenses)", amount: netProfit.amount || 0 },
     ];
 
     const exportColumns = [
@@ -150,7 +156,7 @@ export default function ProfitAndLossPage() {
                                     ৳{(revenue.totalRevenue || 0).toLocaleString()}
                                 </h3>
                                 <p className="text-xs text-gray-400 mt-0.5">
-                                    Sales: ৳{(revenue.totalSales || 0).toLocaleString()} + Other: ৳{(revenue.otherIncome || 0).toLocaleString()}
+                                    Sales: ৳{(revenue.totalSales || 0).toLocaleString()}{returnDeliveryFees > 0 ? ` + Return fees: ৳${returnDeliveryFees.toLocaleString()}` : ""} + Other: ৳{(revenue.otherIncome || 0).toLocaleString()}
                                 </p>
                             </div>
                             <div className="p-3 bg-secound/10 text-secound rounded-lg">
@@ -167,7 +173,7 @@ export default function ProfitAndLossPage() {
                                     ৳{(grossProfit.amount || 0).toLocaleString()}
                                 </h3>
                                 <p className="text-xs text-amber-600 font-medium mt-0.5">
-                                    Total Sales − COGS − Shipping ({grossProfit.marginPercent || 0}%)
+                                    Sales − COGS − Courier ({grossProfit.marginPercent || 0}%)
                                 </p>
                             </div>
                             <div className="p-3 bg-amber-50 text-amber-600 rounded-lg">
@@ -184,7 +190,7 @@ export default function ProfitAndLossPage() {
                                     ৳{(expenses.total || 0).toLocaleString()}
                                 </h3>
                                 <p className="text-xs text-gray-400 mt-0.5">
-                                    Accounts: ৳{(expenses.accountHeadExpenses || 0).toLocaleString()} + Shipping: ৳{shippingCostVal.toLocaleString()}
+                                    Accounts: ৳{(expenses.accountHeadExpenses || 0).toLocaleString()} + Courier: ৳{(shippingCostVal + returnCourierCost).toLocaleString()}
                                 </p>
                             </div>
                             <div className="p-3 bg-rose-50 text-rose-600 rounded-lg">
@@ -205,7 +211,7 @@ export default function ProfitAndLossPage() {
                                         (netProfit.amount || 0) >= 0 ? "text-emerald-600" : "text-rose-600"
                                     }`}
                                 >
-                                    Total Revenue − Total Expense ({netProfit.marginPercent || 0}%)
+                                    Revenue − COGS − Courier − Expenses ({netProfit.marginPercent || 0}%)
                                 </p>
                             </div>
                             <div
@@ -337,6 +343,23 @@ export default function ProfitAndLossPage() {
                                         </div>
                                     )}
 
+                                    {returnDeliveryFees > 0 && (
+                                        <div className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50">
+                                            <span className="text-gray-700">
+                                                Delivery Fees from Paid Returns
+                                                <span className="ml-1 text-xs text-gray-400">({paidReturnCount} parcel{paidReturnCount === 1 ? "" : "s"})</span>
+                                            </span>
+                                            <div className="flex items-center gap-12 text-right">
+                                                <span className="w-28 font-medium text-gray-900">
+                                                    ৳{returnDeliveryFees.toLocaleString()}
+                                                </span>
+                                                <span className="w-16 text-gray-500 font-mono text-xs">
+                                                    {getPercent(returnDeliveryFees)}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {revenue.otherIncome > 0 && (
                                         <div className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50">
                                             <span className="text-gray-700">Other Operating Income (Account Heads)</span>
@@ -390,7 +413,7 @@ export default function ProfitAndLossPage() {
                                     )}
 
                                     <div className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50">
-                                        <span className="text-gray-700">- Dedicated Shipping Cost (Order Delivery Charges)</span>
+                                        <span className="text-gray-700">- Courier Charges (Delivered Orders)</span>
                                         <div className="flex items-center gap-12 text-right">
                                             <span className="w-28 font-medium text-gray-900">
                                                 ৳{shippingCostVal.toLocaleString()}
@@ -401,11 +424,28 @@ export default function ProfitAndLossPage() {
                                         </div>
                                     </div>
 
+                                    {returnCourierCost > 0 && (
+                                        <div className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50">
+                                            <span className="text-gray-700">
+                                                - Courier Charges (Returned Parcels)
+                                                <span className="ml-1 text-xs text-gray-400">({paidReturnCount} paid, {unpaidReturnCount} unpaid)</span>
+                                            </span>
+                                            <div className="flex items-center gap-12 text-right">
+                                                <span className="w-28 font-medium text-gray-900">
+                                                    ৳{returnCourierCost.toLocaleString()}
+                                                </span>
+                                                <span className="w-16 text-gray-500 font-mono text-xs">
+                                                    {getPercent(returnCourierCost)}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     <div className="flex items-center justify-between py-2.5 px-4 font-bold text-amber-900 bg-amber-50/80 border-t border-b border-amber-200">
                                         <div className="flex items-center gap-2">
                                             <span className="uppercase tracking-wide">GROSS PROFIT (LOSS)</span>
                                             <span className="text-xs text-amber-700 font-normal">
-                                                (Total Sales − COGS − Shipping Cost)
+                                                (Sales − COGS − Courier Charges)
                                             </span>
                                         </div>
                                         <div className="flex items-center gap-12 text-right">
@@ -457,10 +497,10 @@ export default function ProfitAndLossPage() {
                                         <span className="uppercase tracking-wide">TOTAL OPERATING EXPENSES</span>
                                         <div className="flex items-center gap-12 text-right">
                                             <span className="w-28 text-rose-700">
-                                                (৳{(expenses.total || 0).toLocaleString()})
+                                                (৳{(expenses.accountHeadExpenses || 0).toLocaleString()})
                                             </span>
                                             <span className="w-16 text-gray-600 font-mono text-xs">
-                                                {getPercent(expenses.total)}
+                                                {getPercent(expenses.accountHeadExpenses)}
                                             </span>
                                         </div>
                                     </div>
@@ -481,7 +521,7 @@ export default function ProfitAndLossPage() {
                                             {(netProfit.amount || 0) >= 0 ? "NET PROFIT" : "NET LOSS"}
                                         </h3>
                                         <p className="text-xs text-gray-600 mt-0.5">
-                                            Total Revenue − Total Expense (Net Margin: {netProfit.marginPercent || 0}%)
+                                            Revenue − COGS − Courier − Expenses (Net Margin: {netProfit.marginPercent || 0}%)
                                         </p>
                                     </div>
                                     <div className="text-right">

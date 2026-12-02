@@ -2,6 +2,10 @@
 import { fetcher, getAuthHeader } from "@/utils/authHeader";
 import useSWR from 'swr';
 
+// Stable fallbacks: a fresh [] / {} on every render makes effects that depend on
+// these values re-run forever ("Maximum update depth exceeded").
+const EMPTY_ARRAY = [];
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 // GET ALL ADMIN
@@ -12,7 +16,7 @@ export const useAdminUsers = () => {
     );
 
     return {
-        users: data || [],
+        users: data || EMPTY_ARRAY,
         isLoading,
         error,
         mutate
@@ -55,7 +59,7 @@ export const useRoles = () => {
     );
 
     return {
-        roles: data || [],
+        roles: data || EMPTY_ARRAY,
         error,
         isLoading,
         mutate
@@ -93,7 +97,7 @@ export const usePermissions = () => {
     );
 
     return {
-        permissions: data || [],
+        permissions: data || EMPTY_ARRAY,
         isLoading,
         error,
         mutate

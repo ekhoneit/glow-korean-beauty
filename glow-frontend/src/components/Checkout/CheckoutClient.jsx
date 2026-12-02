@@ -15,7 +15,8 @@ import { useCartDrawer } from "@/context/CartDrawerContext";
 import BillingDetails from "@/components/Checkout/BillingDetails";
 import OrderSummary from "@/components/Checkout/OrderSummary";
 import CheckoutOrderBump from "@/components/Checkout/CheckoutOrderBump";
-import { calculateDeliveryCharges } from "@/lib/deliveryCharge";
+import { calculateDeliveryCharges, getStoreDeliveryCharges } from "@/lib/deliveryCharge";
+import { useStoreSettings } from "@/lib/dataFetch";
 import { getVariantDisplayLabel } from "@/lib/variantHelpers";
 import { useUser } from "@/hooks/useUser";
 import { 
@@ -62,14 +63,9 @@ export default function CheckoutClient({ initialContact = null }) {
   const [checkoutItems, setCheckoutItems] = useState([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Dynamic delivery charges calculated directly from checkout items
-  const [deliveryCharges, setDeliveryCharges] = useState(() =>
-    calculateDeliveryCharges([])
-  );
-
-  useEffect(() => {
-    setDeliveryCharges(calculateDeliveryCharges(checkoutItems));
-  }, [checkoutItems]);
+  // Store-wide delivery charges (admin "Delivery Charge" page)
+  const { storeSettings } = useStoreSettings();
+  const storeDeliveryCharges = getStoreDeliveryCharges(storeSettings);
 
   // Coupon state
   const [appliedCoupon, setAppliedCoupon] = useState(null);
@@ -140,6 +136,13 @@ export default function CheckoutClient({ initialContact = null }) {
   })() : null;
 
   const bumpExtraDiscount = (includeBump && bumpConfig) ? parseFloat(bumpConfig.discount || 0) : 0;
+
+  // Delivery charges: one product -> that product's own charge (if it has one);
+  // several products (an added order bump counts too) -> the store-wide charge
+  const deliveryCharges = calculateDeliveryCharges(
+    activeBumpItem ? [...checkoutItems, activeBumpItem] : checkoutItems,
+    storeDeliveryCharges
+  );
 
   // Place Order handler ref to prevent re-render state loops
   const placeOrderRef = useRef(null);
@@ -349,7 +352,7 @@ export default function CheckoutClient({ initialContact = null }) {
       }
 
       const shippingMethod = watch("shipping") || "dhaka-city";
-      const resolvedCharges = deliveryCharges || calculateDeliveryCharges(items);
+      const resolvedCharges = deliveryCharges || calculateDeliveryCharges(items, storeDeliveryCharges);
       const shippingCost =
         shippingMethod === "outside"
           ? resolvedCharges.outsideDhaka

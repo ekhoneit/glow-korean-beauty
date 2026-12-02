@@ -104,16 +104,16 @@ export default function PopupBannerPage() {
   return (
     <div className="space-y-8 max-w-7xl mx-auto pb-12">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-[#102D50] to-[#1E4675] text-white p-6 sm:p-8 rounded-2xl shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 rounded-full text-xs font-medium tracking-wide mb-2">
-            <Sparkles size={14} className="text-[#D48B80]" />
+          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 bg-primary-light text-primary rounded-md text-xs font-semibold mb-2">
+            <Sparkles size={14} />
             <span>Storefront Marketing</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             Promotional Popup Banner
           </h1>
-          <p className="text-slate-300 text-sm mt-1 max-w-xl">
+          <p className="text-slate-500 text-sm mt-1 max-w-2xl">
             Upload a 1:1 square promotional image (with ✕ close button and zero padding) that appears once when a customer first visits and scrolls the site.
           </p>
         </div>

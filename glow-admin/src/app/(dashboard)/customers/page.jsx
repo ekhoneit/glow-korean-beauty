@@ -379,7 +379,18 @@ const Customers = () => {
         const defaultAddress = customer.customerAddresses.find(addr => addr.isDefault);
         const address = defaultAddress || customer.customerAddresses[0];
 
-        return `${address.district}, ${address.division}`;
+        if (typeof address === "string") return address || "No address";
+        // Full address: street, area, city, district, division — skip blanks and repeats
+        const seen = new Set();
+        const parts = [address.address, address.upazila, address.city, address.district, address.division]
+            .map((x) => String(x || "").trim().replace(/,+$/, ""))
+            .filter((x) => {
+                const k = x.toLowerCase();
+                if (!x || seen.has(k)) return false;
+                seen.add(k);
+                return true;
+            });
+        return parts.length ? parts.join(", ") : "No address";
     };
 
     // Get full address details for a single address
@@ -416,7 +427,7 @@ const Customers = () => {
         if (!phone) return "N/A";
         const cleaned = phone.replace(/\D/g, '');
         if (cleaned.length === 11 && cleaned.startsWith('01')) {
-            return `+880 ${cleaned.substring(0, 4)}-${cleaned.substring(4)}`;
+            return `${cleaned.substring(0, 5)}-${cleaned.substring(5)}`;
         }
         return phone;
     };
@@ -827,7 +838,7 @@ const Customers = () => {
                                                     <div className="flex items-start gap-2">
                                                         <MapPin size={14} className="text-gray-400 mt-0.5 flex-shrink-0" />
                                                         <div>
-                                                            <p className="text-sm text-gray-700 line-clamp-2">
+                                                            <p className="text-sm text-gray-700 line-clamp-2 max-w-[240px]" title={getPrimaryAddress(customer)}>
                                                                 {getPrimaryAddress(customer)}
                                                             </p>
                                                             <p className="text-xs text-gray-500 mt-1">

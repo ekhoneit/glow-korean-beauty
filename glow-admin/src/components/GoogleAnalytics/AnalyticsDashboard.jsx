@@ -122,7 +122,7 @@ export default function AnalyticsDashboard() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gradient-to-r from-sky-50 to-indigo-50/50 p-6 rounded-2xl border border-blue-100/50">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 sm:p-6 rounded-lg border border-slate-200">
                 <div>
                     <h1 className="text-2xl lg:text-3xl font-bold text-gray-800 flex items-center gap-2 font-philosopher">
                         <Activity className="w-6 h-6 text-primary" />

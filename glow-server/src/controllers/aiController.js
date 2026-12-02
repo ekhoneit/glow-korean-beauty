@@ -16,6 +16,14 @@ const chatWithAI = async (req, res) => {
     }
 
     // Helper to calculate discounted price
+    // store-wide delivery charges (admin "Delivery Charge" page) for products without their own
+    const deliverySettings = await prisma.storeSetting.findUnique({
+      where: { id: 1 },
+      select: { insideDhakaDeliveryCharge: true, outsideDhakaDeliveryCharge: true }
+    }).catch(() => null);
+    const storeInsideFee = deliverySettings?.insideDhakaDeliveryCharge != null ? parseFloat(deliverySettings.insideDhakaDeliveryCharge) : 80;
+    const storeOutsideFee = deliverySettings?.outsideDhakaDeliveryCharge != null ? parseFloat(deliverySettings.outsideDhakaDeliveryCharge) : 150;
+
     const getFinalPrice = (priceNum, discType, discVal) => {
       const p = parseFloat(priceNum) || 0;
       const d = parseFloat(discVal) || 0;
@@ -38,8 +46,8 @@ const chatWithAI = async (req, res) => {
         const origP = parseFloat(currentProduct.price);
         const discP = getFinalPrice(origP, currentProduct.discountType, currentProduct.discountValue);
         const hasDisc = origP > discP;
-        const insideFee = currentProduct.insideDhakaDeliveryCharge != null ? parseFloat(currentProduct.insideDhakaDeliveryCharge) : 80;
-        const outsideFee = currentProduct.outsideDhakaDeliveryCharge != null ? parseFloat(currentProduct.outsideDhakaDeliveryCharge) : 150;
+        const insideFee = currentProduct.insideDhakaDeliveryCharge != null ? parseFloat(currentProduct.insideDhakaDeliveryCharge) : storeInsideFee;
+        const outsideFee = currentProduct.outsideDhakaDeliveryCharge != null ? parseFloat(currentProduct.outsideDhakaDeliveryCharge) : storeOutsideFee;
 
         let variantInfo = 'None (Single product)';
         if (currentProduct.productVariants && currentProduct.productVariants.length > 0) {
@@ -84,8 +92,8 @@ ${variantInfo}
       .map(p => {
         const origP = parseFloat(p.price);
         const discP = getFinalPrice(origP, p.discountType, p.discountValue);
-        const insideFee = p.insideDhakaDeliveryCharge != null ? parseFloat(p.insideDhakaDeliveryCharge) : 80;
-        const outsideFee = p.outsideDhakaDeliveryCharge != null ? parseFloat(p.outsideDhakaDeliveryCharge) : 150;
+        const insideFee = p.insideDhakaDeliveryCharge != null ? parseFloat(p.insideDhakaDeliveryCharge) : storeInsideFee;
+        const outsideFee = p.outsideDhakaDeliveryCharge != null ? parseFloat(p.outsideDhakaDeliveryCharge) : storeOutsideFee;
         
         let variantsSummary = '';
         if (p.productVariants && p.productVariants.length > 0) {

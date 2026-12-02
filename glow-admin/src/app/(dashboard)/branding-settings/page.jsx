@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import toast from "react-hot-toast";
 import {
   Palette,
@@ -30,8 +31,6 @@ export default function BrandingSettingsPage() {
     footerLogoBg: false,
     primaryColor: "#D48B80",
     secondaryColor: "#102D50",
-    gtmId: "",
-    pixelId: "",
   });
   const [saving, setSaving] = useState(false);
 
@@ -46,8 +45,6 @@ export default function BrandingSettingsPage() {
         footerLogoBg: Boolean(settings.footerLogoBg),
         primaryColor: settings.primaryColor || "#D48B80",
         secondaryColor: settings.secondaryColor || "#102D50",
-        gtmId: settings.gtmId || "",
-        pixelId: settings.pixelId || "",
       });
 
       // Also dynamically update CSS variables in admin document root
@@ -122,16 +119,16 @@ export default function BrandingSettingsPage() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-16">
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#102D50] to-[#1E4675] text-white p-6 sm:p-7 rounded-lg shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 rounded-lg text-xs font-medium tracking-wide mb-2">
-            <Palette size={14} className="text-[#D48B80]" />
+          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 bg-primary-light text-primary rounded-md text-xs font-semibold mb-2">
+            <Palette size={14} />
             <span>Storefront Theme & Branding</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             Logo, Favicon & Brand Colors
           </h1>
-          <p className="text-slate-300 text-sm mt-1 max-w-xl">
+          <p className="text-slate-500 text-sm mt-1 max-w-2xl">
             Control your website logo, browser favicon, and primary/secondary theme colors dynamically across both Storefront and Admin Panel.
           </p>
         </div>
@@ -270,49 +267,13 @@ export default function BrandingSettingsPage() {
               <span>Favicon & Brand Colors</span>
             </h2>
 
-            {/* Meta Pixel ID Configuration */}
-            <div className="p-4 bg-sky-50/60 rounded-xl border border-sky-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold text-sky-950 uppercase tracking-wider">
-                  Facebook Meta Pixel ID
-                </label>
-                <span className="text-[11px] font-semibold text-sky-700 bg-sky-100 px-2 py-0.5 rounded-full">
-                  Direct Tracking
-                </span>
-              </div>
-              <input
-                type="text"
-                placeholder="e.g. 1104521979241113"
-                value={formData.pixelId || ""}
-                onChange={(e) => setFormData({ ...formData, pixelId: e.target.value.trim() })}
-                className="w-full px-4 py-2.5 bg-white border border-sky-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-600 text-slate-800"
-              />
-              <p className="text-xs text-sky-800/80 leading-relaxed">
-                আপনার ফেসবুক মেটা পিক্সেল আইডিটি (যেমন: <b>1104521979241113</b>) এখানে দিয়ে সেভ করলেই স্বয়ংক্রিয়ভাবে সরাসরি ব্রাউজার ও এক্সটেনশনে ফেসবুক ইভেন্ট ফায়ার হওয়া শুরু করবে।
-              </p>
-            </div>
-
-            {/* Google Tag Manager (GTM) Configuration */}
-            <div className="p-4 bg-emerald-50/60 rounded-xl border border-emerald-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold text-emerald-950 uppercase tracking-wider">
-                  Google Tag Manager (GTM) Container ID
-                </label>
-                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                  Pixel & Analytics
-                </span>
-              </div>
-              <input
-                type="text"
-                placeholder="e.g. GTM-XXXXXXX"
-                value={formData.gtmId}
-                onChange={(e) => setFormData({ ...formData, gtmId: e.target.value.trim() })}
-                className="w-full px-4 py-2.5 bg-white border border-emerald-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#D48B80] text-slate-800"
-              />
-              <p className="text-xs text-emerald-800/80 leading-relaxed">
-                এখানে আপনার মার্কেটিং টিমের GTM ID (যেমন: <b>GTM-XXXXXXX</b>) বসিয়ে সেভ করলেই ওয়েবসাইট রিলোড ছাড়াই ফেসবুক পিক্সেল ও গুগল ট্র্যাকিং লাইভ চালু হয়ে যাবে।
-              </p>
-            </div>
+            <Link
+              href="/tracking-settings"
+              className="flex items-center justify-between gap-3 p-3 rounded-md border border-slate-200 bg-slate-50 hover:border-primary/40 hover:bg-primary-light transition-colors text-sm"
+            >
+              <span className="text-slate-700">Meta Pixel & GTM settings moved to <b>Analytics & Tracking → Pixel & GTM</b></span>
+              <span className="text-primary font-semibold whitespace-nowrap">Open →</span>
+            </Link>
 
             {/* Favicon Upload */}
             <div>

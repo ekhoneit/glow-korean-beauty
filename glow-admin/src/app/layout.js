@@ -2,6 +2,9 @@ import { Inter, Manrope, Hind_Siliguri } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
 import { PermissionProvider } from "@/context/PermissionProvider";
+import DemoBootstrap from "@/lib/DemoBootstrap";
+import SWRPersist from "@/lib/SWRPersist";
+import { handleDemoApi, isDemoMode } from "@/lib/demoApi";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -24,16 +27,23 @@ const hindSiliguri = Hind_Siliguri({
 export async function generateMetadata() {
   let faviconUrl = "/glowbeauty-favicon.png";
   try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-    const res = await fetch(`${apiUrl}/api/store-settings`, { next: { revalidate: 30 } });
-    if (res.ok) {
-      const data = await res.json();
+    if (isDemoMode()) {
+      const data = await handleDemoApi("/api/store-settings");
       if (data?.data?.favicon) {
         faviconUrl = data.data.favicon;
       }
+    } else {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+      const res = await fetch(`${apiUrl}/api/store-settings`, { next: { revalidate: 30 } });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.data?.favicon) {
+          faviconUrl = data.data.favicon;
+        }
+      }
     }
   } catch (e) {
-    // fallback to /glowbeauty.png
+    // fallback to /glowbeauty-favicon.png
   }
 
   return {
@@ -54,6 +64,8 @@ export default function RootLayout({ children }) {
         className={`${inter.variable} ${manrope.variable} ${hindSiliguri.variable} antialiased font-sans`}
       >
         <PermissionProvider>
+          <DemoBootstrap />
+          <SWRPersist />
           {children}
           <Toaster
             toastOptions={{

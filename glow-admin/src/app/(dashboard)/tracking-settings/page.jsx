@@ -1,0 +1,131 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import toast from "react-hot-toast";
+import { Activity, Check, Tag, Facebook } from "lucide-react";
+import LoadingSpinner from "@/components/LoadingSpinner/LoadingSpinner";
+import { useStoreSetting, useUpdateStoreSetting } from "@/hooks/useStoreSetting";
+
+export default function TrackingSettingsPage() {
+  const { settings, isLoading, mutate } = useStoreSetting();
+  const { updateSettings } = useUpdateStoreSetting();
+
+  const [formData, setFormData] = useState({ gtmId: "", pixelId: "" });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (settings) {
+      setFormData({
+        gtmId: settings.gtmId || "",
+        pixelId: settings.pixelId || "",
+      });
+    }
+  }, [settings]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (formData.gtmId && !/^GTM-[A-Z0-9]+$/i.test(formData.gtmId)) {
+      toast.error("GTM ID must look like GTM-XXXXXXX");
+      return;
+    }
+    if (formData.pixelId && !/^\d{6,20}$/.test(formData.pixelId)) {
+      toast.error("Meta Pixel ID should contain digits only");
+      return;
+    }
+    setSaving(true);
+    try {
+      // Only tracking fields are sent — backend does a partial update.
+      await updateSettings({ gtmId: formData.gtmId, pixelId: formData.pixelId });
+      toast.success("Tracking settings saved!");
+      mutate();
+    } catch (err) {
+      toast.error(err.message || "Failed to update tracking settings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-[400px] flex items-center justify-center">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  const inputCls =
+    "w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-md text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary";
+
+  return (
+    <div className="space-y-6 max-w-4xl mx-auto pb-16">
+      <div>
+        <div className="flex items-center gap-2 text-primary text-xs font-semibold uppercase tracking-wider mb-1">
+          <Activity size={14} /> Marketing & Tracking
+        </div>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Pixel & Google Tag Manager</h1>
+        <p className="text-sm text-slate-500 mt-1">
+          Connect your Meta Pixel and GTM container. Changes go live on the storefront without a redeploy.
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+              <Facebook size={16} className="text-primary" /> Facebook Meta Pixel ID
+            </label>
+            <StatusPill active={!!settings?.pixelId} />
+          </div>
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="e.g. 1104521979241113"
+            value={formData.pixelId}
+            onChange={(e) => setFormData({ ...formData, pixelId: e.target.value.trim() })}
+            className={inputCls}
+          />
+          <p className="text-xs text-slate-500 leading-relaxed font-hind">
+            আপনার ফেসবুক মেটা পিক্সেল আইডিটি (যেমন: <b>1104521979241113</b>) এখানে দিয়ে সেভ করলেই স্বয়ংক্রিয়ভাবে সরাসরি ব্রাউজার ও এক্সটেনশনে ফেসবুক ইভেন্ট ফায়ার হওয়া শুরু করবে।
+          </p>
+        </div>
+
+        <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+              <Tag size={16} className="text-primary" /> Google Tag Manager (GTM) Container ID
+            </label>
+            <StatusPill active={!!settings?.gtmId} />
+          </div>
+          <input
+            type="text"
+            placeholder="e.g. GTM-XXXXXXX"
+            value={formData.gtmId}
+            onChange={(e) => setFormData({ ...formData, gtmId: e.target.value.trim().toUpperCase() })}
+            className={inputCls}
+          />
+          <p className="text-xs text-slate-500 leading-relaxed font-hind">
+            এখানে আপনার মার্কেটিং টিমের GTM ID (যেমন: <b>GTM-XXXXXXX</b>) বসিয়ে সেভ করলেই ওয়েবসাইট রিলোড ছাড়াই ফেসবুক পিক্সেল ও গুগল ট্র্যাকিং লাইভ চালু হয়ে যাবে।
+          </p>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 px-5 h-10 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary-hover disabled:opacity-60 transition-colors cursor-pointer"
+          >
+            <Check size={16} /> {saving ? "Saving..." : "Save Tracking Settings"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function StatusPill({ active }) {
+  return active ? (
+    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">Connected</span>
+  ) : (
+    <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded">Not set</span>
+  );
+}

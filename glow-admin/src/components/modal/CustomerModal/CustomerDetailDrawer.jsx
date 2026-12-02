@@ -127,7 +127,7 @@ export default function CustomerDetailDrawer({
         if (!phone) return 'Not provided';
         const cleaned = phone.replace(/\D/g, '');
         if (cleaned.length === 11 && cleaned.startsWith('01')) {
-            return `+880 ${cleaned.substring(0, 4)}-${cleaned.substring(4)}`;
+            return `${cleaned.substring(0, 5)}-${cleaned.substring(5)}`;
         }
         return phone;
     };

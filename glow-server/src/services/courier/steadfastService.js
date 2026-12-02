@@ -249,7 +249,8 @@ class SteadfastService extends BaseCourierService {
      */
     normalizeStatus(rawStatus) {
         if (!rawStatus) return 'Pending';
-        const lower = String(rawStatus).toLowerCase().trim();
+        // Webhooks send "Partial Delivered"; the status API sends partial_delivered
+        const lower = String(rawStatus).toLowerCase().trim().replace(/[\s-]+/g, '_');
 
         if (lower.includes('return')) return 'Returned';
         if (lower === 'in_review') return 'InReview';

@@ -1,5 +1,7 @@
 "use client";
 
+import { Lock } from "lucide-react";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import { useState, useMemo, useCallback, useEffect, useRef, Suspense } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
@@ -21,25 +23,38 @@ import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import * as XLSX from 'xlsx';
 import { usePermission } from "@/context/PermissionProvider";
 import { clientPDFGenerator, getInvoiceNumber, printPDFBlob } from "@/lib/invoicePDF";
+import { getSettlement } from "@/components/modal/OrderModal/CourierSettlementPanel";
+import { courierStatusInfo } from "@/lib/courierStatuses";
 
 const RECORDS_PER_PAGE = 20;
 
 export const ORDER_STATUS_OPTIONS = [
     { value: "Pending", label: "Pending" },
     { value: "Confirmed", label: "Confirmed" },
+    { value: "Processing", label: "Processing (Packaging)" },
     { value: "ReadyToShip", label: "Ready To Ship" },
-    { value: "InCourier", label: "In-Courier" },
-    { value: "ShipLater", label: "Ship Later" },
-    { value: "Hold", label: "Hold" },
-    { value: "Returned", label: "Returned" },
-    { value: "PreOrder", label: "Pre-order" },
+    { value: "InCourier", label: "Courier Submitted" },
+    { value: "Shipped", label: "In Transit" },
+    { value: "Hold", label: "On Hold" },
     { value: "Delivered", label: "Delivered" },
+    { value: "Returned", label: "Returned" },
+    { value: "ShipLater", label: "Ship Later" },
+    { value: "PreOrder", label: "Pre-order" },
     { value: "Cancelled", label: "Cancelled" },
     { value: "Missing", label: "Missing" },
     { value: "Lost", label: "Lost" },
     { value: "Fake", label: "Fake" },
     { value: "Trash", label: "Trash" }
 ];
+
+// Statuses only the courier integration may set (never chosen by hand)
+export const COURIER_ONLY_STATUSES = ["InCourier", "Shipped"];
+// Once a parcel is with Steadfast/Pathao, its status is driven by the courier API
+export const isOrderWithCourier = (order) =>
+    Boolean(order?.shipment && !["Cancelled", "Returned"].includes(order.shipment.status));
+// Options an admin may pick by hand for this order
+export const getManualStatusOptions = (currentStatus) =>
+    ORDER_STATUS_OPTIONS.filter((o) => !COURIER_ONLY_STATUSES.includes(o.value) || o.value === currentStatus);
 
 export const normalizeOrderStatus = (status) => {
     if (!status) return "Pending";
@@ -795,6 +810,10 @@ const Order = () => {
     const handleStatusChange = async (item, newStatus) => {
         const previousStatus = item.status;
         const normalizedNew = normalizeOrderStatus(newStatus);
+        if (isOrderWithCourier(item) || COURIER_ONLY_STATUSES.includes(normalizedNew)) {
+            toast.error("This status is controlled automatically by the courier.");
+            return;
+        }
         if (normalizeOrderStatus(previousStatus) === normalizedNew) return;
 
         // Instant Optimistic Update on both paginated and global caches
@@ -1249,7 +1268,7 @@ const Order = () => {
 
         if (hasPermission('order.status_update')) {
             items.push({
-                label: 'Update Order Status',
+                label: 'Manage Order / Add Products',
                 icon: <Pencil size={14} className="text-secound" />,
                 onClick: () => openManageModal(order)
             });
@@ -1349,6 +1368,15 @@ const Order = () => {
     const displayIndexOfLastRecord = indexOfLastRecord;
     const displayTotalItems = filteredOrders.length;
     const displayTotalPages = totalPages;
+
+    // First visit with nothing cached: skeleton instead of ৳0 / 0 Order(s) cards
+    if (isLoading && allOrders.length === 0) {
+        return (
+            <ProtectedRoute>
+                <PageSkeleton cards={5} rows={8} />
+            </ProtectedRoute>
+        );
+    }
 
     return (
         <ProtectedRoute>
@@ -1583,10 +1611,10 @@ const Order = () => {
                 {/* KPI Cards Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4 mb-6">
                     {/* Today Orders */}
-                    <div className="min-w-0 rounded-2xl p-3 sm:p-5 border border-blue-200/50 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-blue-100/90 via-blue-50/50 to-blue-200/60 transition-all hover:shadow-md h-[120px] sm:h-[135px]">
+                    <div className="min-w-0 rounded-lg p-3 sm:p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[120px] sm:h-[135px]">
                         <div className="flex items-center justify-between gap-1">
                             <h4 className="text-base sm:text-xl font-bold text-slate-800 truncate">৳{orderStats.today.val.toLocaleString()}</h4>
-                            <div className="p-1.5 sm:p-2 bg-white/90 text-blue-600 rounded-full shadow-xs shrink-0">
+                            <div className="p-1.5 sm:p-2 bg-blue-50 text-blue-600 rounded-md shrink-0">
                                 <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </div>
                         </div>
@@ -1597,10 +1625,10 @@ const Order = () => {
                     </div>
 
                     {/* Yesterday Orders */}
-                    <div className="min-w-0 rounded-2xl p-3 sm:p-5 border border-emerald-200/50 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-emerald-100/90 via-emerald-50/50 to-emerald-200/60 transition-all hover:shadow-md h-[120px] sm:h-[135px]">
+                    <div className="min-w-0 rounded-lg p-3 sm:p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[120px] sm:h-[135px]">
                         <div className="flex items-center justify-between gap-1">
                             <h4 className="text-base sm:text-xl font-bold text-slate-800 truncate">৳{orderStats.yesterday.val.toLocaleString()}</h4>
-                            <div className="p-1.5 sm:p-2 bg-white/90 text-emerald-600 rounded-full shadow-xs shrink-0">
+                            <div className="p-1.5 sm:p-2 bg-emerald-50 text-emerald-600 rounded-md shrink-0">
                                 <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </div>
                         </div>
@@ -1611,10 +1639,10 @@ const Order = () => {
                     </div>
 
                     {/* This Month */}
-                    <div className="min-w-0 rounded-2xl p-3 sm:p-5 border border-rose-200/50 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-rose-100/90 via-rose-50/50 to-purple-200/60 transition-all hover:shadow-md h-[120px] sm:h-[135px]">
+                    <div className="min-w-0 rounded-lg p-3 sm:p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[120px] sm:h-[135px]">
                         <div className="flex items-center justify-between gap-1">
                             <h4 className="text-base sm:text-xl font-bold text-slate-800 truncate">৳{orderStats.thisMonth.val.toLocaleString()}</h4>
-                            <div className="p-1.5 sm:p-2 bg-white/90 text-rose-600 rounded-full shadow-xs shrink-0">
+                            <div className="p-1.5 sm:p-2 bg-rose-50 text-rose-600 rounded-md shrink-0">
                                 <Tag className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </div>
                         </div>
@@ -1625,10 +1653,10 @@ const Order = () => {
                     </div>
 
                     {/* Last Month */}
-                    <div className="min-w-0 rounded-2xl p-3 sm:p-5 border border-cyan-200/50 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-cyan-100/90 via-cyan-50/50 to-teal-200/60 transition-all hover:shadow-md h-[120px] sm:h-[135px]">
+                    <div className="min-w-0 rounded-lg p-3 sm:p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[120px] sm:h-[135px]">
                         <div className="flex items-center justify-between gap-1">
                             <h4 className="text-base sm:text-xl font-bold text-slate-800 truncate">৳{orderStats.lastMonth.val.toLocaleString()}</h4>
-                            <div className="p-1.5 sm:p-2 bg-white/90 text-cyan-600 rounded-full shadow-xs shrink-0">
+                            <div className="p-1.5 sm:p-2 bg-cyan-50 text-cyan-600 rounded-md shrink-0">
                                 <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </div>
                         </div>
@@ -1639,10 +1667,10 @@ const Order = () => {
                     </div>
 
                     {/* All-Time Sales */}
-                    <div className="col-span-2 sm:col-span-1 min-w-0 rounded-2xl p-3 sm:p-5 border border-purple-200/50 shadow-sm flex flex-col justify-between bg-gradient-to-tr from-purple-100/90 via-purple-50/50 to-pink-200/60 transition-all hover:shadow-md h-[120px] sm:h-[135px]">
+                    <div className="col-span-2 sm:col-span-1 min-w-0 rounded-lg p-3 sm:p-5 border border-slate-200 bg-white shadow-xs flex flex-col justify-between transition-colors hover:border-slate-300 h-[120px] sm:h-[135px]">
                         <div className="flex items-center justify-between gap-1">
                             <h4 className="text-base sm:text-xl font-bold text-slate-800 truncate">৳{orderStats.allTime.val.toLocaleString()}</h4>
-                            <div className="p-1.5 sm:p-2 bg-white/90 text-purple-600 rounded-full shadow-xs shrink-0">
+                            <div className="p-1.5 sm:p-2 bg-purple-50 text-purple-600 rounded-md shrink-0">
                                 <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </div>
                         </div>
@@ -2223,17 +2251,32 @@ const Order = () => {
                                                 </td>
 
                                                 <td className="px-4 py-3 text-sm align-middle whitespace-nowrap">
-                                                    <select
-                                                        value={normalizeOrderStatus(item.status)}
-                                                        onChange={(e) => handleStatusChange(item, e.target.value)}
-                                                        className={`px-2.5 py-1 rounded-full text-xs font-semibold focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 border cursor-pointer transition shadow-2xs ${getOrderStatusStyle(item.status)}`}
-                                                    >
-                                                        {ORDER_STATUS_OPTIONS.map((status) => (
-                                                            <option key={status.value} value={status.value} className="bg-white text-gray-900 font-normal">
-                                                                {status.label}
-                                                            </option>
-                                                        ))}
-                                                    </select>
+                                                    {isOrderWithCourier(item) ? (
+                                                        <span
+                                                            title={`Auto-updated from ${item.shipment?.courier === "PATHAO" ? "Pathao" : "Steadfast"} — cannot be changed by hand`}
+                                                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border cursor-default ${getOrderStatusStyle(item.status)}`}
+                                                        >
+                                                            <Lock className="w-3 h-3 opacity-70" />
+                                                            {formatOrderStatusDisplay(item.status)}
+                                                        </span>
+                                                    ) : (
+                                                        <select
+                                                            value={normalizeOrderStatus(item.status)}
+                                                            onChange={(e) => handleStatusChange(item, e.target.value)}
+                                                            className={`px-2.5 py-1 rounded-full text-xs font-semibold focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 border cursor-pointer transition shadow-2xs ${getOrderStatusStyle(item.status)}`}
+                                                        >
+                                                            {getManualStatusOptions(normalizeOrderStatus(item.status)).map((status) => (
+                                                                <option
+                                                                    key={status.value}
+                                                                    value={status.value}
+                                                                    disabled={COURIER_ONLY_STATUSES.includes(status.value)}
+                                                                    className="bg-white text-gray-900 font-normal"
+                                                                >
+                                                                    {status.label}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    )}
                                                 </td>
 
                                                 <td className="px-4 py-3 text-sm align-middle">
@@ -2292,6 +2335,40 @@ const Order = () => {
                                                             <span className="text-[10px] text-slate-500 font-mono">
                                                                 {item.shipment.trackingCode || item.shipment.consignmentId || item.shipment.status}
                                                             </span>
+
+                                                            {(item.shipment.courierStatus || item.shipment.status) && (() => {
+                                                                // the courier's own wording (same as the Steadfast / Pathao panel)
+                                                                const info = courierStatusInfo(item.shipment.courier, item.shipment.courierStatus || item.shipment.status);
+                                                                return (
+                                                                    <span
+                                                                        title={`System stage: ${String(item.shipment.status || "").replace(/([a-z])([A-Z])/g, "$1 $2")}`}
+                                                                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${info.className}`}
+                                                                    >
+                                                                        {info.label}
+                                                                    </span>
+                                                                );
+                                                            })()}
+
+                                                            {(() => {
+                                                                const st = getSettlement(item.shipment);
+                                                                if (!st || st.outcome === "DELIVERED") return null;
+                                                                const amt = st.collectedAmount != null ? `৳${Number(st.collectedAmount).toLocaleString()}` : "";
+                                                                const map = {
+                                                                    PAID_RETURN: ["Paid return", "bg-amber-50 text-amber-700 border-amber-200", amt],
+                                                                    UNPAID_RETURN: ["Unpaid return", "bg-rose-50 text-rose-700 border-rose-200", ""],
+                                                                    PARTIAL: ["Partial", "bg-violet-50 text-violet-700 border-violet-200", amt],
+                                                                };
+                                                                const [label, cls, extra] = map[st.outcome] || [];
+                                                                if (!label) return null;
+                                                                return (
+                                                                    <span
+                                                                        title={st.needsReview ? "Amount not reported by courier. Open Manage to enter it." : "Cash the courier collected"}
+                                                                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${st.needsReview ? "bg-amber-50 text-amber-800 border-amber-300" : cls}`}
+                                                                    >
+                                                                        {label}{extra ? ` · ${extra}` : ""}{st.needsReview ? " · check" : ""}
+                                                                    </span>
+                                                                );
+                                                            })()}
 
                                                             <button
                                                                 type="button"

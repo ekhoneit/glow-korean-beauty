@@ -1,6 +1,9 @@
 import { fetcher } from "@/utils/authHeader";
 import useSWR from 'swr';
 
+// Stable fallbacks so effects depending on these never loop
+const EMPTY_ARRAY = [];
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 
@@ -122,7 +125,13 @@ export const useWarranties = () => {
 export const useDashboardSummary = () => {
     const { data, error, isLoading, mutate } = useSWR(
         `${API_URL}/api/dashboard/summary`,
-        fetcher
+        fetcher,
+        {
+            keepPreviousData: true,
+            revalidateOnFocus: true,
+            revalidateOnReconnect: true,
+            refreshInterval: 5000,
+        }
     );
 
     // The API returns the summary object directly; no nested `data` field.
@@ -154,10 +163,15 @@ export const useProducts = (page = 1, limit = 20, search = '', filters = {}) => 
     if (filters.sortBy) url += `&sortBy=${filters.sortBy}`;
     if (filters.sortOrder) url += `&sortOrder=${filters.sortOrder}`;
 
-    const { data, error, isLoading, isValidating, mutate } = useSWR(url, fetcher);
+    const { data, error, isLoading, isValidating, mutate } = useSWR(url, fetcher, {
+        keepPreviousData: true,
+        revalidateOnFocus: true,
+        revalidateOnReconnect: true,
+        refreshInterval: 4000,
+    });
 
     return {
-        data: data?.products || [],
+        data: data?.products || EMPTY_ARRAY,
         pagination: data?.pagination || {
             currentPage: 1,
             limit: 20,
@@ -179,10 +193,15 @@ export const useCollections = (status) => {
         url += `?status=${status}`;
     }
 
-    const { data, error, isLoading, isValidating, mutate } = useSWR(url, fetcher);
+    const { data, error, isLoading, isValidating, mutate } = useSWR(url, fetcher, {
+        keepPreviousData: true,
+        revalidateOnFocus: true,
+        revalidateOnReconnect: true,
+        refreshInterval: 4000,
+    });
 
     return {
-        data: data || [],
+        data: data || EMPTY_ARRAY,
         error,
         isLoading,
         isValidating,
@@ -201,7 +220,7 @@ export const useCustomers = (page = 1, limit = 20, search = '', status = 'all') 
     const { data, error, isLoading, mutate } = useSWR(url, fetcher);
 
     return {
-        data: data?.customers || [],
+        data: data?.customers || EMPTY_ARRAY,
         pagination: data?.pagination || {
             currentPage: 1,
             limit: 20,
@@ -222,10 +241,15 @@ export const useOrders = (page = 1, limit = 20, search = '', status = '', paymen
     if (status && status !== 'all') url += `&status=${status}`;
     if (paymentStatus && paymentStatus !== 'all') url += `&paymentStatus=${paymentStatus}`;
 
-    const { data, error, isLoading, isValidating, mutate } = useSWR(url, fetcher);
+    const { data, error, isLoading, isValidating, mutate } = useSWR(url, fetcher, {
+        keepPreviousData: true,
+        revalidateOnFocus: true,
+        revalidateOnReconnect: true,
+        refreshInterval: 4000,
+    });
 
     return {
-        data: data?.orders || [],
+        data: data?.orders || EMPTY_ARRAY,
         pagination: data?.pagination || {
             currentPage: 1,
             limit: 20,
@@ -246,10 +270,15 @@ export const useInvoices = (page = 1, limit = 20, search = '', paymentStatus = '
     if (search) url += `&search=${encodeURIComponent(search)}`;
     if (paymentStatus && paymentStatus !== 'all') url += `&paymentStatus=${paymentStatus}`;
 
-    const { data, error, isLoading, isValidating, mutate } = useSWR(url, fetcher);
+    const { data, error, isLoading, isValidating, mutate } = useSWR(url, fetcher, {
+        keepPreviousData: true,
+        revalidateOnFocus: true,
+        revalidateOnReconnect: true,
+        refreshInterval: 4000,
+    });
 
     return {
-        data: data?.invoices || [],
+        data: data?.invoices || EMPTY_ARRAY,
         pagination: data?.pagination || {
             currentPage: 1,
             limit: 20,
@@ -269,10 +298,15 @@ export const useOrdersWithoutInvoices = (page = 1, limit = 20, search = '') => {
     let url = `${API_URL}/api/order/without-invoice?page=${page}&limit=${limit}`;
     if (search) url += `&search=${encodeURIComponent(search)}`;
 
-    const { data, error, isLoading, isValidating, mutate } = useSWR(url, fetcher);
+    const { data, error, isLoading, isValidating, mutate } = useSWR(url, fetcher, {
+        keepPreviousData: true,
+        revalidateOnFocus: true,
+        revalidateOnReconnect: true,
+        refreshInterval: 4000,
+    });
 
     return {
-        data: data?.orders || [],
+        data: data?.orders || EMPTY_ARRAY,
         pagination: data?.pagination || {
             currentPage: 1,
             limit: 20,

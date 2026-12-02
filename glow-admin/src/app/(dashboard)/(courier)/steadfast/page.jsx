@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, Suspense } from "react";
+import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { apiClient } from "@/lib/apiClient";
 import toast from "react-hot-toast";
@@ -28,6 +28,7 @@ import {
     X
 } from "lucide-react";
 import Link from "next/link";
+import { courierStatusesFor, courierStatusInfo } from "@/lib/courierStatuses";
 
 function SteadfastManagementContent() {
     const searchParams = useSearchParams();
@@ -43,6 +44,8 @@ function SteadfastManagementContent() {
     });
     const [balance, setBalance] = useState(null);
     const [loadingBalance, setLoadingBalance] = useState(false);
+    // null = checking, true = live API reachable, false = not configured / unreachable
+    const [apiConnected, setApiConnected] = useState(null);
     const [loadingShipments, setLoadingShipments] = useState(true);
     const [bulkSyncing, setBulkSyncing] = useState(false);
     const [actionLoadingId, setActionLoadingId] = useState(null);
@@ -50,6 +53,11 @@ function SteadfastManagementContent() {
     // Filters & Pagination
     const [searchQuery, setSearchQuery] = useState(initialSearch);
     const [statusFilter, setStatusFilter] = useState("all");
+    // exact courier status, same list as the courier's own merchant panel
+    const [courierStatusFilter, setCourierStatusFilter] = useState("all");
+    const [courierStatusCounts, setCourierStatusCounts] = useState({});
+    // only the newest request may update the table (a slow older one must not overwrite a filter)
+    const latestRequest = useRef(0);
     const [currentPage, setCurrentPage] = useState(1);
     const [pagination, setPagination] = useState({ totalPages: 1, totalItems: 0, limit: 20 });
 
@@ -74,11 +82,16 @@ function SteadfastManagementContent() {
             setLoadingBalance(true);
             const res = await apiClient("/api/shipments/balance?courier=STEADFAST");
             const data = res.data || res;
-            if (data?.balance !== undefined) {
+            if (data?.configured === false) {
+                setApiConnected(false);
+                setBalance(null);
+            } else if (data?.balance !== undefined && data?.balance !== null) {
                 setBalance(data.balance);
+                setApiConnected(true);
             }
         } catch (error) {
-            console.error("Failed to fetch Steadfast balance:", error);
+            setApiConnected(false);
+            console.warn("Steadfast balance unavailable:", error?.message || error);
         } finally {
             setLoadingBalance(false);
         }
@@ -93,15 +106,21 @@ function SteadfastManagementContent() {
                 page: currentPage.toString(),
                 limit: "20",
                 search: searchQuery,
-                status: statusFilter
+                status: statusFilter,
+                courierStatus: courierStatusFilter
             });
 
+            const requestId = ++latestRequest.current;
             const res = await apiClient(`/api/shipments?${params.toString()}`);
+            if (requestId !== latestRequest.current) return;
             const data = res.data || res;
 
             setShipments(data.shipments || []);
             if (data.kpis) {
                 setKpis(data.kpis);
+            }
+            if (data.courierStatusCounts) {
+                setCourierStatusCounts(data.courierStatusCounts);
             }
             if (data.pagination) {
                 setPagination(data.pagination);
@@ -112,7 +131,7 @@ function SteadfastManagementContent() {
         } finally {
             setLoadingShipments(false);
         }
-    }, [currentPage, searchQuery, statusFilter]);
+    }, [currentPage, searchQuery, statusFilter, courierStatusFilter]);
 
     useEffect(() => {
         fetchBalance();
@@ -314,10 +333,21 @@ function SteadfastManagementContent() {
                                 <h1 className="text-2xl font-bold text-slate-800">
                                     Steadfast Courier Shipments
                                 </h1>
-                                <span className="text-xs font-semibold px-2.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-full flex items-center gap-1">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                    Live API Connected
-                                </span>
+                                {apiConnected === true ? (
+                                    <span className="text-xs font-semibold px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md flex items-center gap-1">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                        Live API Connected
+                                    </span>
+                                ) : apiConnected === false ? (
+                                    <span title="Add STEADFAST_API_KEY and STEADFAST_SECRET_KEY to the server .env" className="text-xs font-semibold px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-md flex items-center gap-1">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                        API Not Configured
+                                    </span>
+                                ) : (
+                                    <span className="text-xs font-semibold px-2 py-0.5 bg-slate-50 text-slate-500 border border-slate-200 rounded-md">
+                                        Checking…
+                                    </span>
+                                )}
                             </div>
                             <p className="text-xs text-slate-500">
                                 Dedicated Steadfast parcel dispatching, tracking synchronization, and inventory return controls
@@ -402,9 +432,10 @@ function SteadfastManagementContent() {
                                     key={tab.id}
                                     onClick={() => {
                                         setStatusFilter(tab.id);
+                                        setCourierStatusFilter("all");
                                         setCurrentPage(1);
                                     }}
-                                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${statusFilter === tab.id
+                                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${statusFilter === tab.id && courierStatusFilter === "all"
                                             ? "bg-emerald-600 text-white shadow-xs"
                                             : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                                         }`}
@@ -437,6 +468,34 @@ function SteadfastManagementContent() {
                                 </button>
                             )}
                         </div>
+                    </div>
+                </div>
+
+                {/* Exact Steadfast statuses (same as the Steadfast merchant panel) */}
+                <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-xs">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Steadfast status</p>
+                    <div className="flex flex-wrap gap-1.5">
+                        {courierStatusesFor("STEADFAST").map((st) => {
+                            const count = courierStatusCounts[st.key] || 0;
+                            const isActive = courierStatusFilter === st.key;
+                            return (
+                                <button
+                                    key={st.key}
+                                    type="button"
+                                    onClick={() => {
+                                        setCourierStatusFilter(isActive ? "all" : st.key);
+                                        setStatusFilter("all");
+                                        setCurrentPage(1);
+                                    }}
+                                    className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                                        isActive ? "bg-emerald-600 text-white border-transparent" : count ? "bg-white text-slate-700 border-slate-200 hover:bg-slate-50" : "bg-white text-slate-400 border-slate-100 hover:text-slate-600"
+                                    }`}
+                                >
+                                    {st.label}
+                                    <span className={`min-w-5 px-1 rounded text-[10px] ${isActive ? "bg-white/25" : "bg-slate-100 text-slate-600"}`}>{count}</span>
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
 
@@ -596,7 +655,14 @@ function SteadfastManagementContent() {
                                                 {/* Status & Stock Restoration */}
                                                 <td className="py-3 px-4">
                                                     <div className="space-y-1">
-                                                        <div>{getStatusBadge(shipment.status, shipment.courierStatus)}</div>
+                                                        <div>{(() => {
+                                                            const info = courierStatusInfo("STEADFAST", shipment.courierStatus || shipment.status);
+                                                            return (
+                                                                <span title={`System stage: ${String(shipment.status || "").replace(/([a-z])([A-Z])/g, "$1 $2")}`} className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-xs font-semibold whitespace-nowrap ${info.className}`}>
+                                                                    {info.label}
+                                                                </span>
+                                                            );
+                                                        })()}</div>
                                                         {isRestored && (
                                                             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                                                                 <ShieldCheck className="w-3 h-3 text-emerald-600" />

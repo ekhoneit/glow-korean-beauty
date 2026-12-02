@@ -8,7 +8,15 @@ const credentials = {
     private_key: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
 };
 
-const analyticsDataClient = new BetaAnalyticsDataClient({ credentials });
+// If GA credentials are not configured, never construct the real client —
+// google-gax raises an unhandled rejection that would crash the whole server.
+const gaConfigured = Boolean(propertyId && credentials.client_email && credentials.private_key);
+const notConfigured = async () => {
+    throw new Error('Google Analytics is not configured (set GA_PROPERTY_ID, GOOGLE_CLIENT_EMAIL, GOOGLE_PRIVATE_KEY).');
+};
+const analyticsDataClient = gaConfigured
+    ? new BetaAnalyticsDataClient({ credentials })
+    : { runReport: notConfigured, runRealtimeReport: notConfigured };
 
 // 1. Basic Analytics Data
 const getAnalyticsData = async (dateRange) => {

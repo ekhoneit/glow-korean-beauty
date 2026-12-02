@@ -5,8 +5,10 @@ import { useForm } from "react-hook-form";
 import BaseModal from "../BaseModal";
 import { apiClient } from "@/lib/apiClient";
 import toast from "react-hot-toast";
+import CourierSettlementPanel from "./CourierSettlementPanel";
+import OrderUpsellPanel from "./OrderUpsellPanel";
 
-import { ORDER_STATUS_OPTIONS, normalizeOrderStatus, formatOrderStatusDisplay } from "@/app/(dashboard)/online-order/page";
+import { ORDER_STATUS_OPTIONS, normalizeOrderStatus, formatOrderStatusDisplay, isOrderWithCourier, COURIER_ONLY_STATUSES, getManualStatusOptions } from "@/app/(dashboard)/online-order/page";
 
 const OrderManageModal = ({ isOpen, onClose, order, onSuccess }) => {
     const [loading, setLoading] = useState(false);
@@ -114,7 +116,7 @@ const OrderManageModal = ({ isOpen, onClose, order, onSuccess }) => {
         <BaseModal
             isOpen={isOpen}
             onClose={handleClose}
-            title="Update Order Status"
+            title="Manage Order"
             size="md"
         >
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -145,17 +147,29 @@ const OrderManageModal = ({ isOpen, onClose, order, onSuccess }) => {
                     </div>
                 </div>
 
+                {/* Upsell: add more products while the order is still with us */}
+                <OrderUpsellPanel order={order} onAdded={() => onSuccess()} />
+
+                {/* What the courier paid (returns with / without delivery fee) */}
+                <CourierSettlementPanel order={order} onSaved={() => { onSuccess(); onClose(); }} />
+
                 {/* Status Selection */}
                 <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                         Update Order Status <span className="text-rose-500">*</span>
                     </label>
+                    {isOrderWithCourier(order) && (
+                        <div className="mb-2 p-2.5 rounded-md bg-sky-50 border border-sky-200 text-xs text-sky-800">
+                            This parcel is with <b>{order?.shipment?.courier === "PATHAO" ? "Pathao" : "Steadfast"}</b>. Its status updates automatically from the courier and can&apos;t be changed here.
+                        </div>
+                    )}
                     <select
                         {...register("status", { required: true })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition cursor-pointer text-sm"
+                        disabled={isOrderWithCourier(order)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition cursor-pointer text-sm disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                     >
-                        {ORDER_STATUS_OPTIONS.map((status) => (
-                            <option key={status.value} value={status.value}>
+                        {getManualStatusOptions(normalizeOrderStatus(order?.status)).map((status) => (
+                            <option key={status.value} value={status.value} disabled={COURIER_ONLY_STATUSES.includes(status.value)}>
                                 {status.label}
                             </option>
                         ))}
@@ -166,8 +180,10 @@ const OrderManageModal = ({ isOpen, onClose, order, onSuccess }) => {
                         <div className="mt-2.5 p-3 bg-gray-50 border border-gray-200 rounded text-xs text-gray-600">
                             {normalizedCurrent === "Pending" && "Order has been placed and is waiting for confirmation."}
                             {normalizedCurrent === "Confirmed" && "Order has been confirmed and approved for fulfillment."}
+                            {normalizedCurrent === "Processing" && "Order is being picked and packed by the warehouse / packaging team."}
                             {normalizedCurrent === "ReadyToShip" && "Order is packed, labeled, and ready for courier pickup."}
-                            {normalizedCurrent === "InCourier" && "Order has been handed over to the courier partner and is in transit."}
+                            {normalizedCurrent === "InCourier" && "Parcel has been submitted to the courier and is awaiting pickup. Status now updates automatically from the courier."}
+                            {normalizedCurrent === "Shipped" && "Courier has picked up the parcel and it is on the way to the customer (auto-synced from courier)."}
                             {normalizedCurrent === "ShipLater" && "Order delivery is scheduled for a future date per customer request."}
                             {normalizedCurrent === "Hold" && "Order is temporarily on hold pending customer response or inventory check."}
                             {normalizedCurrent === "Returned" && "Parcel could not be delivered and has been returned. Product stock will be automatically restored to inventory."}
@@ -206,8 +222,8 @@ const OrderManageModal = ({ isOpen, onClose, order, onSuccess }) => {
 
                     <button
                         type="submit"
-                        disabled={!isValid || loading}
-                        className={`px-6 py-2.5 rounded font-medium transition-all duration-200 ${!isValid || loading
+                        disabled={!isValid || loading || isOrderWithCourier(order)}
+                        className={`px-6 py-2.5 rounded font-medium transition-all duration-200 ${!isValid || loading || isOrderWithCourier(order)
                             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                             : "bg-secound hover:bg-secound-hover text-white cursor-pointer"
                             }`}

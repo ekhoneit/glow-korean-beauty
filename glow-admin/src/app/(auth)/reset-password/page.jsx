@@ -54,7 +54,7 @@ const ResetPassword = () => {
                 backgroundPosition: 'center',
                 backgroundRepeat: 'no-repeat',
             }}>
-            <div className="bg-white rounded-2xl shadow-xl p-8 md:p-12 max-w-md w-full">
+            <div className="bg-white rounded-xl shadow-sm p-8 md:p-12 max-w-md w-full">
                 <div className="text-center mb-8">
                     <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2 font-philosopher">
                         Reset Password
