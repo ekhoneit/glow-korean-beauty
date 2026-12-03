@@ -66,25 +66,25 @@ export async function generateMetadata() {
   return {
     metadataBase: new URL(SITE_URL),
     title: {
-      default: "Glow Korean Beauty | 100% Pure Organic & Herbal Care in Bangladesh",
+      default: "Glow Korean Beauty | Authentic Korean Skincare in Bangladesh",
       template: "%s | Glow Korean Beauty",
     },
     description:
-      "Glow Korean Beauty is Bangladesh's trusted herbal & ayurvedic destination. Shop 100% authentic natural health supplements, sugar care, organic food, dietary nutrition & herbal wellness solutions with cash on delivery and fast nationwide shipping.",
+      "Glow Korean Beauty brings 100% authentic Korean skincare and hair care to Bangladesh: cleansers, toners, serums, ampoules, moisturisers and scalp care, with cash on delivery and fast nationwide shipping.",
     keywords: [
       "glowbeauty",
       "glowbeauty bd",
-      "glowbeautybd.com",
+      "glowkoreanbeautybd.com",
       "glowbeauty online shop",
-      "herbal products in bangladesh",
-      "ayurvedic medicine bangladesh",
-      "diabetes sugar care herbal",
-      "dia 3 herbal care",
-      "natural supplements bd",
-      "organic food bangladesh",
-      "herbal wellness online bd",
-      "pure herbal shop bangladesh",
-      "cash on delivery herbal products",
+      "korean skincare bangladesh",
+      "korean beauty products bd",
+      "authentic korean cosmetics",
+      "k-beauty bangladesh",
+      "korean serum price in bd",
+      "korean moisturizer bangladesh",
+      "korean hair care bd",
+      "scalp care bangladesh",
+      "cash on delivery skincare",
       "fast delivery bangladesh",
     ],
     authors: [{ name: "Glow Korean Beauty", url: SITE_URL }],
@@ -110,23 +110,23 @@ export async function generateMetadata() {
       locale: "en_BD",
       url: SITE_URL,
       siteName: "Glow Korean Beauty",
-      title: "Glow Korean Beauty | 100% Pure Organic & Herbal Care in Bangladesh",
+      title: "Glow Korean Beauty | Authentic Korean Skincare in Bangladesh",
       description:
-        "Discover 100% authentic herbal wellness products, natural health supplements, diabetes care, and organic nutrition with express nationwide delivery across Bangladesh.",
+        "Shop authentic Korean skincare, serums, moisturisers and hair care with cash on delivery and fast delivery across Bangladesh.",
       images: [
         {
           url: "/glowbeauty.png",
           width: 1200,
           height: 630,
-          alt: "Glow Korean Beauty - Pure Herbal & Natural Wellness in Bangladesh",
+          alt: "Glow Korean Beauty - Authentic Korean Skincare in Bangladesh",
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title: "Glow Korean Beauty | 100% Pure Organic & Herbal Care in Bangladesh",
+      title: "Glow Korean Beauty | Authentic Korean Skincare in Bangladesh",
       description:
-        "Discover 100% authentic herbal wellness products, natural health supplements, diabetes care, and organic nutrition with express nationwide delivery across Bangladesh.",
+        "Shop authentic Korean skincare, serums, moisturisers and hair care with cash on delivery and fast delivery across Bangladesh.",
       images: ["/glowbeauty.png"],
     },
     icons: {
@@ -162,9 +162,9 @@ export default async function RootLayout({ children }) {
         "@type": "WebSite",
         "@id": `${SITE_URL}/#website`,
         url: SITE_URL,
-        name: "Glow Korean Beauty | 100% Pure Organic & Herbal Care in Bangladesh",
+        name: "Glow Korean Beauty | Authentic Korean Skincare in Bangladesh",
         description:
-          "Glow Korean Beauty is Bangladesh's trusted herbal & ayurvedic destination offering 100% authentic natural health supplements, diabetes care, and organic food with fast delivery nationwide.",
+          "Glow Korean Beauty offers 100% authentic Korean skincare and hair care with cash on delivery and fast delivery across Bangladesh.",
         potentialAction: {
           "@type": "SearchAction",
           target: `${SITE_URL}/search?q={search_term_string}`,

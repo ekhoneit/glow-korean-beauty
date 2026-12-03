@@ -37,12 +37,12 @@ export default async function NotFound() {
 
     // Default fallback categories if database returns empty
     const displayCategories = categories.length > 0 ? categories : [
-        { id: 1, name: "Diabetes Care" },
-        { id: 2, name: "Natural Supplement" },
-        { id: 3, name: "Healthy Foods" },
-        { id: 4, name: "Immunity Booster" },
-        { id: 5, name: "Herbal Remedies" },
-        { id: 6, name: "Daily Wellness" }
+        { id: 1, name: "Cleansers" },
+        { id: 2, name: "Toners & Essence" },
+        { id: 3, name: "Serums & Ampoules" },
+        { id: 4, name: "Moisturizers & Creams" },
+        { id: 5, name: "Hair Essences & Oils" },
+        { id: 6, name: "Scalp Care & Tonics" }
     ];
 
     return (
