@@ -149,7 +149,7 @@ export default function MobileImageLightbox({
                                 currentIndex === idx ? 'border-[#D48B80] scale-105' : 'border-white/20 opacity-60'
                             }`}
                         >
-                            <Image src={img} alt="thumbnail" fill className="object-cover" />
+                            <Image src={img} alt="thumbnail" fill sizes="48px" className="object-cover" />
                         </button>
                     ))}
                 </div>

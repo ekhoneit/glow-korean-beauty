@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { loaderFor } from "@/lib/imageLoader";
 import Link from "next/link";
 import { useStoreSettings } from "@/lib/dataFetch";
 
@@ -25,6 +26,8 @@ export default function FooterLogoClient({ initialSettings = null }) {
           alt={settings?.siteTitle || "Glow Korean Beauty"}
           fill
           priority={false}
+          sizes="(max-width: 640px) 192px, 240px"
+          loader={loaderFor(logoSrc)}
           className={`object-contain transition-transform duration-200 group-hover:scale-[1.03] ${
             hasBg ? "object-center p-1.5" : "object-left"
           }`}

@@ -5,18 +5,21 @@ import {
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import "./globals.css";
+import { cloudinaryLoader } from "@/lib/imageLoader";
 import { Toaster } from "react-hot-toast";
 
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
   weight: ["300", "400", "500", "600", "700", "800"],
+  preload: false, // fallback font: loads only if used, does not compete with the banner
 });
 
 const manrope = Manrope({
   variable: "--font-manrope",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
+  preload: false,
 });
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -29,6 +32,7 @@ const hindSiliguri = Hind_Siliguri({
   variable: "--font-hind-siliguri",
   subsets: ["bengali", "latin"],
   weight: ["300", "400", "500", "600", "700"],
+  preload: false, // Bangla text: loads when a page uses it
 });
 
 import Script from "next/script";
@@ -130,9 +134,10 @@ export async function generateMetadata() {
       images: ["/glowbeauty.png"],
     },
     icons: {
-      icon: faviconUrl,
-      shortcut: faviconUrl,
-      apple: faviconUrl,
+      // Cloudinary favicons are resized (the uploaded file can be 300KB+)
+      icon: cloudinaryLoader({ src: faviconUrl, width: 64 }),
+      shortcut: cloudinaryLoader({ src: faviconUrl, width: 64 }),
+      apple: cloudinaryLoader({ src: faviconUrl, width: 180 }),
     },
   };
 }
@@ -185,16 +190,8 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
+        {/* Fonts are self-hosted by next/font; product/banner photos come from Cloudinary */}
+        <link rel="preconnect" href="https://res.cloudinary.com" />
       </head>
       <body
         className={`${plusJakartaSans.variable} ${inter.variable} ${manrope.variable} ${hindSiliguri.variable} antialiased min-h-screen flex flex-col bg-white text-slate-800`}

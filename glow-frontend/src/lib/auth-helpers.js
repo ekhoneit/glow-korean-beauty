@@ -1,4 +1,3 @@
-import { createClient } from '@/utils/supabase/client.js';
 import axios from 'axios';
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/+$/, '');
@@ -293,6 +292,8 @@ export async function refreshToken() {
 
 // Social Auth (Google)
 export async function socialAuth(provider) {
+    // Loaded only when someone taps social login, so the Supabase SDK stays out of every page bundle
+    const { createClient } = await import('@/utils/supabase/client.js');
     const supabase = createClient();
 
     try {

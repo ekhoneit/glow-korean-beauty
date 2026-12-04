@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { loaderFor } from "@/lib/imageLoader";
 import { Sparkles } from "lucide-react";
 import Container from "@/components/Shared/Container";
 import { motion } from "framer-motion";
@@ -66,7 +67,7 @@ export default function BentoGallerySection({ bentoCards: initialBentoCards = []
                                 src={activeCards[0].image}
                                 alt={activeCards[0].title || "K-Beauty"}
                                 fill
-                                unoptimized
+                                loader={loaderFor(activeCards[0].image)}
                                 sizes="(max-width: 768px) 100vw, 60vw"
                                 className="object-cover group-hover:scale-105 transition-transform duration-500"
                             />
@@ -97,7 +98,7 @@ export default function BentoGallerySection({ bentoCards: initialBentoCards = []
                                 src={activeCards[1].image}
                                 alt={activeCards[1].title || "K-Beauty"}
                                 fill
-                                unoptimized
+                                loader={loaderFor(activeCards[1].image)}
                                 sizes="(max-width: 768px) 100vw, 40vw"
                                 className="object-cover group-hover:scale-105 transition-transform duration-500"
                             />
@@ -129,7 +130,7 @@ export default function BentoGallerySection({ bentoCards: initialBentoCards = []
                                 src={card.image}
                                 alt={card.title || "K-Beauty"}
                                 fill
-                                unoptimized
+                                loader={loaderFor(card.image)}
                                 sizes="(max-width: 768px) 100vw, 33vw"
                                 className="object-cover group-hover:scale-105 transition-transform duration-500"
                             />

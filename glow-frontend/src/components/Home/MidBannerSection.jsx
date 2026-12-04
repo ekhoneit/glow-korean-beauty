@@ -2,11 +2,15 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { loaderFor } from "@/lib/imageLoader";
+import useDeferredImage from "@/hooks/useDeferredImage";
 import { ArrowRight, Sparkles } from "lucide-react";
 import Container from "@/components/Shared/Container";
 import { motion } from "framer-motion";
 
 export default function MidBannerSection({ banner }) {
+    // Banner photo waits until it is near the screen or the page is idle (top banner paints first)
+    const [boxRef, showImage] = useDeferredImage();
     if (!banner || !banner.image) return null;
 
     // Check if banner is graphic-only (no title, or symbol like "%", or empty title and subtitle)
@@ -18,16 +22,15 @@ export default function MidBannerSection({ banner }) {
             <Container>
                 {/* CASE 1: Pure Graphic Banner (e.g. designed promo poster) */}
                 {isGraphicOnly ? (
-                    <div className="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300 border border-[#EDE5DC] h-[160px] sm:h-[220px] md:h-[280px]">
-                        <Image
+                    <div className="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300 border border-[#EDE5DC] h-[160px] sm:h-[220px] md:h-[280px]" ref={boxRef}>
+                        {showImage && <Image
                             src={banner.image}
                             alt={banner.title || "Glow Korean Beauty Banner"}
                             fill
-                            unoptimized
-                            priority
+                            loader={loaderFor(banner.image)}
                             className="object-cover object-center group-hover:scale-102 transition-transform duration-700"
                             sizes="(max-width: 1280px) 100vw, 1280px"
-                        />
+                        />}
                         {banner.link && (
                             <Link
                                 href={banner.link}
@@ -38,17 +41,16 @@ export default function MidBannerSection({ banner }) {
                     </div>
                 ) : (
                     /* CASE 2: Text + Image Editorial Korean Banner */
-                    <div className="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300 border border-[#EDE5DC] min-h-[220px] sm:min-h-[260px] md:min-h-[300px] bg-stone-900 flex items-center">
+                    <div className="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300 border border-[#EDE5DC] min-h-[220px] sm:min-h-[260px] md:min-h-[300px] bg-stone-900 flex items-center" ref={boxRef}>
                         {/* Background Banner Image */}
-                        <Image
+                        {showImage && <Image
                             src={banner.image}
                             alt={banner.title || "Glow Korean Beauty Mid Banner"}
                             fill
-                            unoptimized
-                            priority
+                            loader={loaderFor(banner.image)}
                             className="object-cover object-center group-hover:scale-102 transition-transform duration-700"
                             sizes="(max-width: 1280px) 100vw, 1280px"
-                        />
+                        />}
 
                         {/* Aesthetic Korean Glass Overlay Gradient */}
                         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-transparent pointer-events-none" />

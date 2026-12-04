@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { loaderFor } from "@/lib/imageLoader";
 import { usePathname } from "next/navigation";
 import {
   Menu,
@@ -161,6 +162,8 @@ export default function NavbarClient({
                     alt="Glow Korean Beauty"
                     fill
                     priority
+                    sizes="(max-width: 640px) 112px, 192px"
+                    loader={loaderFor(storeSettings?.logo)}
                     className={`object-contain transition-transform duration-200 group-hover:scale-[1.02] ${
                       storeSettings?.navbarLogoBg
                         ? "object-center"
@@ -543,6 +546,8 @@ export default function NavbarClient({
                   src={storeSettings?.logo || "/glowbeauty.png"}
                   alt="Glow Korean Beauty"
                   fill
+                  sizes="128px"
+                  loader={loaderFor(storeSettings?.logo)}
                   className="object-contain object-left"
                 />
               </div>

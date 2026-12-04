@@ -3,6 +3,7 @@
 import { useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { loaderFor } from "@/lib/imageLoader";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 import Container from "@/components/Shared/Container";
@@ -112,7 +113,7 @@ export default function ShopCategorySection({ categories = [] }) {
                                         src={imageUrl}
                                         alt={category.name}
                                         fill
-                                        unoptimized
+                                        loader={loaderFor(imageUrl)}
                                         sizes="100px"
                                         className="object-cover group-hover:scale-110 transition-transform duration-300 rounded-full"
                                     />

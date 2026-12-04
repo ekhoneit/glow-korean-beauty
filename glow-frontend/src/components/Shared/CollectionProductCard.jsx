@@ -8,11 +8,15 @@ import { toast } from "react-hot-toast";
 import { useCart } from "@/hooks/useCart";
 import { useWishlist } from "@/hooks/useWishlist";
 import { getProductThumbnail } from "@/utils/productImage";
+import { loaderFor } from "@/lib/imageLoader";
+import useDeferredImage from "@/hooks/useDeferredImage";
 
 export default function CollectionProductCard({ product, collectionName = "", onOpenQuickView }) {
     const router = useRouter();
     const { addToCart, setBuyNowItem } = useCart();
     const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
+    // Photo waits until the card is near the screen or the page is idle (banner paints first)
+    const [imageBoxRef, showImage] = useDeferredImage();
 
     if (!product) return null;
 
@@ -83,7 +87,7 @@ export default function CollectionProductCard({ product, collectionName = "", on
         <div className="group relative bg-white rounded-3xl p-3 sm:p-3.5 border border-[#EDE5DC] hover:border-[#D48B80]/60 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden">
             
             {/* Top Image Showcase */}
-            <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[#FAF7F2] p-2 flex items-center justify-center">
+            <div ref={imageBoxRef} className="relative w-full aspect-square rounded-2xl overflow-hidden bg-[#FAF7F2] p-2 flex items-center justify-center">
                 
                 {/* Brand / Collection Pill */}
                 <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1 items-start">
@@ -110,13 +114,16 @@ export default function CollectionProductCard({ product, collectionName = "", on
 
                 {/* Product Image (1:1 Aspect ratio with rounded corners and edge fit) */}
                 <Link href={`/product/${product.slug || product.id}`} className="relative w-full h-full block rounded-xl overflow-hidden">
-                    <Image
-                        src={displayImg}
-                        alt={product.productName}
-                        fill
-                        sizes="(max-width: 768px) 50vw, 25vw"
-                        className="object-cover rounded-xl group-hover:scale-105 transition-transform duration-500"
-                    />
+                    {showImage && (
+                        <Image
+                            src={displayImg}
+                            alt={product.productName}
+                            fill
+                            sizes="(max-width: 768px) 50vw, 25vw"
+                            loader={loaderFor(displayImg)}
+                            className="object-cover rounded-xl group-hover:scale-105 transition-transform duration-500"
+                        />
+                    )}
                 </Link>
 
                 {/* Quick view hover action */}

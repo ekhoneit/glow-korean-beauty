@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useStoreSettings } from "@/lib/dataFetch";
+import { cloudinaryLoader } from "@/lib/imageLoader";
 
 export default function ThemeColorInjector() {
   const { storeSettings } = useStoreSettings();
@@ -45,7 +46,7 @@ export default function ThemeColorInjector() {
         link.setAttribute("data-dynamic-favicon", "true");
         document.head.appendChild(link);
       }
-      link.href = storeSettings.favicon;
+      link.href = cloudinaryLoader({ src: storeSettings.favicon, width: 64 }); // resized, not the 300KB upload
     }
   }, [storeSettings]);
 

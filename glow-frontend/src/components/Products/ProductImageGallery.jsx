@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
+import { loaderFor } from "@/lib/imageLoader";
 import { FaSearchPlus } from "react-icons/fa";
 import MobileImageLightbox from "@/components/Modal/MobileImageLightbox";
 
@@ -51,6 +52,7 @@ export default function ProductImageGallery({ images = [], productName = "" }) {
                 src={image}
                 alt={`${productName} thumbnail ${index + 1}`}
                 fill
+                loader={loaderFor(image)}
                 sizes="(max-width: 768px) 64px, 80px"
                 className="object-cover p-0.5"
                 loading="lazy"
@@ -76,8 +78,11 @@ export default function ProductImageGallery({ images = [], productName = "" }) {
               src={currentImage}
               alt={`${productName} - Image ${selectedImage + 1}`}
               fill
-              priority
-              sizes="(max-width: 768px) 100vw, 50vw"
+              loading="eager"
+              fetchPriority="high"
+              loader={loaderFor(currentImage)}
+              // Desktop gets a larger file so the 1.6x hover zoom stays sharp
+              sizes="(max-width: 768px) 100vw, 1000px"
               className="object-cover rounded-xl sm:rounded-2xl transition-transform duration-300 ease-out"
               style={{
                 transform: isZoomed ? "scale(1.6)" : "scale(1)",

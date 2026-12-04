@@ -179,6 +179,7 @@ export default function SearchBar({ categories = [] }) {
                 {/* 3. Search Button with Icon */}
                 <button
                     type="submit"
+                    aria-label="Search"
                     className="absolute right-1.5 bg-primary hover:bg-primary/80 text-white px-3 sm:px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition duration-200 shadow-sm cursor-pointer active:scale-95 shrink-0"
                 >
                     {isLoading ? (

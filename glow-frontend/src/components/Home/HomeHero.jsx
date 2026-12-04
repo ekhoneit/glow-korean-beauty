@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { loaderFor } from "@/lib/imageLoader";
 import { ChevronLeft, ChevronRight, ArrowRight, Sparkles, ShieldCheck, HeartHandshake, Award } from "lucide-react";
 import { getProductThumbnail } from "@/utils/productImage";
 import { apiClient } from "@/lib/apiClient";
@@ -18,8 +19,9 @@ export default function HomeHero({ heroSliders: initialHeroSliders = [], feature
         }
         apiClient("/api/hero-sliders", { cache: "no-store" })
             .then((res) => {
-                if (Array.isArray(res)) setHeroSliders(res);
-                else if (res?.data && Array.isArray(res.data)) setHeroSliders(res.data);
+                const fresh = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : null;
+                // Only re-render when the slides really changed, so the banner doesn't jump (CLS)
+                if (fresh) setHeroSliders((prev) => (JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh));
             })
             .catch((err) => console.warn("Client hero-slider sync:", err));
     }, [initialHeroSliders]);
@@ -63,8 +65,9 @@ export default function HomeHero({ heroSliders: initialHeroSliders = [], feature
                                 alt="Glow Korean Beauty Banner"
                                 width={1024}
                                 height={381}
-                                priority
-                                unoptimized
+                                loading="eager"
+                                fetchPriority="high"
+                                loader={loaderFor(activeSlide.image)}
                                 className="w-full h-auto block"
                                 sizes="(max-width: 1280px) 100vw, 1280px"
                             />
@@ -129,6 +132,9 @@ export default function HomeHero({ heroSliders: initialHeroSliders = [], feature
                                             src={activeSlide.image || (activeSlide.product ? getProductThumbnail(activeSlide.product) : "/glow-banner.jpg")}
                                             alt={activeSlide.title || "Featured Product"}
                                             fill
+                                            loading="eager"
+                                            fetchPriority="high"
+                                            loader={loaderFor(activeSlide.image || (activeSlide.product ? getProductThumbnail(activeSlide.product) : null))}
                                             sizes="(max-width: 768px) 200px, 340px"
                                             className="object-cover rounded-xl sm:rounded-2xl"
                                         />
@@ -150,8 +156,8 @@ export default function HomeHero({ heroSliders: initialHeroSliders = [], feature
                                 alt="Glow Korean Beauty Banner"
                                 width={1024}
                                 height={381}
-                                priority
-                                unoptimized
+                                loading="eager"
+                                fetchPriority="high"
                                 className="w-full h-auto block"
                                 sizes="(max-width: 1280px) 100vw, 1280px"
                             />
