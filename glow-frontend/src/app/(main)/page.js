@@ -8,8 +8,9 @@ import AllProductsSection from "@/components/Home/AllProductsSection";
 import MidBannerSection from "@/components/Home/MidBannerSection";
 import { apiClient } from "@/lib/apiClient";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+// ISR: visitors always get ready-made HTML instantly; it is rebuilt in the background
+// at most every 30s. Hero sliders and bento also re-sync on the client, so CMS edits show at once.
+export const revalidate = 30;
 
 export const metadata = {
   description: "Glow Korean Beauty is your premier authentic Korean skincare and cosmetic destination in Bangladesh. 100% genuine products directly imported from Seoul.",
@@ -31,8 +32,7 @@ export default async function HomePage() {
   // 1. Fetch hero sliders (from CMS)
   try {
     const heroRes = await apiClient("/api/hero-sliders", {
-      cache: "no-store",
-      next: { revalidate: 0, tags: ["hero-sliders"] },
+      next: { revalidate: 30, tags: ["hero-sliders"] },
     });
     if (Array.isArray(heroRes)) {
       heroSliders = heroRes;
@@ -112,8 +112,7 @@ export default async function HomePage() {
   // 6. Fetch Bento Image Gallery (/api/bento-gallery)
   try {
     const bentoRes = await apiClient("/api/bento-gallery", {
-      cache: "no-store",
-      next: { revalidate: 0, tags: ["bento-gallery"] },
+      next: { revalidate: 30, tags: ["bento-gallery"] },
     });
     if (Array.isArray(bentoRes)) {
       bentoCards = bentoRes;
