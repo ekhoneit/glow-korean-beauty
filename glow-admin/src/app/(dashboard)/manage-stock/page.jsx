@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo, useCallback, useEffect, Fragment } from "react";
-import { Search, Package, BarChart3, AlertTriangle, CheckCircle, ArrowDown, ArrowUp, PackagePlus, Loader2, ChevronDown, ChevronRight, Edit, RotateCcw, AlertCircle, Barcode } from "lucide-react";
+import { Search, Package, BarChart3, AlertTriangle, CheckCircle, ArrowDown, ArrowUp, PackagePlus, Loader2, ChevronDown, ChevronRight, Edit, RotateCcw, AlertCircle, Barcode, FileSpreadsheet, FileText } from "lucide-react";
 import { useProducts, useMainCategories, useCategories, useSubCategories, useBrands } from "@/lib/dataFetch";
 import { usePagination } from "@/hooks/usePagination";
 import Link from "next/link";
@@ -16,6 +16,7 @@ import { usePermission } from "@/context/PermissionProvider";
 import { apiClient } from "@/lib/apiClient";
 import { extractBarcodeFromSKU } from "@/lib/barcodeTagPDF";
 import { getProductThumbnail } from "@/utils/productImage";
+import { buildInventoryRows, exportInventoryExcel, exportInventoryPDF } from "@/lib/inventoryExport";
 
 const RECORDS_PER_PAGE = 20;
 
@@ -363,15 +364,70 @@ const ManageStock = () => {
         resetToFirstPage();
     }, [resetToFirstPage]);
 
+    const [exporting, setExporting] = useState(null);
+
+    // Export follows the current filters and sort, across all pages
+    const handleExport = async (kind) => {
+        if (!filteredAndSortedProducts.length) {
+            toast.error("No products to export");
+            return;
+        }
+        setExporting(kind);
+        try {
+            const nameOf = (list, id) => list.find(x => x.id?.toString() === id?.toString())?.name || id;
+            const parts = [];
+            if (searchTerm) parts.push(`Search "${searchTerm}"`);
+            if (stockStatusFilter !== "all") parts.push(`Status: ${stockStatusFilter.replace(/_/g, " ")}`);
+            if (mainCategoryFilter !== "all") parts.push(`Main Category: ${nameOf(mainCategoriesData, mainCategoryFilter)}`);
+            if (categoryFilter !== "all") parts.push(`Category: ${nameOf(categoriesData, categoryFilter)}`);
+            if (subCategoryFilter !== "all") parts.push(`Sub Category: ${nameOf(subCategoriesData, subCategoryFilter)}`);
+            if (brandFilter !== "all") parts.push(`Brand: ${nameOf(brandsData, brandFilter)}`);
+            if (productTypeFilter !== "all") parts.push(`Type: ${productTypeFilter}`);
+            const filterLabel = parts.join(", ");
+
+            const rows = buildInventoryRows(filteredAndSortedProducts, (p) => getProductStockInfo(p).statusText);
+            if (kind === "excel") exportInventoryExcel(rows, { filterLabel });
+            else exportInventoryPDF(rows, { filterLabel });
+            toast.success(`Exported ${rows.length} stock lines`);
+        } catch (err) {
+            console.error("Inventory export failed:", err);
+            toast.error("Export failed");
+        } finally {
+            setExporting(null);
+        }
+    };
+
     const hasActiveFilters = searchTerm || stockStatusFilter !== "all" || mainCategoryFilter !== "all" || categoryFilter !== "all" || subCategoryFilter !== "all" || brandFilter !== "all" || productTypeFilter !== "all";
 
     return (
         <ProtectedRoute>
             <div className="min-h-screen bg-gray-50">
                 {/* Header */}
-                <div className="mb-8">
-                    <h1 className="text-3xl md:text-3xl font-bold text-gray-900 font-philosopher">Manage Stock</h1>
-                    <p className="text-gray-600 mt-2">Update and monitor your product inventory</p>
+                <div className="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+                    <div>
+                        <h1 className="text-3xl md:text-3xl font-bold text-gray-900 font-philosopher">Manage Stock</h1>
+                        <p className="text-gray-600 mt-2">Update and monitor your product inventory</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <button
+                            onClick={() => handleExport("excel")}
+                            disabled={isLoading || !!exporting}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 hover:border-slate-300 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                            title="Download the filtered inventory as Excel"
+                        >
+                            {exporting === "excel" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4 text-emerald-600" />}
+                            Export Excel
+                        </button>
+                        <button
+                            onClick={() => handleExport("pdf")}
+                            disabled={isLoading || !!exporting}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 hover:border-slate-300 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                            title="Download the filtered inventory as PDF"
+                        >
+                            {exporting === "pdf" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4 text-red-600" />}
+                            Export PDF
+                        </button>
+                    </div>
                 </div>
 
                 {/* Stats Cards - Interactive quick filters */}

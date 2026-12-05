@@ -28,7 +28,6 @@ import {
   Phone,
   PlusSquare,
   Receipt,
-  RefreshCcw,
   Ruler,
   Scale,
   Scissors,
@@ -121,7 +120,6 @@ const NAVIGATION_ITEMS = [
     section: "Catalog",
     subItems: [
       { name: "Manage Stock", href: "/manage-stock", icon: Boxes, permission: "manage_stock.view" },
-      { name: "Stock Adjustment", href: "/stock-adjustment", icon: RefreshCcw, permission: "stock_adjustment.view" },
     ]
   },
 
