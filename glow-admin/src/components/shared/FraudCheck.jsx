@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { ShieldCheck, ShieldAlert, ShieldQuestion, Loader2, RefreshCw, X, Flag, Trash2, Truck, Store } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { apiClient } from "@/lib/apiClient";
@@ -19,7 +20,7 @@ const RISK = {
     low: { label: "Trusted", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", bar: "bg-emerald-500", Icon: ShieldCheck },
     medium: { label: "Caution", cls: "bg-amber-50 text-amber-700 border-amber-200", bar: "bg-amber-500", Icon: ShieldAlert },
     high: { label: "Risky", cls: "bg-rose-50 text-rose-700 border-rose-200", bar: "bg-rose-500", Icon: ShieldAlert },
-    new: { label: "New customer", cls: "bg-sky-50 text-sky-700 border-sky-200", bar: "bg-sky-500", Icon: ShieldQuestion },
+    new: { label: "No record", cls: "bg-sky-50 text-sky-700 border-sky-200", bar: "bg-sky-500", Icon: ShieldQuestion },
 };
 export const riskInfo = (risk) => RISK[risk] || RISK.new;
 
@@ -34,20 +35,34 @@ const timeAgo = (d) => {
 };
 
 /**
- * Saved fraud-check results for the numbers on screen (no courier calls).
+ * Saved fraud-check results for the numbers on screen.
+ * checkMissing: numbers nobody has checked are checked on the server in the background;
+ * the list refreshes itself a few times until they are done.
  * Returns [map phone -> summary, setOne(phone, summary)].
  */
-export function useFraudSummaries(phones) {
+export function useFraudSummaries(phones, { checkMissing = true } = {}) {
     const [map, setMap] = useState({});
     const key = [...new Set((phones || []).map(localPhone).filter(Boolean))].sort().join(",");
     useEffect(() => {
         if (!key) return;
         let alive = true;
-        apiClient("/api/shipments/fraud-check/cached", { method: "POST", body: JSON.stringify({ phones: key.split(",") }) })
-            .then((res) => alive && setMap((m) => ({ ...m, ...(res?.data || {}) })))
+        let timer = null;
+        let rounds = 0;
+        const load = (ask) => apiClient("/api/shipments/fraud-check/cached", {
+            method: "POST",
+            body: JSON.stringify({ phones: key.split(","), checkMissing: ask }),
+        })
+            .then((res) => {
+                if (!alive) return;
+                const data = res?.data || {};
+                setMap((m) => ({ ...m, ...(data.summaries || {}) }));
+                // poll while the server is still checking numbers in the background
+                if ((data.pending || []).length && rounds++ < 30) timer = setTimeout(() => load(false), 6000);
+            })
             .catch(() => {});
-        return () => { alive = false; };
-    }, [key]);
+        load(checkMissing);
+        return () => { alive = false; clearTimeout(timer); };
+    }, [key, checkMissing]);
     const setOne = useCallback((phone, summary) => {
         const p = localPhone(phone);
         if (p) setMap((m) => ({ ...m, [p]: summary }));
@@ -201,7 +216,9 @@ export function FraudCheckDetails({ phone, orderId, onResult }) {
                 </div>
                 {!anyConfigured ? (
                     <p className="p-3 text-gray-500">
-                        No courier merchant login is set on the server yet. Add the Steadfast, Pathao, RedX, Paperfly or Carrybee merchant login to the server settings to check numbers.
+                        No courier is connected yet.{" "}
+                        <Link href="/fraud-check-settings" className="text-indigo-600 font-semibold hover:underline">Connect Steadfast, Pathao or another courier</Link>{" "}
+                        with your merchant login to see this number&apos;s delivery history.
                     </p>
                 ) : (
                     <table className="w-full">

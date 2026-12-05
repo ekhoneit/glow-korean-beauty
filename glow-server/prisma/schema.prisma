@@ -1521,3 +1521,19 @@ model FraudReport {
   @@index([phone])
   @@map("FraudReports")
 }
+
+// Courier merchant logins for the fraud check, saved from the admin panel (password encrypted)
+model CourierLogin {
+  id           Int       @id @default(autoincrement())
+  courier      String    @unique // steadfast | pathao | redx | paperfly | carrybee
+  username     String
+  password     String // AES-256-GCM, see fraudCheckService
+  enabled      Boolean   @default(true)
+  lastStatus   String? // ok | error
+  lastError    String?
+  lastTestedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("CourierLogins")
+}

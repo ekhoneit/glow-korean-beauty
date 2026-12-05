@@ -134,6 +134,7 @@ const NAVIGATION_ITEMS = [
     subItems: [
       { name: "SteadFast", href: "/steadfast", icon: Truck, permission: "courier.steadfast" },
       { name: "Pathao", href: "/pathao", icon: Truck, permission: "courier.pathao" },
+      { name: "Fraud Check", href: "/fraud-check-settings", icon: ShieldCheck, permission: "courier.steadfast" },
     ]
   },
 

@@ -11,6 +11,10 @@ const {
     getCachedFraudChecks,
     createFraudReport,
     deleteFraudReport,
+    getFraudSettings,
+    saveFraudSetting,
+    testFraudSetting,
+    deleteFraudSetting,
     handleWebhook,
     markProductDelivered,
     markReturnReceived,
@@ -34,6 +38,10 @@ router.post('/fraud-check/cached', authMiddleware, getCachedFraudChecks);
 router.get('/fraud-check/:phone', authMiddleware, checkFraud);
 router.post('/fraud-reports', authMiddleware, createFraudReport);
 router.delete('/fraud-reports/:id', authMiddleware, deleteFraudReport);
+router.get('/fraud-settings', authMiddleware, getFraudSettings);
+router.put('/fraud-settings/:courier', authMiddleware, saveFraudSetting);
+router.post('/fraud-settings/:courier/test', authMiddleware, testFraudSetting);
+router.delete('/fraud-settings/:courier', authMiddleware, deleteFraudSetting);
 router.get('/', authMiddleware, getAllShipments);
 
 module.exports = router;

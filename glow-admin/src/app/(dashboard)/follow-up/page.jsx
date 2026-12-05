@@ -8,6 +8,7 @@ import { usePermission } from "@/context/PermissionProvider";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import { useStoreSetting } from "@/hooks/useStoreSetting";
 import OrderUpsellPanel from "@/components/modal/OrderModal/OrderUpsellPanel";
+import { FraudBadge, FraudCheckModal, useFraudSummaries, localPhone } from "@/components/shared/FraudCheck";
 import toast from "react-hot-toast";
 import {
   PhoneCall,
@@ -178,6 +179,10 @@ function FollowUpContent() {
       return true;
     });
   }, [allTasks, activeBucket, statusFilter, minAmount, search, startDate, endDate]);
+
+  // Courier fraud check: delivery history of each number across all connected couriers
+  const [fraudSummaries, setFraudSummary] = useFraudSummaries(tasks.map((t) => t.customerPhone));
+  const [fraudTask, setFraudTask] = useState(null);
 
   const handleAutoSync = async () => {
     try {
@@ -783,9 +788,11 @@ function FollowUpContent() {
                           >
                             {task.customerHistoryBadge}
                           </span>
-                          <span className="text-[10px] text-gray-500 font-medium whitespace-nowrap">
-                            {task.deliverySuccessRate}% Delivery
-                          </span>
+                          <FraudBadge
+                            phone={task.customerPhone}
+                            summary={fraudSummaries[localPhone(task.customerPhone)]}
+                            onClick={() => setFraudTask(task)}
+                          />
                         </div>
                         {isDuplicate && (
                           <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-300 bg-amber-100 text-[10px] font-semibold text-amber-800 whitespace-nowrap">
@@ -909,9 +916,13 @@ function FollowUpContent() {
                       HISTORY_BADGE.New
                     }`}
                   >
-                    {selectedTask.customerHistoryBadge} •{" "}
-                    {selectedTask.deliverySuccessRate}% Delivery
+                    {selectedTask.customerHistoryBadge}
                   </span>
+                  <FraudBadge
+                    phone={selectedTask.customerPhone}
+                    summary={fraudSummaries[localPhone(selectedTask.customerPhone)]}
+                    onClick={() => setFraudTask(selectedTask)}
+                  />
                   {selectedTask.assignedAgentName && (
                     <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-semibold">
                       Handled by: {selectedTask.assignedAgentName}
@@ -1175,6 +1186,15 @@ function FollowUpContent() {
           </div>
         </div>
       )}
+
+      <FraudCheckModal
+        open={Boolean(fraudTask)}
+        phone={fraudTask?.customerPhone}
+        orderId={fraudTask?.orderId}
+        customerName={fraudTask?.customerName}
+        onClose={() => setFraudTask(null)}
+        onResult={setFraudSummary}
+      />
     </div>
   );
 }

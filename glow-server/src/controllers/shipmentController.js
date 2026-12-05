@@ -1236,12 +1236,13 @@ const checkFraud = async (req, res) => {
 };
 
 /**
- * Saved results only (no courier calls) for many numbers, for the order list badges
- * POST /api/shipments/fraud-check/cached  { phones: [] }
+ * Saved results for many numbers, for the order and follow-up list badges.
+ * checkMissing=true checks numbers without a recent result in the background.
+ * POST /api/shipments/fraud-check/cached  { phones: [], checkMissing? }
  */
 const getCachedFraudChecks = async (req, res) => {
     try {
-        const data = await fraudCheck.cachedSummaries(req.body?.phones);
+        const data = await fraudCheck.cachedSummaries(req.body?.phones, { checkMissing: Boolean(req.body?.checkMissing) });
         return successResponse(res, "Cached fraud checks", data);
     } catch (error) {
         console.error("getCachedFraudChecks error:", error.message);
@@ -1278,6 +1279,54 @@ const deleteFraudReport = async (req, res) => {
     } catch (error) {
         console.error("deleteFraudReport error:", error.message);
         return errorResponse(res, "Report not found", 404);
+    }
+};
+
+/**
+ * Courier merchant logins for the fraud check (settings page)
+ * GET    /api/shipments/fraud-settings
+ * PUT    /api/shipments/fraud-settings/:courier       { username, password?, enabled }
+ * POST   /api/shipments/fraud-settings/:courier/test
+ * DELETE /api/shipments/fraud-settings/:courier
+ */
+const getFraudSettings = async (req, res) => {
+    try {
+        return successResponse(res, "Courier connections", await fraudCheck.listConnections());
+    } catch (error) {
+        console.error("getFraudSettings error:", error.message);
+        return errorResponse(res, error.message || "Failed to load courier connections", error.status || 500);
+    }
+};
+
+const saveFraudSetting = async (req, res) => {
+    try {
+        const result = await fraudCheck.saveConnection(req.params.courier, req.body || {});
+        const connections = await fraudCheck.listConnections();
+        return successResponse(res, result.ok === false ? `Saved, but login failed: ${result.message}` : "Saved", { result, connections });
+    } catch (error) {
+        console.error("saveFraudSetting error:", error.message);
+        return errorResponse(res, error.message || "Failed to save", error.status || 500);
+    }
+};
+
+const testFraudSetting = async (req, res) => {
+    try {
+        const result = await fraudCheck.testConnection(req.params.courier);
+        const connections = await fraudCheck.listConnections();
+        return successResponse(res, result.ok ? "Connected" : result.message, { result, connections });
+    } catch (error) {
+        console.error("testFraudSetting error:", error.message);
+        return errorResponse(res, error.message || "Test failed", error.status || 500);
+    }
+};
+
+const deleteFraudSetting = async (req, res) => {
+    try {
+        await fraudCheck.removeConnection(req.params.courier);
+        return successResponse(res, "Disconnected", await fraudCheck.listConnections());
+    } catch (error) {
+        console.error("deleteFraudSetting error:", error.message);
+        return errorResponse(res, error.message || "Failed to disconnect", error.status || 500);
     }
 };
 
@@ -1403,6 +1452,10 @@ module.exports = {
     getCachedFraudChecks,
     createFraudReport,
     deleteFraudReport,
+    getFraudSettings,
+    saveFraudSetting,
+    testFraudSetting,
+    deleteFraudSetting,
     handleWebhook,
     markProductDelivered,
     markReturnReceived,

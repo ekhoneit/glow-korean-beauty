@@ -40,7 +40,7 @@ async function computeCustomerMetrics(phone, customerId) {
       ph = (await prisma.customer.findUnique({ where: { id: Number(customerId) }, select: { phone: true } }))?.phone;
     }
     const key = normalizePhone(ph);
-    if (key) courier = (await cachedSummaries([key]))[key] || null;
+    if (key) courier = (await cachedSummaries([key])).summaries[key] || null;
   } catch {
     courier = null;
   }
