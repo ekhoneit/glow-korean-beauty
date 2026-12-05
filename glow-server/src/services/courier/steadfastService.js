@@ -221,30 +221,6 @@ class SteadfastService extends BaseCourierService {
     }
 
     /**
-     * Check fraud / return history for a phone number
-     */
-    async checkFraud(phone) {
-        try {
-            const formattedPhone = this._formatPhoneNumber(phone);
-            const response = await axios.get(`${this.baseUrl}/fraud_check/${formattedPhone}`, {
-                headers: this._getHeaders(),
-                timeout: 10000
-            });
-
-            return {
-                success: true,
-                data: response.data
-            };
-        } catch (error) {
-            console.error("Steadfast fraud_check error:", error.message);
-            return {
-                success: false,
-                message: error.message
-            };
-        }
-    }
-
-    /**
      * Normalize Steadfast delivery statuses to standard system ShipmentStatus
      */
     normalizeStatus(rawStatus) {

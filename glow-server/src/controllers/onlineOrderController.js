@@ -839,6 +839,12 @@ const createOrder = async (req, res) => {
             console.warn("Follow-up create on order failed:", fuErr.message);
         }
 
+        // Courier fraud check in the background: ready when the team opens the order
+        require('../services/courier/fraudCheckService').checkInBackground(
+            completeOrder.customer?.phone || completeOrder.shippingAddress?.phoneNumber,
+            completeOrder.id
+        );
+
         // ============================================
         // SEND ORDER CONFIRMATION EMAIL (NON-BLOCKING)
         // ============================================

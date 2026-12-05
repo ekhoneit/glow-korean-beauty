@@ -1496,3 +1496,28 @@ model FollowUpLog {
   nextFollowUpAt DateTime?
   createdAt      DateTime     @default(now())
 }
+
+// Courier fraud check: latest delivery history of a phone number across couriers
+// (Steadfast, Pathao, RedX, Paperfly, Carrybee), cached so couriers are not asked again
+model CourierFraudCheck {
+  id        Int      @id @default(autoincrement())
+  phone     String   @unique // 11-digit local number, e.g. 01712345678
+  result    Json // { couriers: [...], total, delivered, cancelled, ratio }
+  checkedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("CourierFraudChecks")
+}
+
+// Numbers the store's own team reported as fake / fraud
+model FraudReport {
+  id         Int      @id @default(autoincrement())
+  phone      String // 11-digit local number
+  reason     String
+  orderId    Int?
+  reportedBy String?
+  createdAt  DateTime @default(now())
+
+  @@index([phone])
+  @@map("FraudReports")
+}

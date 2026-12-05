@@ -42,6 +42,7 @@ import {
 import { toast } from 'react-hot-toast';
 import Swal from 'sweetalert2';
 import { apiClient } from '@/lib/apiClient';
+import { FraudCheckDetails } from '@/components/shared/FraudCheck';
 import { clientPDFGenerator, getInvoiceNumber, printPDFBlob } from '@/lib/invoicePDF';
 import VariantAttributes from '@/components/ui/ColorSwatch';
 
@@ -1309,6 +1310,17 @@ export default function OrderDetailDrawer({
                                             </div>
                                         )}
                                     </div>
+
+                                    {/* Courier fraud check: this number's delivery history with every courier */}
+                                    {(customer.phone || shippingAddress.phoneNumber) && (
+                                        <div className="bg-white rounded-lg border border-gray-200 p-5 shadow-xs space-y-3">
+                                            <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
+                                                <ShieldCheck size={15} className="text-secound" />
+                                                Fraud Check
+                                            </h3>
+                                            <FraudCheckDetails phone={customer.phone || shippingAddress.phoneNumber} orderId={order?.id} />
+                                        </div>
+                                    )}
 
                                     {/* Shipping Address Detailed Card */}
                                     <div className="bg-white rounded-lg border border-gray-200 p-5 shadow-xs space-y-4">

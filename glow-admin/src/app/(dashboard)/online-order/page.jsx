@@ -25,6 +25,7 @@ import { usePermission } from "@/context/PermissionProvider";
 import { clientPDFGenerator, getInvoiceNumber, printPDFBlob } from "@/lib/invoicePDF";
 import { getSettlement } from "@/components/modal/OrderModal/CourierSettlementPanel";
 import { courierStatusInfo } from "@/lib/courierStatuses";
+import { FraudBadge, FraudCheckModal, useFraudSummaries, localPhone } from "@/components/shared/FraudCheck";
 
 const RECORDS_PER_PAGE = 20;
 
@@ -1010,6 +1011,11 @@ const Order = () => {
     }, [currentPage, setPaginatedPage]);
 
     const displayOrders = currentRecords;
+
+    // Courier fraud check: saved results for the numbers on this page, full check in a popup
+    const [fraudSummaries, setFraudSummary] = useFraudSummaries(displayOrders.map((o) => o.customer?.phone || o.shippingAddress?.phoneNumber));
+    const [fraudOrder, setFraudOrder] = useState(null);
+    const fraudPhoneOf = (o) => o?.customer?.phone || o?.shippingAddress?.phoneNumber || "";
 
     const orderStats = useMemo(() => {
         const now = new Date();
@@ -2160,6 +2166,11 @@ const Order = () => {
                                                                     <Phone size={12} className="text-slate-500" />
                                                                     Call
                                                                 </a>
+                                                                <FraudBadge
+                                                                    phone={fraudPhoneOf(item)}
+                                                                    summary={fraudSummaries[localPhone(fraudPhoneOf(item))]}
+                                                                    onClick={() => setFraudOrder(item)}
+                                                                />
                                                             </div>
                                                         )}
                                                     </div>
@@ -2566,6 +2577,13 @@ const Order = () => {
                                                     {item.customer.phone}
                                                 </p>
                                             )}
+                                            <div className="mt-1">
+                                                <FraudBadge
+                                                    phone={fraudPhoneOf(item)}
+                                                    summary={fraudSummaries[localPhone(fraudPhoneOf(item))]}
+                                                    onClick={() => setFraudOrder(item)}
+                                                />
+                                            </div>
                                         </div>
 
                                         <div className="flex items-center gap-1.5 shrink-0">
@@ -2780,6 +2798,15 @@ const Order = () => {
                         </div>
                     </div>
                 )}
+                <FraudCheckModal
+                    open={Boolean(fraudOrder)}
+                    phone={fraudPhoneOf(fraudOrder)}
+                    orderId={fraudOrder?.id}
+                    customerName={fraudOrder?.customer?.fullName}
+                    onClose={() => setFraudOrder(null)}
+                    onResult={setFraudSummary}
+                />
+
                 {/* Order Detail Drawer */}
                 <OrderDetailDrawer
                     isOpen={isDrawerOpen}

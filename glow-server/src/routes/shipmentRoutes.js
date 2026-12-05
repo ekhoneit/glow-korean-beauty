@@ -8,6 +8,9 @@ const {
     getShipmentOrders,
     getCourierBalance,
     checkFraud,
+    getCachedFraudChecks,
+    createFraudReport,
+    deleteFraudReport,
     handleWebhook,
     markProductDelivered,
     markReturnReceived,
@@ -27,7 +30,10 @@ router.post('/return-received/:id', authMiddleware, markReturnReceived);
 router.post('/settlement/:id', authMiddleware, updateShipmentSettlement);
 router.get('/orders', authMiddleware, getShipmentOrders);
 router.get('/balance', authMiddleware, getCourierBalance);
+router.post('/fraud-check/cached', authMiddleware, getCachedFraudChecks);
 router.get('/fraud-check/:phone', authMiddleware, checkFraud);
+router.post('/fraud-reports', authMiddleware, createFraudReport);
+router.delete('/fraud-reports/:id', authMiddleware, deleteFraudReport);
 router.get('/', authMiddleware, getAllShipments);
 
 module.exports = router;

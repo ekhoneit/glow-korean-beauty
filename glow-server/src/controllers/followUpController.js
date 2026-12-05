@@ -1,6 +1,7 @@
 const { PrismaClient } = require("@prisma/client");
 const prisma = require('../utils/db');
 const { restoreOrderStockInTransaction } = require('./shipmentController');
+const { cachedSummaries, normalizePhone } = require('../services/courier/fraudCheckService');
 
 // An order that is with the courier is controlled by Steadfast/Pathao only
 const isWithCourier = async (orderId) => {
@@ -31,7 +32,27 @@ async function computeCustomerMetrics(phone, customerId) {
     orders = [];
   }
 
-  if (orders.length === 0) return { badge: "New", successRate: 100 };
+  // Courier-wide history of this number (saved by the fraud check, no courier call here)
+  let courier = null;
+  try {
+    let ph = phone;
+    if (!ph && customerId) {
+      ph = (await prisma.customer.findUnique({ where: { id: Number(customerId) }, select: { phone: true } }))?.phone;
+    }
+    const key = normalizePhone(ph);
+    if (key) courier = (await cachedSummaries([key]))[key] || null;
+  } catch {
+    courier = null;
+  }
+  const applyCourier = (m) => {
+    if (!courier) return m;
+    const out = { ...m };
+    if (courier.total > 0 && courier.ratio != null) out.successRate = Math.round(courier.ratio);
+    if (courier.risk === "high") out.badge = "High Return Risk";
+    return out;
+  };
+
+  if (orders.length === 0) return applyCourier({ badge: "New", successRate: 100 });
 
   const delivered = orders.filter((o) => o.status === "Delivered").length;
   const returnedOrCancelled = orders.filter((o) =>
@@ -53,7 +74,7 @@ async function computeCustomerMetrics(phone, customerId) {
     badge = "VIP";
   }
 
-  return { badge, successRate };
+  return applyCourier({ badge, successRate });
 }
 
 // IP + device that checkout stores in the order note: "[IP: x]" / "[Device: y]"

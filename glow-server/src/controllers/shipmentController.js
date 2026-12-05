@@ -1,5 +1,6 @@
 const prisma = require('../utils/db.js');
 const { getCourierService } = require('../services/courier');
+const fraudCheck = require('../services/courier/fraudCheckService');
 const { successResponse, errorResponse } = require('../utils/responseHandler');
 
 /**
@@ -1219,18 +1220,64 @@ const getCourierBalance = async (req, res) => {
 };
 
 /**
- * Fraud check for a phone number
+ * Fraud check for a phone number: delivery history across all configured couriers,
+ * the store's own orders and its fake reports. ?refresh=1 skips the cache.
  * GET /api/shipments/fraud-check/:phone
  */
 const checkFraud = async (req, res) => {
     try {
-        const { phone } = req.params;
-        const courierService = getCourierService('STEADFAST');
-        const fraudData = await courierService.checkFraud(phone);
-        return successResponse(res, "Fraud check complete", fraudData);
+        const refresh = ['1', 'true'].includes(String(req.query.refresh || ''));
+        const data = await fraudCheck.checkPhone(req.params.phone, { refresh });
+        return successResponse(res, "Fraud check complete", data);
     } catch (error) {
-        console.error("checkFraud error:", error);
-        return errorResponse(res, error.message || "Failed to perform fraud check", 500);
+        console.error("checkFraud error:", error.message);
+        return errorResponse(res, error.message || "Failed to perform fraud check", error.status || 500);
+    }
+};
+
+/**
+ * Saved results only (no courier calls) for many numbers, for the order list badges
+ * POST /api/shipments/fraud-check/cached  { phones: [] }
+ */
+const getCachedFraudChecks = async (req, res) => {
+    try {
+        const data = await fraudCheck.cachedSummaries(req.body?.phones);
+        return successResponse(res, "Cached fraud checks", data);
+    } catch (error) {
+        console.error("getCachedFraudChecks error:", error.message);
+        return errorResponse(res, error.message || "Failed to load fraud checks", 500);
+    }
+};
+
+/**
+ * Report a number as fake / fraud
+ * POST /api/shipments/fraud-reports  { phone, reason, orderId? }
+ */
+const createFraudReport = async (req, res) => {
+    try {
+        const report = await fraudCheck.addReport({
+            phone: req.body?.phone,
+            reason: req.body?.reason,
+            orderId: req.body?.orderId,
+            reportedBy: req.user?.name || req.user?.email || null,
+        });
+        return successResponse(res, "Number reported", report, 201);
+    } catch (error) {
+        console.error("createFraudReport error:", error.message);
+        return errorResponse(res, error.message || "Failed to report number", error.status || 500);
+    }
+};
+
+/**
+ * DELETE /api/shipments/fraud-reports/:id
+ */
+const deleteFraudReport = async (req, res) => {
+    try {
+        await fraudCheck.removeReport(req.params.id);
+        return successResponse(res, "Report removed", null);
+    } catch (error) {
+        console.error("deleteFraudReport error:", error.message);
+        return errorResponse(res, "Report not found", 404);
     }
 };
 
@@ -1353,6 +1400,9 @@ module.exports = {
     getShipmentOrders,
     getCourierBalance,
     checkFraud,
+    getCachedFraudChecks,
+    createFraudReport,
+    deleteFraudReport,
     handleWebhook,
     markProductDelivered,
     markReturnReceived,

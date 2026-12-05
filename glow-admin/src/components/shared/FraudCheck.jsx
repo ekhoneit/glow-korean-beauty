@@ -1,0 +1,333 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { ShieldCheck, ShieldAlert, ShieldQuestion, Loader2, RefreshCw, X, Flag, Trash2, Truck, Store } from "lucide-react";
+import { toast } from "react-hot-toast";
+import { apiClient } from "@/lib/apiClient";
+
+/** 11-digit local number (01XXXXXXXXX) or "" */
+export const localPhone = (phone) => {
+    let d = String(phone || "").replace(/\D/g, "");
+    if (d.startsWith("880")) d = d.slice(2);
+    else if (d.startsWith("88") && d.length === 13) d = d.slice(2);
+    if (d.length === 10 && d.startsWith("1")) d = "0" + d;
+    return /^01[3-9]\d{8}$/.test(d) ? d : "";
+};
+
+const RISK = {
+    low: { label: "Trusted", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", bar: "bg-emerald-500", Icon: ShieldCheck },
+    medium: { label: "Caution", cls: "bg-amber-50 text-amber-700 border-amber-200", bar: "bg-amber-500", Icon: ShieldAlert },
+    high: { label: "Risky", cls: "bg-rose-50 text-rose-700 border-rose-200", bar: "bg-rose-500", Icon: ShieldAlert },
+    new: { label: "New customer", cls: "bg-sky-50 text-sky-700 border-sky-200", bar: "bg-sky-500", Icon: ShieldQuestion },
+};
+export const riskInfo = (risk) => RISK[risk] || RISK.new;
+
+const fmtRatio = (r) => (r == null ? "—" : `${Number.isInteger(r) ? r : r.toFixed(1)}%`);
+const timeAgo = (d) => {
+    if (!d) return "";
+    const m = Math.round((Date.now() - new Date(d).getTime()) / 60000);
+    if (m < 1) return "just now";
+    if (m < 60) return `${m} min ago`;
+    const h = Math.round(m / 60);
+    return h < 24 ? `${h}h ago` : `${Math.round(h / 24)}d ago`;
+};
+
+/**
+ * Saved fraud-check results for the numbers on screen (no courier calls).
+ * Returns [map phone -> summary, setOne(phone, summary)].
+ */
+export function useFraudSummaries(phones) {
+    const [map, setMap] = useState({});
+    const key = [...new Set((phones || []).map(localPhone).filter(Boolean))].sort().join(",");
+    useEffect(() => {
+        if (!key) return;
+        let alive = true;
+        apiClient("/api/shipments/fraud-check/cached", { method: "POST", body: JSON.stringify({ phones: key.split(",") }) })
+            .then((res) => alive && setMap((m) => ({ ...m, ...(res?.data || {}) })))
+            .catch(() => {});
+        return () => { alive = false; };
+    }, [key]);
+    const setOne = useCallback((phone, summary) => {
+        const p = localPhone(phone);
+        if (p) setMap((m) => ({ ...m, [p]: summary }));
+    }, []);
+    return [map, setOne];
+}
+
+/** Small pill for the order list: "92% · 24 parcels" or a "Fraud Check" button */
+export function FraudBadge({ phone, summary, onClick }) {
+    if (!localPhone(phone)) return null;
+    const open = (e) => { e.stopPropagation(); onClick?.(); };
+    if (!summary) {
+        return (
+            <button
+                type="button"
+                onClick={open}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer transition-colors"
+                title="Check this number's delivery history with all couriers"
+            >
+                <ShieldQuestion size={12} /> Fraud Check
+            </button>
+        );
+    }
+    const r = riskInfo(summary.risk);
+    return (
+        <button
+            type="button"
+            onClick={open}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer hover:brightness-95 ${r.cls}`}
+            title={`${r.label}: ${summary.delivered} delivered, ${summary.cancelled} cancelled across couriers${summary.reports ? ` · reported ${summary.reports}x` : ""}. Click for details.`}
+        >
+            <r.Icon size={12} />
+            {summary.total > 0 ? `${fmtRatio(summary.ratio)} · ${summary.total} parcels` : r.label}
+            {summary.reports > 0 && <Flag size={11} className="ml-0.5" />}
+        </button>
+    );
+}
+
+/** Full result: summary, each courier, the store's own orders and fake reports */
+export function FraudCheckDetails({ phone, orderId, onResult }) {
+    const [data, setData] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [reason, setReason] = useState("");
+    const [reporting, setReporting] = useState(false);
+    const [showReport, setShowReport] = useState(false);
+    const local = localPhone(phone);
+
+    const load = useCallback(async (refresh = false) => {
+        if (!local) { setLoading(false); setError("Not a valid Bangladeshi mobile number"); return; }
+        setLoading(true);
+        setError("");
+        try {
+            const res = await apiClient(`/api/shipments/fraud-check/${local}${refresh ? "?refresh=1" : ""}`);
+            setData(res.data);
+            onResult?.(local, { ...res.data.summary, reports: res.data.reports?.length || 0, checkedAt: res.data.checkedAt });
+        } catch (e) {
+            setError(e.message || "Fraud check failed");
+        } finally {
+            setLoading(false);
+        }
+    }, [local, onResult]);
+
+    useEffect(() => { load(false); }, [load]);
+
+    const submitReport = async () => {
+        if (!reason.trim()) return toast.error("Write why this number is fake");
+        setReporting(true);
+        try {
+            await apiClient("/api/shipments/fraud-reports", { method: "POST", body: JSON.stringify({ phone: local, reason, orderId }) });
+            toast.success("Number reported");
+            setReason("");
+            setShowReport(false);
+            load(false);
+        } catch (e) {
+            toast.error(e.message || "Could not report");
+        } finally {
+            setReporting(false);
+        }
+    };
+
+    const removeReport = async (id) => {
+        try {
+            await apiClient(`/api/shipments/fraud-reports/${id}`, { method: "DELETE" });
+            toast.success("Report removed");
+            load(false);
+        } catch (e) {
+            toast.error(e.message || "Could not remove");
+        }
+    };
+
+    if (loading && !data) {
+        return (
+            <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-500">
+                <Loader2 size={18} className="animate-spin" /> Checking with couriers…
+            </div>
+        );
+    }
+    if (error && !data) {
+        return (
+            <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
+                <span>{error}</span>
+                {local && <button onClick={() => load(true)} className="font-semibold underline cursor-pointer">Try again</button>}
+            </div>
+        );
+    }
+    if (!data) return null;
+
+    const s = data.summary;
+    const r = riskInfo(s.risk);
+    const couriers = data.couriers || [];
+    const anyConfigured = couriers.some((c) => c.status !== "not_configured");
+
+    return (
+        <div className="space-y-4 text-xs">
+            {/* Verdict */}
+            <div className={`rounded-lg border p-4 ${r.cls}`}>
+                <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                        <r.Icon size={22} />
+                        <div>
+                            <p className="text-sm font-bold">{r.label}</p>
+                            <p className="opacity-80 font-mono">{data.phone}</p>
+                        </div>
+                    </div>
+                    <div className="text-right">
+                        <p className="text-2xl font-extrabold leading-none">{fmtRatio(s.ratio)}</p>
+                        <p className="opacity-80 mt-1">delivery success</p>
+                    </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 mt-3 text-center">
+                    <div className="bg-white/70 rounded-md py-1.5"><p className="font-bold text-sm text-gray-900">{s.total}</p><p className="text-gray-500">Parcels</p></div>
+                    <div className="bg-white/70 rounded-md py-1.5"><p className="font-bold text-sm text-emerald-700">{s.delivered}</p><p className="text-gray-500">Delivered</p></div>
+                    <div className="bg-white/70 rounded-md py-1.5"><p className="font-bold text-sm text-rose-700">{s.cancelled}</p><p className="text-gray-500">Cancelled</p></div>
+                </div>
+                {s.source === "store" && <p className="mt-2 opacity-80">No courier has a record yet; showing this store&apos;s own orders.</p>}
+                {s.risk === "new" && <p className="mt-2 opacity-80">No parcel history found for this number. Call to confirm before shipping.</p>}
+            </div>
+
+            {/* Per courier */}
+            <div className="rounded-lg border border-gray-200 overflow-hidden">
+                <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-b border-gray-200">
+                    <span className="font-bold text-gray-700 flex items-center gap-1.5"><Truck size={13} /> Courier history</span>
+                    <button
+                        onClick={() => load(true)}
+                        disabled={loading || !anyConfigured}
+                        className="inline-flex items-center gap-1 text-indigo-600 font-semibold hover:underline cursor-pointer disabled:opacity-50"
+                    >
+                        <RefreshCw size={12} className={loading ? "animate-spin" : ""} /> Refresh
+                    </button>
+                </div>
+                {!anyConfigured ? (
+                    <p className="p-3 text-gray-500">
+                        No courier merchant login is set on the server yet. Add the Steadfast, Pathao, RedX, Paperfly or Carrybee merchant login to the server settings to check numbers.
+                    </p>
+                ) : (
+                    <table className="w-full">
+                        <thead className="text-gray-500">
+                            <tr className="border-b border-gray-100">
+                                <th className="text-left font-medium px-3 py-1.5">Courier</th>
+                                <th className="text-right font-medium px-2 py-1.5">Total</th>
+                                <th className="text-right font-medium px-2 py-1.5">Delivered</th>
+                                <th className="text-right font-medium px-2 py-1.5">Cancelled</th>
+                                <th className="text-left font-medium px-3 py-1.5 w-[34%]">Success</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {couriers.map((c) => (
+                                <tr key={c.key} className="border-b border-gray-50 last:border-0">
+                                    <td className="px-3 py-2 font-semibold text-gray-800">{c.name}</td>
+                                    {c.status === "ok" ? (
+                                        <>
+                                            <td className="text-right px-2 font-mono">{c.total}</td>
+                                            <td className="text-right px-2 font-mono text-emerald-700">{c.delivered}</td>
+                                            <td className="text-right px-2 font-mono text-rose-700">{c.cancelled}</td>
+                                            <td className="px-3">
+                                                {c.total > 0 ? (
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="flex-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                                                            <div className={`h-full ${riskInfo(c.ratio >= 80 ? "low" : c.ratio >= 50 ? "medium" : "high").bar}`} style={{ width: `${c.ratio}%` }} />
+                                                        </div>
+                                                        <span className="font-semibold w-11 text-right">{fmtRatio(c.ratio)}</span>
+                                                    </div>
+                                                ) : <span className="text-gray-400">No record</span>}
+                                            </td>
+                                        </>
+                                    ) : (
+                                        <td colSpan={4} className={`px-3 py-2 ${c.status === "error" ? "text-rose-600" : "text-gray-400"}`}>
+                                            {c.status === "error" ? `Could not check: ${c.error}` : "Not connected"}
+                                        </td>
+                                    )}
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+                {data.checkedAt && (
+                    <p className="px-3 py-1.5 text-[11px] text-gray-400 border-t border-gray-100">
+                        Checked {timeAgo(data.checkedAt)}{data.cached ? " (saved result)" : ""}
+                    </p>
+                )}
+            </div>
+
+            {/* This store */}
+            <div className="rounded-lg border border-gray-200 p-3">
+                <p className="font-bold text-gray-700 flex items-center gap-1.5 mb-2"><Store size={13} /> With this store</p>
+                {data.own.orders ? (
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-gray-600">
+                        <span>Orders: <b className="text-gray-900">{data.own.orders}</b></span>
+                        <span>Delivered: <b className="text-emerald-700">{data.own.delivered}</b></span>
+                        <span>Returned: <b className="text-rose-700">{data.own.returned}</b></span>
+                        <span>Cancelled: <b className="text-gray-900">{data.own.cancelled}</b></span>
+                        {data.own.fake > 0 && <span>Marked fake: <b className="text-rose-700">{data.own.fake}</b></span>}
+                    </div>
+                ) : <p className="text-gray-500">First order from this number.</p>}
+            </div>
+
+            {/* Fake reports */}
+            <div className="rounded-lg border border-gray-200 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                    <p className="font-bold text-gray-700 flex items-center gap-1.5"><Flag size={13} /> Fake reports ({data.reports.length})</p>
+                    {!showReport && (
+                        <button onClick={() => setShowReport(true)} className="text-rose-600 font-semibold hover:underline cursor-pointer">Report as fake</button>
+                    )}
+                </div>
+                {data.reports.map((rep) => (
+                    <div key={rep.id} className="flex items-start justify-between gap-2 p-2 rounded-md bg-rose-50/60 border border-rose-100">
+                        <div>
+                            <p className="text-gray-800">{rep.reason}</p>
+                            <p className="text-[11px] text-gray-400 mt-0.5">{rep.reportedBy || "Team"} · {new Date(rep.createdAt).toLocaleDateString("en-GB")}</p>
+                        </div>
+                        <button onClick={() => removeReport(rep.id)} title="Remove report" className="text-gray-400 hover:text-rose-600 cursor-pointer"><Trash2 size={13} /></button>
+                    </div>
+                ))}
+                {showReport && (
+                    <div className="space-y-2">
+                        <input
+                            value={reason}
+                            onChange={(e) => setReason(e.target.value)}
+                            placeholder="e.g. Refused parcel twice, phone off"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-200"
+                            maxLength={500}
+                        />
+                        <div className="flex justify-end gap-2">
+                            <button onClick={() => { setShowReport(false); setReason(""); }} className="px-3 py-1.5 rounded-lg border border-gray-300 font-semibold cursor-pointer">Cancel</button>
+                            <button onClick={submitReport} disabled={reporting} className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold cursor-pointer disabled:opacity-60 inline-flex items-center gap-1">
+                                {reporting && <Loader2 size={12} className="animate-spin" />} Report
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+/** Popup with the full fraud check */
+export function FraudCheckModal({ phone, orderId, customerName, open, onClose, onResult }) {
+    useEffect(() => {
+        if (!open) return;
+        const esc = (e) => e.key === "Escape" && onClose?.();
+        window.addEventListener("keydown", esc);
+        return () => window.removeEventListener("keydown", esc);
+    }, [open, onClose]);
+    if (!open || typeof document === "undefined") return null;
+    return createPortal(
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/40" onClick={onClose}>
+            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-xl shadow-xl" onClick={(e) => e.stopPropagation()}>
+                <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3 bg-white border-b border-gray-200">
+                    <div>
+                        <h3 className="text-sm font-bold text-gray-900">Fraud Check</h3>
+                        {customerName && <p className="text-xs text-gray-500">{customerName}</p>}
+                    </div>
+                    <button onClick={onClose} title="Close" className="p-1.5 rounded-lg hover:bg-gray-100 cursor-pointer"><X size={16} /></button>
+                </div>
+                <div className="p-5">
+                    <FraudCheckDetails phone={phone} orderId={orderId} onResult={onResult} />
+                </div>
+            </div>
+        </div>,
+        document.body
+    );
+}
