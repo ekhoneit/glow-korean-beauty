@@ -415,7 +415,9 @@ const performFollowUpSync = async () => {
               : taskStatus === "Converted" ? "Converted" : exists.status,
             recoveredRevenue:
               recoveredRev > 0 ? recoveredRev : exists.recoveredRevenue,
-            ...(isRepeatCampaign ? { attemptCount: 0, nextFollowUpAt: now } : {}),
+            // A repeat campaign is a fresh call: the agent of the first order no longer
+            // handles it, the next agent who opens it is claimed as "Handled by"
+            ...(isRepeatCampaign ? { attemptCount: 0, nextFollowUpAt: now, assignedAgentId: null, assignedAgentName: null } : {}),
           },
         });
         movedCount++;
