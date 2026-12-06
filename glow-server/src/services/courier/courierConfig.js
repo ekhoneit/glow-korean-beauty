@@ -23,7 +23,7 @@ const COURIERS = {
         fields: [
             { key: 'apiKey', label: 'API Key', secret: true, required: true, env: ['STEADFAST_API_KEY'] },
             { key: 'secretKey', label: 'Secret Key', secret: true, required: true, env: ['STEADFAST_SECRET_KEY'] },
-            { key: 'webhookToken', label: 'Webhook Auth Token (Bearer)', secret: true, env: ['STEADFAST_WEBHOOK_TOKEN'], help: 'Optional. Use the same token in Steadfast webhook settings.' },
+            { key: 'webhookToken', label: 'Webhook Auth Token (Bearer)', secret: true, env: ['STEADFAST_WEBHOOK_TOKEN'], help: 'Optional. Put the same token as the Auth Token in Steadfast webhook settings; every webhook is then checked by its signature.' },
             { key: 'baseUrl', label: 'API Base URL', env: ['STEADFAST_BASE_URL'], default: STEADFAST_URL },
         ],
     },
@@ -163,12 +163,23 @@ async function list() {
 async function testValues(courier, v) {
     try {
         if (courier === 'steadfast') {
-            const res = await axios.get(`${(v.baseUrl || STEADFAST_URL).replace(/\/$/, '')}/get_balance`, {
+            // Steadfast docs: /ping needs no keys (are we reaching Steadfast at all?),
+            // /get_balance is the cheap call that answers 401 when the keys are wrong.
+            const base = (v.baseUrl || STEADFAST_URL).replace(/\/+$/, '');
+            const ping = await axios.get(`${base}/ping`, { headers: { Accept: 'application/json' }, validateStatus: () => true, timeout: 15000 })
+                .catch((e) => ({ status: 0, error: e.message }));
+            if (ping.status !== 200 || ping.data?.message !== 'pong') {
+                return { ok: false, message: `Cannot reach the Steadfast API at ${base} (${ping.error || `answered ${ping.status}`}). Check the API Base URL.` };
+            }
+            const res = await axios.get(`${base}/get_balance`, {
                 headers: { 'Api-Key': v.apiKey, 'Secret-Key': v.secretKey, Accept: 'application/json' },
                 validateStatus: (s) => s < 500, timeout: 15000,
             });
-            if (res.status === 401 || res.status === 403) return { ok: false, message: 'API Key or Secret Key is wrong' };
-            if (res.data?.status !== 200 && res.data?.current_balance === undefined) return { ok: false, message: res.data?.message || `Steadfast answered ${res.status}` };
+            if (res.status !== 200 || res.data?.status !== 200) {
+                const SteadfastService = require('./steadfastService');
+                return { ok: false, message: SteadfastService.explain(res.status === 200 ? res.data?.status || 500 : res.status, res.data) };
+            }
+            require('./index').getCourierService('STEADFAST').clearAuthPause();
             return { ok: true, message: `Connected · balance ৳${res.data.current_balance}` };
         }
         if (courier === 'pathao') {

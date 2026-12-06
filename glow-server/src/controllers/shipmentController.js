@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const prisma = require('../utils/db.js');
 const { getCourierService } = require('../services/courier');
 const fraudCheck = require('../services/courier/fraudCheckService');
@@ -1351,55 +1352,117 @@ const deleteCourierSetting = async (req, res) => {
 /**
  * Webhook handler for Steadfast push updates
  * POST /api/shipments/webhook
+ *
+ * From the Steadfast webhook docs:
+ *  - Headers: Authorization: Bearer <auth token>, X-Signature: hex HMAC-SHA256 of the raw body
+ *    keyed with the auth token, Idempotency-Key (same value on every retry of one event).
+ *  - Any 2xx is success. 5xx / no answer is retried after 30 s and 2 min; a 4xx is NOT retried,
+ *    so a 4xx loses the event: only answer 4xx when the request really is not from Steadfast.
+ *  - Events (notification_type): delivery_status, tracking_update, consignment_update,
+ *    return_list_accepted, payment_request, cancel_request, return_request, pickup_request, user_update.
+ * The auth token is the "Webhook Auth Token" in Courier -> Courier Setup.
  */
 // Steadfast expects { status: "success", message } with HTTP 200
 const ack = (message) => ({ status: 'success', success: true, message });
 
+// Idempotency-Key of events already handled (retries are at most minutes apart; keep a day)
+const handledWebhookKeys = new Map();
+const WEBHOOK_KEY_TTL_MS = 24 * 60 * 60 * 1000;
+const rememberWebhookKey = (key) => {
+    if (!key) return;
+    const now = Date.now();
+    handledWebhookKeys.set(key, now);
+    if (handledWebhookKeys.size > 5000) {
+        for (const [k, at] of handledWebhookKeys) if (now - at > WEBHOOK_KEY_TTL_MS) handledWebhookKeys.delete(k);
+    }
+};
+const webhookKeyHandled = (key) => {
+    const at = key && handledWebhookKeys.get(key);
+    return Boolean(at && Date.now() - at < WEBHOOK_KEY_TTL_MS);
+};
+const safeEqual = (a, b) => {
+    const x = Buffer.from(String(a));
+    const y = Buffer.from(String(b));
+    return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
+
+/** Is this request really from Steadfast? (no token set -> accepted, like before) */
+const verifySteadfastWebhook = (req) => {
+    const token = courierConfig.get('steadfast').webhookToken;
+    if (!token) return { ok: true };
+    const signature = String(req.get('X-Signature') || '').trim().toLowerCase();
+    if (signature) {
+        const raw = req.rawBody || Buffer.from(JSON.stringify(req.body || {}));
+        const expected = crypto.createHmac('sha256', token).update(raw).digest('hex');
+        return safeEqual(signature, expected) ? { ok: true } : { ok: false, message: 'Invalid webhook signature' };
+    }
+    const bearer = String(req.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    return bearer && safeEqual(bearer, token) ? { ok: true } : { ok: false, message: 'Unauthorized webhook' };
+};
+
+const findShipmentForWebhook = (payload, include) => {
+    const consignmentId = payload.consignment_id || payload.cid;
+    const trackingCode = payload.tracking_code || payload.tracking_id;
+    const invoice = payload.invoice;
+    const OR = [
+        ...(consignmentId ? [{ consignmentId: String(consignmentId) }] : []),
+        ...(trackingCode ? [{ trackingCode: String(trackingCode) }] : []),
+        ...(invoice ? [{ invoiceNumber: String(invoice) }] : []),
+    ];
+    if (!OR.length) return null;
+    return prisma.shipment.findFirst({ where: { OR }, ...(include ? { include } : {}) });
+};
+
 const handleWebhook = async (req, res) => {
     try {
-        // Optional protection: set a Webhook Auth Token in Courier -> Courier Setup and use the
-        // same value as the "Auth Token (Bearer)" in the Steadfast webhook settings.
-        const expectedToken = courierConfig.get('steadfast').webhookToken;
-        if (expectedToken) {
-            const auth = String(req.headers.authorization || '');
-            if (auth.replace(/^Bearer\s+/i, '').trim() !== expectedToken) {
-                return res.status(401).json({ status: 'error', success: false, message: 'Unauthorized webhook' });
-            }
+        const check = verifySteadfastWebhook(req);
+        if (!check.ok) {
+            console.warn(`[STEADFAST WEBHOOK] Rejected: ${check.message}`);
+            return res.status(401).json({ status: 'error', success: false, message: check.message });
         }
 
-        const payload = req.body;
+        const idemKey = String(req.get('Idempotency-Key') || '').trim();
+        if (webhookKeyHandled(idemKey)) {
+            return res.status(200).json(ack('Already handled'));
+        }
+        const done = (message) => {
+            rememberWebhookKey(idemKey);
+            return res.status(200).json(ack(message));
+        };
+
+        const payload = req.body && typeof req.body === 'object' ? req.body : {};
         console.log("[STEADFAST WEBHOOK RECEIVED]:", JSON.stringify(payload));
 
-        const consignmentId = payload.consignment_id || payload.cid;
-        const trackingCode = payload.tracking_code;
-        const invoice = payload.invoice;
         const deliveryStatus = payload.status || payload.delivery_status;
+        const type = payload.notification_type || (deliveryStatus ? 'delivery_status' : '');
 
-        if (!deliveryStatus) {
-            // Steadfast also pushes "tracking_update" messages that carry no status
-            if (payload && payload.notification_type === 'tracking_update') {
-                return res.status(200).json(ack('Tracking update received.'));
+        if (type === 'tracking_update') {
+            // A new tracking step: keep the latest message on the shipment
+            const shipment = await findShipmentForWebhook(payload);
+            if (shipment && payload.tracking_message) {
+                const prev = shipment.metadata && typeof shipment.metadata === 'object' ? shipment.metadata : {};
+                await prisma.shipment.update({
+                    where: { id: shipment.id },
+                    data: { metadata: { ...prev, tracking_message: String(payload.tracking_message), tracking_updated_at: payload.updated_at || new Date().toISOString() } },
+                });
             }
-            return res.status(400).json({ status: 'error', success: false, message: "Missing delivery status in webhook payload" });
+            return done('Tracking update received.');
+        }
+        if (type && type !== 'delivery_status') {
+            // consignment_update, payment_request, return_request, ...: nothing to change on the order
+            return done(`${type} received.`);
+        }
+        if (!deliveryStatus) {
+            // Not retried by Steadfast, and nothing to do with it: acknowledge
+            console.warn('[STEADFAST WEBHOOK] No status and no known notification_type:', payload);
+            return done('Nothing to do.');
         }
 
-        // Find shipment by consignment ID, tracking code, or invoice
-        const shipment = await prisma.shipment.findFirst({
-            where: {
-                OR: [
-                    ...(consignmentId ? [{ consignmentId: String(consignmentId) }] : []),
-                    ...(trackingCode ? [{ trackingCode: String(trackingCode) }] : []),
-                    ...(invoice ? [{ invoiceNumber: String(invoice) }] : [])
-                ]
-            },
-            include: {
-                order: true
-            }
-        });
+        const shipment = await findShipmentForWebhook(payload, { order: true });
 
         if (!shipment) {
             console.warn("[STEADFAST WEBHOOK] No matching shipment found for payload:", payload);
-            return res.status(200).json(ack("Webhook acknowledged, no matching shipment."));
+            return done("Webhook acknowledged, no matching shipment.");
         }
 
         const courierService = getCourierService('STEADFAST');
@@ -1409,12 +1472,12 @@ const handleWebhook = async (req, res) => {
         if (!normalizedStatus) {
             // "unknown": keep the courier's word for it, don't move the order
             await prisma.shipment.update({ where: { id: shipment.id }, data: { courierStatus: String(deliveryStatus) } });
-            return res.status(200).json(ack("Status recorded; order unchanged until the courier confirms"));
+            return done("Status recorded; order unchanged until the courier confirms");
         }
 
         if (isStaleShipmentUpdate(shipment.status, normalizedStatus)) {
             console.log(`[STEADFAST WEBHOOK] Ignored stale "${deliveryStatus}" for shipment #${shipment.id} (already ${shipment.status})`);
-            return res.status(200).json(ack("Stale status ignored"));
+            return done("Stale status ignored");
         }
 
         await prisma.$transaction(async (tx) => {
@@ -1449,7 +1512,7 @@ const handleWebhook = async (req, res) => {
             });
         });
 
-        return res.status(200).json(ack("Webhook received successfully."));
+        return done("Webhook received successfully.");
 
     } catch (error) {
         console.error("handleWebhook error:", error);

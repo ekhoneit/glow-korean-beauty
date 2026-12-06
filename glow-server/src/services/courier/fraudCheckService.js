@@ -48,23 +48,55 @@ const row = (delivered, cancelled) => {
 };
 
 // ---------------------------------------------------------------- couriers
-// check(phone) -> { total, delivered, cancelled, ratio }
+// check(phone) -> { total, delivered, cancelled, ratio, ... }
+// total / delivered / cancelled are null when the courier gives only a percentage.
+const LIMIT_PAUSE_MS = 30 * 60 * 1000;
+let steadfastLimitUntil = 0;
+
 const COURIERS = [
     {
         key: 'steadfast',
         name: 'Steadfast',
+        /*
+         * GET /fraud_check/score/{phone}. From the Steadfast docs:
+         *  - delivery_ratio / cancellation_ratio: whole percents of FINISHED parcels; null (not 0)
+         *    when nothing has finished for the number -> no record, never a clean record.
+         *  - delivered_count / cancelled_count: exact counts, but null ("not shown") unless the
+         *    store books regularly -> then only the ratio and volume_range ("7", "10+", "50+") exist.
+         *  - total_reports / fraud_categories: what other merchants reported.
+         *  - score / level are retired (always null).
+         *  - 429: the per-merchant limit (about 4 checks per parcel booked on the busiest day of
+         *    the last week, plus 10) is used up -> pause Steadfast checks for a while.
+         */
         async check(phone) {
-            const cfg = courierConfig.get('steadfast');
-            const base = (cfg.baseUrl || courierConfig.STEADFAST_URL).replace(/\/$/, '');
-            const res = await axios.get(url('steadfast', `${base}/fraud_check/score/${phone}`), {
-                headers: { 'Api-Key': cfg.apiKey, 'Secret-Key': cfg.secretKey, Accept: 'application/json' },
-                validateStatus: (s) => s < 500, timeout: TIMEOUT,
-            });
-            if (res.status === 401 || res.status === 403) throw new Error('API Key or Secret Key was rejected');
-            if (res.status === 429) throw new Error('Steadfast fraud-check limit reached for now');
-            const d = res.data;
-            if (!d || typeof d !== 'object' || !('delivered_count' in d)) throw new Error(d?.message || d?.error || `Unexpected response (${res.status})`);
-            return { ...row(d.delivered_count, d.cancelled_count), level: d.level || null };
+            if (Date.now() < steadfastLimitUntil) {
+                const at = new Date(steadfastLimitUntil).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dhaka' });
+                throw new Error(`Steadfast fraud-check limit is used up; checking again after ${at}`);
+            }
+            const steadfast = require('./index').getCourierService('STEADFAST');
+            let d;
+            try {
+                d = await steadfast.fraudScore(phone);
+            } catch (e) {
+                if (e.status === 429) steadfastLimitUntil = Date.now() + LIMIT_PAUSE_MS;
+                throw e;
+            }
+            const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
+            const delivered = num(d.delivered_count);
+            const cancelled = num(d.cancelled_count);
+            const ratio = num(d.delivery_ratio);
+            let base;
+            if (delivered !== null && cancelled !== null) base = row(delivered, cancelled);
+            else if (ratio === null) base = { total: 0, delivered: 0, cancelled: 0, ratio: null }; // nothing finished yet
+            else base = { total: null, delivered: null, cancelled: null, ratio };                  // counts not shown
+            const categories = d.fraud_categories && typeof d.fraud_categories === 'object' && !Array.isArray(d.fraud_categories) ? d.fraud_categories : {};
+            return {
+                ...base,
+                cancelRatio: num(d.cancellation_ratio),
+                volume: d.volume_range ?? null,
+                reports: Number(d.total_reports) || 0,
+                categories,
+            };
         },
     },
     {
@@ -150,20 +182,38 @@ async function reportsFor(local) {
  */
 function verdict(couriers, own, reportCount) {
     const ok = couriers.filter((c) => c.status === 'ok');
-    const delivered = ok.reduce((s, c) => s + c.delivered, 0);
-    const cancelled = ok.reduce((s, c) => s + c.cancelled, 0);
+    const hasCounts = (c) => c.total !== null && c.total !== undefined;
+    const counted = ok.filter(hasCounts);
+    // Couriers that give only a percentage (Steadfast hides counts unless you book regularly)
+    const ratioOnly = ok.filter((c) => !hasCounts(c) && c.ratio !== null && c.ratio !== undefined);
+    const delivered = counted.reduce((s, c) => s + (Number(c.delivered) || 0), 0);
+    const cancelled = counted.reduce((s, c) => s + (Number(c.cancelled) || 0), 0);
     let total = delivered + cancelled;
     let ratio = ratioOf(delivered, total);
     let source = 'couriers';
-    if (!total && own.delivered + own.returned > 0) {
+    const approx = ratioOnly.length > 0;
+    if (approx) {
+        // no counts to weight a percentage by: average it with the counted figure
+        const parts = [...(total > 0 ? [ratio] : []), ...ratioOnly.map((c) => Number(c.ratio))];
+        ratio = Math.round((parts.reduce((s, r) => s + r, 0) / parts.length) * 10) / 10;
+    }
+    const volume = ratioOnly.map((c) => c.volume).filter(Boolean).join(' + ') || null;
+    if (!total && !approx && own.delivered + own.returned > 0) {
         total = own.delivered + own.returned;
         ratio = own.ratio;
         source = 'store';
     }
+    const merchantReports = ok.reduce((s, c) => s + (Number(c.reports) || 0), 0);
     let risk = 'new';
-    if (total > 0) risk = ratio >= 80 ? 'low' : ratio >= 50 ? 'medium' : 'high';
+    if (ratio !== null && (total > 0 || approx)) risk = ratio >= 80 ? 'low' : ratio >= 50 ? 'medium' : 'high';
+    // other merchants' reports (a signal, not a verdict): one report -> at least medium, two or more -> high
+    if (merchantReports >= 2) risk = 'high';
+    else if (merchantReports === 1 && risk !== 'high') risk = 'medium';
     if (reportCount || own.fake) risk = 'high';
-    return { total, delivered: source === 'couriers' ? delivered : own.delivered, cancelled: source === 'couriers' ? cancelled : own.returned, ratio, risk, source };
+    return {
+        total, delivered: source === 'couriers' ? delivered : own.delivered, cancelled: source === 'couriers' ? cancelled : own.returned,
+        ratio, risk, source, approx, volume, merchantReports,
+    };
 }
 
 // Put the result on the number's open follow-up tasks (the "% Delivery" there)

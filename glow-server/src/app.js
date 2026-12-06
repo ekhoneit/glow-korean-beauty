@@ -68,7 +68,12 @@ const app = express();
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors());
-app.use(express.json());
+// Keep the raw bytes for the Steadfast webhook: its X-Signature is an HMAC of the exact body
+app.use(express.json({
+  verify: (req, _res, buf) => {
+    if (req.originalUrl && req.originalUrl.startsWith('/api/shipments/webhook')) req.rawBody = buf;
+  },
+}));
 app.use(morgan('dev'));
 
 app.get('/', (req, res) => res.json({ ok: true, message: 'Glow Korean Beauty E-commerce server is running powered by Ahmed Siyan' }));

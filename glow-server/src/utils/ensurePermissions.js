@@ -1,23 +1,11 @@
 // src/utils/ensurePermissions.js
-// Idempotent startup sync for permissions added after a store was first seeded.
-// Keeps already-deployed client databases in step with prisma/seed.js without
-// re-running the seed (the seed also resets demo catalog data).
-// When adding a permission: add it to prisma/seed.js AND to this list.
+// Idempotent startup sync: every permission in src/utils/permissionList.js exists in the
+// database and system_admin holds all of them. Keeps deployed stores in step without
+// re-running prisma/seed.js (the seed also resets demo catalog data).
 const prisma = require('./db');
+const { ALL_PERMISSIONS } = require('./permissionList');
 
-const REQUIRED_PERMISSIONS = [
-    { module: 'packaging', action: 'view', slug: 'packaging.view' },
-    { module: 'packaging', action: 'update_status', slug: 'packaging.update_status' },
-    { module: 'packaging', action: 'dispatch', slug: 'packaging.dispatch' },
-    { module: 'packaging', action: 'print', slug: 'packaging.print' },
-    { module: 'inventory', action: 'view', slug: 'inventory.view' },
-    { module: 'supplier', action: 'view', slug: 'supplier.view' },
-    { module: 'supplier', action: 'manage', slug: 'supplier.manage' },
-    { module: 'purchase', action: 'view', slug: 'purchase.view' },
-    { module: 'purchase', action: 'manage', slug: 'purchase.manage' },
-    { module: 'stock_adjustment', action: 'view', slug: 'stock_adjustment.view' },
-    { module: 'stock_adjustment', action: 'update_stock', slug: 'stock_adjustment.update_stock' },
-];
+const REQUIRED_PERMISSIONS = ALL_PERMISSIONS;
 
 // A newly added permission is given once to every role that already holds the
 // older permission it grew out of (later removals by the admin are respected).
