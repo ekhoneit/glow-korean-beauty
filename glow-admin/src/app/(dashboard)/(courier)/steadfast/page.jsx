@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { courierStatusesFor, courierStatusInfo } from "@/lib/courierStatuses";
-import { DateRangePicker, initialRange } from "@/components/inventory/InventoryUI";
+import ShipmentDateFilter, { initialShipmentRange } from "@/components/shared/ShipmentDateFilter";
 
 function SteadfastManagementContent() {
     const searchParams = useSearchParams();
@@ -56,7 +56,7 @@ function SteadfastManagementContent() {
     const [statusFilter, setStatusFilter] = useState("all");
     // exact courier status, same list as the courier's own merchant panel
     const [courierStatusFilter, setCourierStatusFilter] = useState("all");
-    const [dateRange, setDateRange] = useState(() => initialRange("all"));
+    const [dateRange, setDateRange] = useState(() => initialShipmentRange("all"));
     const [courierStatusCounts, setCourierStatusCounts] = useState({});
     // only the newest request may update the table (a slow older one must not overwrite a filter)
     const latestRequest = useRef(0);
@@ -423,9 +423,9 @@ function SteadfastManagementContent() {
 
                 {/* Filters and Search Bar */}
                 <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-                    <div className="flex flex-col md:flex-row items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                         {/* Status Filter Tabs */}
-                        <div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto">
+                        <div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto md:mr-auto">
                             {[
                                 { id: "all", label: "All Steadfast Shipments" },
                                 { id: "InTransit", label: "In Transit" },
@@ -450,17 +450,17 @@ function SteadfastManagementContent() {
                         </div>
 
                         {/* Booking date */}
-                        <DateRangePicker
+                        <ShipmentDateFilter
                             value={dateRange}
                             onChange={(r) => {
                                 setDateRange(r);
                                 setCurrentPage(1);
                             }}
-                            className="w-full md:w-60"
+                            accent="emerald"
                         />
 
                         {/* Search Input */}
-                        <div className="relative flex-1 md:w-72 w-full">
+                        <div className="relative w-full md:w-72">
                             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                             <input
                                 type="text"
