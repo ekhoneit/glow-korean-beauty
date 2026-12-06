@@ -1731,3 +1731,19 @@ model StockMovement {
   @@index([refType, refId])
   @@map("StockMovements")
 }
+
+// Courier API settings from the admin panel (Courier -> Courier Setup); secrets are AES-256-GCM encrypted
+model CourierSetting {
+  id           Int       @id @default(autoincrement())
+  courier      String    @unique // steadfast | pathao
+  enabled      Boolean   @default(true)
+  config       Json? // non-secret values (base URL, store id, client id...)
+  secrets      String? // encrypted JSON of secret values (API keys, passwords)
+  lastStatus   String? // ok | error
+  lastError    String?
+  lastTestedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("CourierSettings")
+}

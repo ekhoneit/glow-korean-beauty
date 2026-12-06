@@ -1,5 +1,6 @@
 const axios = require('axios');
 const BaseCourierService = require('./baseCourierService');
+const courierConfig = require('./courierConfig');
 
 class SteadfastService extends BaseCourierService {
     constructor() {
@@ -7,15 +8,15 @@ class SteadfastService extends BaseCourierService {
     }
 
     get apiKey() {
-        return process.env.STEADFAST_API_KEY;
+        return courierConfig.get('steadfast').apiKey;
     }
 
     get secretKey() {
-        return process.env.STEADFAST_SECRET_KEY;
+        return courierConfig.get('steadfast').secretKey;
     }
 
     get baseUrl() {
-        return process.env.STEADFAST_BASE_URL || 'https://portal.packzy.com/api/v1';
+        return (courierConfig.get('steadfast').baseUrl || courierConfig.STEADFAST_URL).replace(/\/+$/, '');
     }
 
     /**
@@ -23,7 +24,7 @@ class SteadfastService extends BaseCourierService {
      */
     _getHeaders() {
         if (!this.apiKey || !this.secretKey) {
-            throw new Error("Steadfast API credentials are missing in server environment variables.");
+            throw new Error("Steadfast is not set up. Add the API Key and Secret Key in Courier -> Courier Setup.");
         }
         return {
             'Api-Key': this.apiKey,

@@ -2,6 +2,11 @@
 require('dotenv').config();
 
 const app = require('./app');
+const courierConfig = require('./services/courier/courierConfig');
+
+// Courier API settings (admin panel -> Courier Setup): load now, then refresh every minute
+courierConfig.load().catch(() => {});
+courierConfig.startAutoReload();
 const port = process.env.PORT || 5000;
 
 app.listen(port, () => {
@@ -17,18 +22,18 @@ process.on('uncaughtException', (err) => {
 });
 
 // ---- Courier auto-sync: pull Steadfast parcel statuses into orders automatically ----
-// Runs only when Steadfast credentials are configured. Interval can be tuned with
+// Each run is skipped while Steadfast is not set up (Courier Setup). Interval can be tuned with
 // COURIER_AUTO_SYNC_MINUTES (default 15). Set it to 0 to disable.
 (() => {
   const minutes = Number(process.env.COURIER_AUTO_SYNC_MINUTES ?? 15);
-  if (!process.env.STEADFAST_API_KEY || !process.env.STEADFAST_SECRET_KEY || !(minutes > 0)) {
-    console.log('[courier-auto-sync] disabled (missing Steadfast credentials or interval = 0)');
+  if (!(minutes > 0)) {
+    console.log('[courier-auto-sync] disabled (interval = 0)');
     return;
   }
   const { performBulkSync } = require('./controllers/shipmentController');
   let running = false;
   const tick = async () => {
-    if (running) return;
+    if (running || !courierConfig.isConfigured('steadfast')) return;
     running = true;
     try {
       const r = await performBulkSync();

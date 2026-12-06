@@ -216,9 +216,9 @@ export function FraudCheckDetails({ phone, orderId, onResult }) {
                 </div>
                 {!anyConfigured ? (
                     <p className="p-3 text-gray-500">
-                        No courier is connected yet.{" "}
-                        <Link href="/fraud-check-settings" className="text-indigo-600 font-semibold hover:underline">Connect Steadfast, Pathao or another courier</Link>{" "}
-                        with your merchant login to see this number&apos;s delivery history.
+                        No courier is set up yet.{" "}
+                        <Link href="/courier-setup" className="text-indigo-600 font-semibold hover:underline">Add the Steadfast or Pathao API keys in Courier Setup</Link>{" "}
+                        to see this number&apos;s delivery history.
                     </p>
                 ) : (
                     <table className="w-full">

@@ -2,22 +2,9 @@ const express = require('express');
 const router = express.Router();
 const c = require('../controllers/inventoryController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
-const prisma = require('../utils/db');
+const { requireAdminUser } = require('../middlewares/requireAdminUser');
 
 // Stock, cost and supplier money: signed-in admin-panel users only
-const requireAdminUser = async (req, res, next) => {
-    try {
-        const email = String(req.user?.email || '').toLowerCase();
-        const admin = await prisma.adminUser.findFirst({
-            where: { OR: [{ authId: req.user?.id || '__none__' }, ...(email ? [{ email: { equals: email, mode: 'insensitive' } }] : [])] },
-            select: { id: true },
-        });
-        if (!admin) return res.status(403).json({ success: false, message: 'Admin access required' });
-        next();
-    } catch (err) {
-        return res.status(500).json({ success: false, message: err.message });
-    }
-};
 router.use(authMiddleware, requireAdminUser);
 
 // Dashboard, ledger, product picker

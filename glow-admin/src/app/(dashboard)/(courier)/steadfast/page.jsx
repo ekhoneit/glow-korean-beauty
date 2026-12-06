@@ -339,10 +339,10 @@ function SteadfastManagementContent() {
                                         Live API Connected
                                     </span>
                                 ) : apiConnected === false ? (
-                                    <span title="Add STEADFAST_API_KEY and STEADFAST_SECRET_KEY to the server .env" className="text-xs font-semibold px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-md flex items-center gap-1">
+                                    <Link href="/courier-setup" title="Add the Steadfast API Key and Secret Key in Courier Setup" className="text-xs font-semibold px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-md flex items-center gap-1 hover:bg-amber-100">
                                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                                        API Not Configured
-                                    </span>
+                                        API Not Configured · Set up
+                                    </Link>
                                 ) : (
                                     <span className="text-xs font-semibold px-2 py-0.5 bg-slate-50 text-slate-500 border border-slate-200 rounded-md">
                                         Checking…

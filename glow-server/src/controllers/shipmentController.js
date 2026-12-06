@@ -1,6 +1,7 @@
 const prisma = require('../utils/db.js');
 const { getCourierService } = require('../services/courier');
 const fraudCheck = require('../services/courier/fraudCheckService');
+const courierConfig = require('../services/courier/courierConfig');
 const { successResponse, errorResponse } = require('../utils/responseHandler');
 const { setStockContext } = require('../utils/stockContext');
 
@@ -1210,7 +1211,7 @@ const getCourierBalance = async (req, res) => {
     try {
         const { courier = 'STEADFAST' } = req.query;
         // Not an error when the store simply hasn't connected Steadfast yet
-        if (String(courier).toUpperCase() === 'STEADFAST' && (!process.env.STEADFAST_API_KEY || !process.env.STEADFAST_SECRET_KEY)) {
+        if (String(courier).toUpperCase() === 'STEADFAST' && !courierConfig.isConfigured('steadfast')) {
             return successResponse(res, "Steadfast API credentials are not configured", { configured: false, balance: null });
         }
         const courierService = getCourierService(courier);
@@ -1286,49 +1287,63 @@ const deleteFraudReport = async (req, res) => {
 };
 
 /**
- * Courier merchant logins for the fraud check (settings page)
- * GET    /api/shipments/fraud-settings
- * PUT    /api/shipments/fraud-settings/:courier       { username, password?, enabled }
- * POST   /api/shipments/fraud-settings/:courier/test
- * DELETE /api/shipments/fraud-settings/:courier
+ * Couriers the fraud check can use (set up in Courier Setup)
+ * GET /api/shipments/fraud-settings
  */
 const getFraudSettings = async (req, res) => {
     try {
-        return successResponse(res, "Courier connections", await fraudCheck.listConnections());
+        await courierConfig.load();
+        return successResponse(res, "Courier connections", fraudCheck.connections());
     } catch (error) {
         console.error("getFraudSettings error:", error.message);
         return errorResponse(res, error.message || "Failed to load courier connections", error.status || 500);
     }
 };
 
-const saveFraudSetting = async (req, res) => {
+/**
+ * Courier API settings (admin panel -> Courier -> Courier Setup). Secrets never leave the server.
+ * GET    /api/shipments/courier-settings
+ * PUT    /api/shipments/courier-settings/:courier        field values; a blank secret keeps the saved one
+ * POST   /api/shipments/courier-settings/:courier/test
+ * DELETE /api/shipments/courier-settings/:courier
+ */
+const getCourierSettings = async (req, res) => {
     try {
-        const result = await fraudCheck.saveConnection(req.params.courier, req.body || {});
-        const connections = await fraudCheck.listConnections();
-        return successResponse(res, result.ok === false ? `Saved, but login failed: ${result.message}` : "Saved", { result, connections });
+        return successResponse(res, "Courier settings", await courierConfig.list());
     } catch (error) {
-        console.error("saveFraudSetting error:", error.message);
+        console.error("getCourierSettings error:", error.message);
+        return errorResponse(res, error.message || "Failed to load courier settings", error.status || 500);
+    }
+};
+
+const saveCourierSetting = async (req, res) => {
+    try {
+        const result = await courierConfig.save(req.params.courier, req.body || {});
+        const settings = await courierConfig.list();
+        return successResponse(res, result.ok === false ? `Saved, but the test failed: ${result.message}` : "Saved", { result, settings });
+    } catch (error) {
+        console.error("saveCourierSetting error:", error.message);
         return errorResponse(res, error.message || "Failed to save", error.status || 500);
     }
 };
 
-const testFraudSetting = async (req, res) => {
+const testCourierSetting = async (req, res) => {
     try {
-        const result = await fraudCheck.testConnection(req.params.courier);
-        const connections = await fraudCheck.listConnections();
-        return successResponse(res, result.ok ? "Connected" : result.message, { result, connections });
+        const result = await courierConfig.test(req.params.courier);
+        const settings = await courierConfig.list();
+        return successResponse(res, result.ok ? "Connected" : result.message, { result, settings });
     } catch (error) {
-        console.error("testFraudSetting error:", error.message);
+        console.error("testCourierSetting error:", error.message);
         return errorResponse(res, error.message || "Test failed", error.status || 500);
     }
 };
 
-const deleteFraudSetting = async (req, res) => {
+const deleteCourierSetting = async (req, res) => {
     try {
-        await fraudCheck.removeConnection(req.params.courier);
-        return successResponse(res, "Disconnected", await fraudCheck.listConnections());
+        await courierConfig.remove(req.params.courier);
+        return successResponse(res, "Removed", await courierConfig.list());
     } catch (error) {
-        console.error("deleteFraudSetting error:", error.message);
+        console.error("deleteCourierSetting error:", error.message);
         return errorResponse(res, error.message || "Failed to disconnect", error.status || 500);
     }
 };
@@ -1342,9 +1357,9 @@ const ack = (message) => ({ status: 'success', success: true, message });
 
 const handleWebhook = async (req, res) => {
     try {
-        // Optional protection: set STEADFAST_WEBHOOK_TOKEN in .env and use the same
-        // value as the "Auth Token (Bearer)" in the Steadfast webhook settings.
-        const expectedToken = process.env.STEADFAST_WEBHOOK_TOKEN;
+        // Optional protection: set a Webhook Auth Token in Courier -> Courier Setup and use the
+        // same value as the "Auth Token (Bearer)" in the Steadfast webhook settings.
+        const expectedToken = courierConfig.get('steadfast').webhookToken;
         if (expectedToken) {
             const auth = String(req.headers.authorization || '');
             if (auth.replace(/^Bearer\s+/i, '').trim() !== expectedToken) {
@@ -1456,9 +1471,10 @@ module.exports = {
     createFraudReport,
     deleteFraudReport,
     getFraudSettings,
-    saveFraudSetting,
-    testFraudSetting,
-    deleteFraudSetting,
+    getCourierSettings,
+    saveCourierSetting,
+    testCourierSetting,
+    deleteCourierSetting,
     handleWebhook,
     markProductDelivered,
     markReturnReceived,

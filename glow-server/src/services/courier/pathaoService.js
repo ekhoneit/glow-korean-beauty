@@ -1,5 +1,6 @@
 const axios = require('axios');
 const BaseCourierService = require('./baseCourierService');
+const courierConfig = require('./courierConfig');
 
 class PathaoService extends BaseCourierService {
     constructor() {
@@ -7,27 +8,28 @@ class PathaoService extends BaseCourierService {
     }
 
     get clientId() {
-        return process.env.PATHAO_CLIENT_ID;
+        return courierConfig.get('pathao').clientId;
     }
 
     get clientSecret() {
-        return process.env.PATHAO_CLIENT_SECRET;
+        return courierConfig.get('pathao').clientSecret;
     }
 
     get username() {
-        return process.env.PATHAO_CLIENT_EMAIL || process.env.PATHAO_USERNAME;
+        return courierConfig.get('pathao').username;
     }
 
     get password() {
-        return process.env.PATHAO_CLIENT_PASSWORD || process.env.PATHAO_PASSWORD;
+        return courierConfig.get('pathao').password;
     }
 
     get storeId() {
-        return process.env.PATHAO_STORE_ID ? parseInt(process.env.PATHAO_STORE_ID) : null;
+        const id = courierConfig.get('pathao').storeId;
+        return id ? parseInt(id) : null;
     }
 
     get baseUrl() {
-        return process.env.PATHAO_BASE_URL || 'https://courier-api-sandbox.pathao.com';
+        return (courierConfig.get('pathao').baseUrl || courierConfig.PATHAO_SANDBOX).replace(/\/+$/, '');
     }
 
     /**
@@ -37,7 +39,7 @@ class PathaoService extends BaseCourierService {
     _tokenExpiresAt = null;
 
     /**
-     * Check if live Pathao credentials are configured in environment variables
+     * Check if Pathao credentials are set (Courier Setup, or the old env vars)
      */
     isLiveConfigured() {
         return Boolean(this.clientId && this.clientSecret && this.username && this.password);
@@ -47,12 +49,14 @@ class PathaoService extends BaseCourierService {
      * Obtain access token using Pathao OAuth password grant
      */
     async _getAccessToken() {
+        // settings changed in Courier Setup -> the old token belongs to the old account
+        if (this._tokenVersion !== courierConfig.version('pathao')) this._accessToken = null;
         if (this._accessToken && this._tokenExpiresAt && Date.now() < this._tokenExpiresAt) {
             return this._accessToken;
         }
 
         if (!this.isLiveConfigured()) {
-            throw new Error("Pathao credentials (PATHAO_CLIENT_ID, PATHAO_CLIENT_SECRET, PATHAO_CLIENT_EMAIL, PATHAO_CLIENT_PASSWORD) are not configured.");
+            throw new Error("Pathao is not set up. Add the Client ID, Client Secret, merchant email and password in Courier -> Courier Setup.");
         }
 
         const payload = {
@@ -68,11 +72,13 @@ class PathaoService extends BaseCourierService {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json'
             },
-            timeout: 10000
+            timeout: 10000,
+            maxRedirects: 0
         });
 
         if (response.data?.access_token) {
             this._accessToken = response.data.access_token;
+            this._tokenVersion = courierConfig.version('pathao');
             // Set expiration with a 5 minute safety buffer
             const expiresInSec = response.data.expires_in || 3600;
             this._tokenExpiresAt = Date.now() + (expiresInSec - 300) * 1000;
@@ -126,7 +132,7 @@ class PathaoService extends BaseCourierService {
                 throw new Error("Recipient address is required.");
             }
 
-            // If live credentials are not present in .env, simulate successful response for development/testing
+            // If Pathao is not set up (Courier Setup), simulate a successful response for development/testing
             if (!this.isLiveConfigured()) {
                 console.warn("[PATHAO COURIER] Live credentials not found. Generating sandbox consignment mock.");
                 const mockConsignmentId = `PTH-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -141,7 +147,7 @@ class PathaoService extends BaseCourierService {
                     normalizedStatus: 'Pending',
                     raw: {
                         mode: 'sandbox_simulation',
-                        message: 'Dispatched via Pathao simulation. To connect live API, add PATHAO_CLIENT_ID and credentials to .env.'
+                        message: 'Dispatched via Pathao simulation. To connect the live API, add the Pathao keys in Courier -> Courier Setup.'
                     }
                 };
             }

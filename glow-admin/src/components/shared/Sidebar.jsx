@@ -152,9 +152,10 @@ const NAVIGATION_ITEMS = [
     icon: BaggageClaim,
     section: "Shipping",
     subItems: [
+      { name: "Courier Setup", href: "/courier-setup", icon: Settings, permission: ["courier.steadfast", "courier.pathao"] },
       { name: "SteadFast", href: "/steadfast", icon: Truck, permission: "courier.steadfast" },
       { name: "Pathao", href: "/pathao", icon: Truck, permission: "courier.pathao" },
-      { name: "Fraud Check", href: "/fraud-check-settings", icon: ShieldCheck, permission: "courier.steadfast" },
+      { name: "Fraud Check", href: "/fraud-check-settings", icon: ShieldCheck, permission: ["courier.steadfast", "courier.pathao"] },
     ]
   },
 

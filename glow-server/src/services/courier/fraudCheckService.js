@@ -1,37 +1,28 @@
 /**
  * Courier fraud check: a phone number's delivery history across Bangladeshi couriers.
  *
- * Each courier gives its merchants the delivered / cancelled count of any phone number
- * inside the merchant panel. We log in with the store's own merchant account, ask every
- * connected courier in parallel, cache the combined result in the database, and add the
- * store's own order history and its own fake reports on top.
+ * Uses the courier API settings from the admin panel (Courier -> Courier Setup), no merchant
+ * website login:
+ *   Steadfast  GET  {baseUrl}/fraud_check/score/{phone}        Api-Key + Secret-Key headers
+ *   Pathao     POST https://merchant.pathao.com/api/v1/user/success   bearer token from the
+ *              Pathao API (client id / secret / merchant email / password, Live mode)
+ * Every set-up courier is asked in parallel; the combined result is cached in the database and
+ * the store's own order history and fake reports are added on top.
  *
- * Merchant logins are saved from the admin panel (Courier -> Fraud Check), encrypted in
- * the CourierLogins table. A courier with no saved login falls back to these env vars:
- *   STEADFAST_MERCHANT_EMAIL, STEADFAST_MERCHANT_PASSWORD   (steadfast.com.bd panel login)
- *   PATHAO_MERCHANT_USERNAME, PATHAO_MERCHANT_PASSWORD      (falls back to PATHAO_USERNAME / PATHAO_PASSWORD)
- *   REDX_PHONE, REDX_PASSWORD
- *   PAPERFLY_USERNAME, PAPERFLY_PASSWORD
- *   CARRYBEE_PHONE, CARRYBEE_PASSWORD
- * Other env:
- *   FRAUD_CHECK_SECRET        key for encrypting saved logins (falls back to JWT_SECRET / BETTER_AUTH_SECRET)
+ * Env (optional):
  *   FRAUD_CHECK_CACHE_HOURS   how long a result is reused (default 12)
  *   FRAUD_CHECK_MOCK_URL      testing only: send every courier call to this server instead
  */
-const crypto = require('crypto');
 const axios = require('axios');
 const prisma = require('../../utils/db');
+const courierConfig = require('./courierConfig');
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36';
 const TIMEOUT = 15000;
-const SESSION_MS = 50 * 60 * 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-const env = (...keys) => keys.map((k) => process.env[k]).find((v) => v && String(v).trim()) || '';
 const cacheHours = () => Math.max(0, Number(process.env.FRAUD_CHECK_CACHE_HOURS ?? 12));
 const httpError = (message, status = 400) => Object.assign(new Error(message), { status });
 
-// Testing hook: https://steadfast.com.bd/login -> <mock>/steadfast/login
+// Testing hook: https://merchant.pathao.com/api/v1/user/success -> <mock>/pathao/api/v1/user/success
 const url = (courier, real) => {
     const mock = process.env.FRAUD_CHECK_MOCK_URL;
     if (!mock) return real;
@@ -48,37 +39,6 @@ function normalizePhone(phone) {
     return /^01[3-9]\d{8}$/.test(d) ? d : '';
 }
 
-// ---- saved logins are encrypted with AES-256-GCM
-function secretKey() {
-    const secret = env('FRAUD_CHECK_SECRET', 'JWT_SECRET', 'BETTER_AUTH_SECRET');
-    if (!secret) throw httpError('Server secret is missing (set FRAUD_CHECK_SECRET)', 500);
-    return crypto.createHash('sha256').update(`courier-login:${secret}`).digest();
-}
-function encrypt(text) {
-    const iv = crypto.randomBytes(12);
-    const c = crypto.createCipheriv('aes-256-gcm', secretKey(), iv);
-    const data = Buffer.concat([c.update(String(text), 'utf8'), c.final()]);
-    return ['v1', iv.toString('base64'), c.getAuthTag().toString('base64'), data.toString('base64')].join(':');
-}
-function decrypt(value) {
-    const [v, iv, tag, data] = String(value || '').split(':');
-    if (v !== 'v1') throw new Error('Unknown format');
-    const d = crypto.createDecipheriv('aes-256-gcm', secretKey(), Buffer.from(iv, 'base64'));
-    d.setAuthTag(Buffer.from(tag, 'base64'));
-    return Buffer.concat([d.update(Buffer.from(data, 'base64')), d.final()]).toString('utf8');
-}
-
-// ---- tiny cookie jar (Steadfast and Carrybee keep the login in cookies)
-const mergeCookies = (jar, res) => {
-    for (const c of res.headers['set-cookie'] || []) {
-        const [pair] = c.split(';');
-        const i = pair.indexOf('=');
-        if (i > 0) jar[pair.slice(0, i).trim()] = pair.slice(i + 1).trim();
-    }
-    return jar;
-};
-const cookieHeader = (jar) => Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
-
 const ratioOf = (delivered, total) => (total > 0 ? Math.round((delivered / total) * 1000) / 10 : null);
 const row = (delivered, cancelled) => {
     delivered = Math.max(0, Number(delivered) || 0);
@@ -87,324 +47,70 @@ const row = (delivered, cancelled) => {
     return { total, delivered, cancelled, ratio: ratioOf(delivered, total) };
 };
 
-// Logged-in sessions per courier account, shared by all checks; a login in progress is shared too
-const sessions = {};
-async function session(key, login, fresh = false) {
-    const s = sessions[key];
-    if (!fresh && s && s.expires > Date.now()) return s.value;
-    if (!fresh && s?.pending) return s.pending;
-    const pending = login()
-        .then((value) => { sessions[key] = { value, expires: Date.now() + SESSION_MS }; return value; })
-        .catch((e) => { delete sessions[key]; throw e; });
-    sessions[key] = { pending };
-    return pending;
-}
-// Run a lookup; when the session has expired on the courier side, log in once more and retry
-async function withSession(key, login, lookup, fresh = false) {
-    try {
-        return await lookup(await session(key, login, fresh));
-    } catch (e) {
-        if (!e.relogin || fresh) throw e;
-        return lookup(await session(key, login, true));
-    }
-}
-const expired = (msg) => Object.assign(new Error(msg), { relogin: true });
-const sessionKey = (courier, cred) => `${courier}:${cred.username}`;
-
 // ---------------------------------------------------------------- couriers
-// check(phone, cred, fresh) -> { total, delivered, cancelled, ratio }
+// check(phone) -> { total, delivered, cancelled, ratio }
 const COURIERS = [
     {
         key: 'steadfast',
         name: 'Steadfast',
-        userLabel: 'Email',
-        envUser: ['STEADFAST_MERCHANT_EMAIL'],
-        envPass: ['STEADFAST_MERCHANT_PASSWORD'],
-        async check(phone, cred, fresh) {
-            const login = async () => {
-                const jar = {};
-                const page = await axios.get(url('steadfast', 'https://steadfast.com.bd/login'), {
-                    headers: { 'User-Agent': UA }, timeout: TIMEOUT,
-                });
-                mergeCookies(jar, page);
-                const token = (String(page.data).match(/name="_token"\s+value="([^"]+)"/) || [])[1];
-                if (!token) throw new Error('Login page did not load');
-                const res = await axios.post(
-                    url('steadfast', 'https://steadfast.com.bd/login'),
-                    new URLSearchParams({ _token: token, email: cred.username, password: cred.password }).toString(),
-                    {
-                        headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookieHeader(jar), Referer: 'https://steadfast.com.bd/login' },
-                        maxRedirects: 0, validateStatus: (s) => s < 400, timeout: TIMEOUT,
-                    }
-                );
-                mergeCookies(jar, res);
-                if (/\/login/.test(res.headers.location || '')) throw new Error('Wrong email or password');
-                return jar;
-            };
-            return withSession(sessionKey('steadfast', cred), login, async (jar) => {
-                const res = await axios.get(url('steadfast', `https://steadfast.com.bd/user/frauds/check/${phone}`), {
-                    headers: { 'User-Agent': UA, Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', Cookie: cookieHeader(jar), Referer: 'https://steadfast.com.bd/' },
-                    maxRedirects: 0, validateStatus: (s) => s < 500, timeout: TIMEOUT,
-                });
-                const d = res.data;
-                if (!d || typeof d !== 'object' || !('total_delivered' in d)) throw expired('Session expired');
-                return row(d.total_delivered, d.total_cancelled);
-            }, fresh);
+        async check(phone) {
+            const cfg = courierConfig.get('steadfast');
+            const base = (cfg.baseUrl || courierConfig.STEADFAST_URL).replace(/\/$/, '');
+            const res = await axios.get(url('steadfast', `${base}/fraud_check/score/${phone}`), {
+                headers: { 'Api-Key': cfg.apiKey, 'Secret-Key': cfg.secretKey, Accept: 'application/json' },
+                validateStatus: (s) => s < 500, timeout: TIMEOUT,
+            });
+            if (res.status === 401 || res.status === 403) throw new Error('API Key or Secret Key was rejected');
+            if (res.status === 429) throw new Error('Steadfast fraud-check limit reached for now');
+            const d = res.data;
+            if (!d || typeof d !== 'object' || !('delivered_count' in d)) throw new Error(d?.message || d?.error || `Unexpected response (${res.status})`);
+            return { ...row(d.delivered_count, d.cancelled_count), level: d.level || null };
         },
     },
     {
         key: 'pathao',
         name: 'Pathao',
-        userLabel: 'Email or phone',
-        envUser: ['PATHAO_MERCHANT_USERNAME', 'PATHAO_USERNAME', 'PATHAO_CLIENT_EMAIL'],
-        envPass: ['PATHAO_MERCHANT_PASSWORD', 'PATHAO_PASSWORD', 'PATHAO_CLIENT_PASSWORD'],
-        async check(phone, cred, fresh) {
-            const login = async () => {
-                const res = await axios.post(url('pathao', 'https://merchant.pathao.com/api/v1/login'), {
-                    username: cred.username, password: cred.password,
-                }, { headers: { 'User-Agent': UA }, validateStatus: (s) => s < 500, timeout: TIMEOUT });
-                const token = String(res.data?.access_token || '').trim();
-                if (!token) throw new Error('Wrong username or password');
-                return token;
-            };
-            return withSession(sessionKey('pathao', cred), login, async (token) => {
-                const res = await axios.post(url('pathao', 'https://merchant.pathao.com/api/v1/user/success'), { phone }, {
-                    headers: { 'User-Agent': UA, Authorization: `Bearer ${token}` },
+        async check(phone) {
+            if ((courierConfig.get('pathao').baseUrl || '').replace(/\/$/, '') !== courierConfig.PATHAO_LIVE && !process.env.FRAUD_CHECK_MOCK_URL) {
+                throw new Error('Needs Pathao in Live mode (Courier Setup)');
+            }
+            const pathao = require('./index').getCourierService('PATHAO');
+            const ask = async () => {
+                const token = await pathao._getAccessToken();
+                return axios.post(url('pathao', 'https://merchant.pathao.com/api/v1/user/success'), { phone }, {
+                    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
                     validateStatus: (s) => s < 500, timeout: TIMEOUT,
                 });
-                if (res.status === 401) throw expired('Session expired');
-                const c = res.data?.data?.customer;
-                if (!c) throw new Error(res.status === 429 ? 'Too many checks, try again in a minute' : 'Unexpected response');
-                const total = Number(c.total_delivery) || 0;
-                const delivered = Number(c.successful_delivery) || 0;
-                return { ...row(delivered, total - delivered), rating: res.data?.data?.customer_rating || null };
-            }, fresh);
-        },
-    },
-    {
-        key: 'redx',
-        name: 'RedX',
-        userLabel: 'Phone',
-        envUser: ['REDX_PHONE'],
-        envPass: ['REDX_PASSWORD'],
-        async check(phone, cred, fresh) {
-            const headers = { 'User-Agent': UA, Accept: 'application/json, text/plain, */*' };
-            const login = async () => {
-                const res = await axios.post(url('redx', 'https://api.redx.com.bd/v4/auth/login'), {
-                    phone: '88' + normalizePhone(cred.username),
-                    password: cred.password,
-                }, { headers, validateStatus: (s) => s < 500, timeout: TIMEOUT });
-                const token = res.data?.data?.accessToken;
-                if (!token) throw new Error('Wrong phone or password');
-                return token;
             };
-            return withSession(sessionKey('redx', cred), login, async (token) => {
-                const res = await axios.get(url('redx', `https://redx.com.bd/api/redx_se/admin/parcel/customer-success-return-rate?phoneNumber=88${phone}`), {
-                    headers: { ...headers, Authorization: `Bearer ${token}` },
-                    validateStatus: (s) => s < 500, timeout: TIMEOUT,
-                });
-                if (res.status === 401) throw expired('Session expired');
-                const d = res.data?.data;
-                if (res.status >= 400 || !d) throw new Error('Too many checks, try again in a minute');
-                const total = Number(d.totalParcels) || 0;
-                const delivered = Number(d.deliveredParcels) || 0;
-                return row(delivered, total - delivered);
-            }, fresh);
-        },
-    },
-    {
-        key: 'paperfly',
-        name: 'Paperfly',
-        userLabel: 'Username',
-        envUser: ['PAPERFLY_USERNAME'],
-        envPass: ['PAPERFLY_PASSWORD'],
-        async check(phone, cred, fresh) {
-            const base = 'https://go-app.paperfly.com.bd/merchant/api/react';
-            const login = async () => {
-                const res = await axios.post(url('paperfly', `${base}/authentication/login_using_password.php`), {
-                    username: cred.username, password: cred.password,
-                }, { headers: { 'User-Agent': UA }, validateStatus: (s) => s < 500, timeout: TIMEOUT });
-                if (!res.data?.token) throw new Error('Wrong username or password');
-                return res.data.token;
-            };
-            return withSession(sessionKey('paperfly', cred), login, async (token) => {
-                const res = await axios.post(url('paperfly', `${base}/smart-check/list.php`), { search_text: phone, limit: 50, page: 1 }, {
-                    headers: { 'User-Agent': UA, Accept: 'application/json, text/plain, */*', Authorization: `Bearer ${token}` },
-                    validateStatus: (s) => s < 500, timeout: TIMEOUT,
-                });
-                if (res.status === 401) throw expired('Session expired');
-                if (!res.data || !('totalRecords' in res.data)) throw new Error('Unexpected response');
-                let delivered = 0, cancelled = 0;
-                for (const r of res.data.records || []) {
-                    const s = String(r.status || '').toLowerCase();
-                    if (/deliver|success/.test(s)) delivered++;
-                    else if (/return|cancel|fail/.test(s)) cancelled++;
-                }
-                return row(delivered, cancelled);
-            }, fresh);
-        },
-    },
-    {
-        key: 'carrybee',
-        name: 'Carrybee',
-        userLabel: 'Phone',
-        envUser: ['CARRYBEE_PHONE'],
-        envPass: ['CARRYBEE_PASSWORD'],
-        async check(phone, cred, fresh) {
-            const headers = { 'User-Agent': UA, Accept: 'application/json', Referer: 'https://merchant.carrybee.com/login' };
-            const login = async () => {
-                const jar = {};
-                const csrf = await axios.get(url('carrybee', 'https://merchant.carrybee.com/api/auth/csrf'), { headers, timeout: TIMEOUT });
-                mergeCookies(jar, csrf);
-                const res = await axios.post(
-                    url('carrybee', 'https://merchant.carrybee.com/api/auth/callback/login'),
-                    new URLSearchParams({
-                        phone: '+88' + normalizePhone(cred.username), password: cred.password,
-                        csrfToken: csrf.data?.csrfToken || '', callbackUrl: 'https://merchant.carrybee.com/login',
-                    }).toString(),
-                    { headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookieHeader(jar) }, maxRedirects: 0, validateStatus: (s) => s < 400, timeout: TIMEOUT }
-                );
-                mergeCookies(jar, res);
-                const ses = await axios.get(url('carrybee', 'https://merchant.carrybee.com/api/auth/session'), { headers: { ...headers, Cookie: cookieHeader(jar) }, timeout: TIMEOUT });
-                const token = ses.data?.accessToken;
-                const business = ses.data?.user?.selectedBusinessId;
-                if (!token || !business) throw new Error('Wrong phone or password');
-                return { token, business };
-            };
-            return withSession(sessionKey('carrybee', cred), login, async ({ token, business }) => {
-                const res = await axios.get(url('carrybee', `https://api-merchant.carrybee.com/api/v2/businesses/${business}/customers/${encodeURIComponent('+88' + phone)}`), {
-                    headers: { ...headers, Authorization: `Bearer ${token}` },
-                    validateStatus: (s) => s < 500, timeout: TIMEOUT,
-                });
-                if (res.status === 401) throw expired('Session expired');
-                const d = res.data?.data;
-                if (!d || !('total_order' in d)) throw new Error('Unexpected response');
-                const total = Number(d.total_order) || 0;
-                const cancelled = Number(d.cancelled_order) || 0;
-                return row(total - cancelled, cancelled);
-            }, fresh);
+            let res = await ask();
+            if (res.status === 401) {
+                pathao._accessToken = null; // token expired early: get a new one once
+                res = await ask();
+            }
+            if (res.status === 401 || res.status === 403) throw new Error('Pathao did not accept the API token');
+            if (res.status === 429) throw new Error('Too many checks, try again in a minute');
+            const c = res.data?.data?.customer;
+            if (!c) throw new Error(res.data?.message || `Unexpected response (${res.status})`);
+            const total = Number(c.total_delivery) || 0;
+            const delivered = Number(c.successful_delivery) || 0;
+            return { ...row(delivered, total - delivered), rating: res.data?.data?.customer_rating || null };
         },
     },
 ];
-const courierByKey = (key) => COURIERS.find((c) => c.key === key);
 
-// ---------------------------------------------------------------- merchant logins
-// Saved logins (admin panel) win over env; read from the database at most once a minute
-let credCache = { at: 0, map: null };
-async function loadCredentials(force = false) {
-    if (!force && credCache.map && Date.now() - credCache.at < 60000) return credCache.map;
-    const rows = await prisma.courierLogin.findMany().catch(() => []);
-    const map = {};
-    for (const c of COURIERS) {
-        const saved = rows.find((r) => r.courier === c.key);
-        if (saved) {
-            if (!saved.enabled) { map[c.key] = null; continue; }
-            try {
-                map[c.key] = { username: saved.username, password: decrypt(saved.password), source: 'admin' };
-            } catch (e) {
-                console.error(`[fraud-check] ${c.name}: saved login cannot be read (${e.message})`);
-                map[c.key] = null;
-            }
-        } else {
-            const username = env(...c.envUser), password = env(...c.envPass);
-            map[c.key] = username && password ? { username, password, source: 'env' } : null;
-        }
-    }
-    credCache = { at: Date.now(), map };
-    return map;
-}
-const forgetCourier = (key) => {
-    credCache = { at: 0, map: null };
-    for (const k of Object.keys(sessions)) if (k.startsWith(`${key}:`)) delete sessions[k];
-};
+const configuredKeys = () => COURIERS.filter((c) => courierConfig.isConfigured(c.key)).map((c) => c.key);
 
-/** Courier list for the settings page; passwords never leave the server */
-async function listConnections() {
-    const [rows, creds] = await Promise.all([prisma.courierLogin.findMany().catch(() => []), loadCredentials(true)]);
-    return COURIERS.map((c) => {
-        const saved = rows.find((r) => r.courier === c.key);
-        const cred = creds[c.key];
-        return {
-            key: c.key,
-            name: c.name,
-            userLabel: c.userLabel,
-            username: saved?.username || (cred?.source === 'env' ? cred.username : ''),
-            hasPassword: Boolean(saved?.password || cred?.source === 'env'),
-            enabled: saved ? saved.enabled : Boolean(cred),
-            source: saved ? 'admin' : cred?.source || null,
-            connected: Boolean(cred),
-            lastStatus: saved?.lastStatus || null,
-            lastError: saved?.lastError || null,
-            lastTestedAt: saved?.lastTestedAt || null,
-        };
-    });
-}
-
-/** Log in and look up a sample number: proves the login works */
-async function testCredential(c, cred) {
-    try {
-        await c.check('01700000000', cred, true);
-        return { ok: true, message: 'Connected' };
-    } catch (e) {
-        return { ok: false, message: e.message || 'Could not connect' };
-    }
-}
-
-/**
- * Save a courier's merchant login from the admin panel, then test it.
- * An empty password keeps the saved one.
- */
-async function saveConnection(key, { username, password, enabled = true } = {}) {
-    const c = courierByKey(key);
-    if (!c) throw httpError('Unknown courier', 404);
-    username = String(username || '').trim();
-    if (!username) throw httpError(`${c.userLabel} is required`);
-    const existing = await prisma.courierLogin.findUnique({ where: { courier: key } });
-    let plain = String(password || '');
-    if (!plain) {
-        if (!existing) throw httpError('Password is required');
-        plain = decrypt(existing.password);
-    }
-    const data = { username: username.slice(0, 200), password: encrypt(plain), enabled: Boolean(enabled) };
-    let result = { ok: null, message: 'Disabled' };
-    if (data.enabled) result = await testCredential(c, { username: data.username, password: plain });
-    const status = { lastStatus: result.ok === null ? null : result.ok ? 'ok' : 'error', lastError: result.ok === false ? result.message : null, lastTestedAt: new Date() };
-    await prisma.courierLogin.upsert({ where: { courier: key }, create: { courier: key, ...data, ...status }, update: { ...data, ...status } });
-    forgetCourier(key);
-    return result;
-}
-
-/** Test the current login of a courier (saved or env) */
-async function testConnection(key) {
-    const c = courierByKey(key);
-    if (!c) throw httpError('Unknown courier', 404);
-    const cred = (await loadCredentials(true))[key];
-    if (!cred) throw httpError(`${c.name} is not connected`);
-    forgetCourier(key);
-    const result = await testCredential(c, cred);
-    if (cred.source === 'admin') {
-        await prisma.courierLogin.update({
-            where: { courier: key },
-            data: { lastStatus: result.ok ? 'ok' : 'error', lastError: result.ok ? null : result.message, lastTestedAt: new Date() },
-        }).catch(() => {});
-    }
-    return result;
-}
-
-/** Remove the saved login (env login, if any, is used again) */
-async function removeConnection(key) {
-    if (!courierByKey(key)) throw httpError('Unknown courier', 404);
-    await prisma.courierLogin.deleteMany({ where: { courier: key } });
-    forgetCourier(key);
+/** Which couriers the fraud check can use (for the Fraud Check page) */
+function connections() {
+    return COURIERS.map((c) => ({ key: c.key, name: c.name, connected: courierConfig.isConfigured(c.key) }));
 }
 
 // ---------------------------------------------------------------- checking
-async function askCouriers(phone, creds) {
+async function askCouriers(phone) {
     return Promise.all(COURIERS.map(async (c) => {
-        const cred = creds[c.key];
-        if (!cred) return { key: c.key, name: c.name, status: 'not_configured' };
+        if (!courierConfig.isConfigured(c.key)) return { key: c.key, name: c.name, status: 'not_configured' };
         try {
-            return { key: c.key, name: c.name, status: 'ok', ...(await c.check(phone, cred)) };
+            return { key: c.key, name: c.name, status: 'ok', ...(await c.check(phone)) };
         } catch (e) {
             console.error(`[fraud-check] ${c.name}:`, e.message);
             return { key: c.key, name: c.name, status: 'error', error: e.message };
@@ -484,8 +190,7 @@ async function checkPhone(phone, { refresh = false } = {}) {
     const local = normalizePhone(phone);
     if (!local) throw httpError('Invalid Bangladeshi mobile number');
 
-    const creds = await loadCredentials();
-    const configured = COURIERS.filter((c) => creds[c.key]).map((c) => c.key);
+    const configured = configuredKeys();
     let couriers, checkedAt, cached = false;
 
     const saved = await prisma.courierFraudCheck.findUnique({ where: { phone: local } }).catch(() => null);
@@ -496,7 +201,7 @@ async function checkPhone(phone, { refresh = false } = {}) {
         cached = true;
     } else if (configured.length) {
         if (!inFlight.has(local)) {
-            inFlight.set(local, askCouriers(local, creds).finally(() => inFlight.delete(local)));
+            inFlight.set(local, askCouriers(local).finally(() => inFlight.delete(local)));
         }
         couriers = await inFlight.get(local);
         checkedAt = new Date();
@@ -539,8 +244,7 @@ async function runQueue() {
     running = false;
 }
 async function queueChecks(phones) {
-    const creds = await loadCredentials();
-    if (!COURIERS.some((c) => creds[c.key])) return 0;
+    if (!configuredKeys().length) return 0;
     let added = 0;
     for (const p of phones) {
         const local = normalizePhone(p);
@@ -609,5 +313,5 @@ function checkInBackground(phone) {
 
 module.exports = {
     checkPhone, cachedSummaries, addReport, removeReport, checkInBackground, normalizePhone,
-    listConnections, saveConnection, testConnection, removeConnection, COURIERS,
+    connections, COURIERS,
 };
