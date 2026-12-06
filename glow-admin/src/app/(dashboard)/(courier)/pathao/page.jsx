@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { courierStatusesFor, courierStatusInfo } from "@/lib/courierStatuses";
+import { DateRangePicker, initialRange } from "@/components/inventory/InventoryUI";
 
 function PathaoManagementContent() {
     const searchParams = useSearchParams();
@@ -51,6 +52,7 @@ function PathaoManagementContent() {
     const [statusFilter, setStatusFilter] = useState("all");
     // exact courier status, same list as the courier's own merchant panel
     const [courierStatusFilter, setCourierStatusFilter] = useState("all");
+    const [dateRange, setDateRange] = useState(() => initialRange("all"));
     const [courierStatusCounts, setCourierStatusCounts] = useState({});
     // only the newest request may update the table (a slow older one must not overwrite a filter)
     const latestRequest = useRef(0);
@@ -90,7 +92,9 @@ function PathaoManagementContent() {
                 limit: "20",
                 search: searchQuery,
                 status: statusFilter,
-                courierStatus: courierStatusFilter
+                courierStatus: courierStatusFilter,
+                start: dateRange.start || "",
+                end: dateRange.end || ""
             });
 
             const requestId = ++latestRequest.current;
@@ -114,7 +118,7 @@ function PathaoManagementContent() {
         } finally {
             setLoadingShipments(false);
         }
-    }, [currentPage, searchQuery, statusFilter, courierStatusFilter]);
+    }, [currentPage, searchQuery, statusFilter, courierStatusFilter, dateRange.start, dateRange.end]);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -403,6 +407,16 @@ function PathaoManagementContent() {
                                 </button>
                             ))}
                         </div>
+
+                        {/* Booking date */}
+                        <DateRangePicker
+                            value={dateRange}
+                            onChange={(r) => {
+                                setDateRange(r);
+                                setCurrentPage(1);
+                            }}
+                            className="w-full md:w-60"
+                        />
 
                         {/* Search Input */}
                         <div className="relative flex-1 md:w-72 w-full">

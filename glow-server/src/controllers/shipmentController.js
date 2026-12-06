@@ -759,13 +759,22 @@ const getAllShipments = async (req, res) => {
             search = '',
             status = 'all',
             courier = 'all',
-            courierStatus = ''
+            courierStatus = '',
+            start = '',
+            end = ''
         } = req.query;
 
         const skip = (parseInt(page) - 1) * parseInt(limit);
         const take = parseInt(limit);
 
         const where = {};
+
+        // Booking date range, by Bangladesh calendar day (YYYY-MM-DD, either end may be open)
+        const day = /^\d{4}-\d{2}-\d{2}$/;
+        const createdAt = {};
+        if (day.test(String(start))) createdAt.gte = new Date(`${start}T00:00:00.000+06:00`);
+        if (day.test(String(end))) createdAt.lte = new Date(`${end}T23:59:59.999+06:00`);
+        if (createdAt.gte || createdAt.lte) where.createdAt = createdAt;
 
         if (status && status !== 'all') {
             where.status = status;
@@ -795,6 +804,7 @@ const getAllShipments = async (req, res) => {
         }
 
         const kpiWhere = courier && courier !== 'all' ? { courier: courier.toUpperCase() } : {};
+        if (where.createdAt) kpiWhere.createdAt = where.createdAt;
 
         const [
             total,
