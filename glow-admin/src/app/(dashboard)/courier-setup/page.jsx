@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import Swal from "sweetalert2";
-import { Settings2, Truck, Loader2, CheckCircle2, XCircle, Plug, Eye, EyeOff, Info, Copy, KeyRound, ServerCog } from "lucide-react";
+import { Settings2, Truck, Loader2, CheckCircle2, XCircle, Plug, Eye, EyeOff, Info, Copy, KeyRound } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner/LoadingSpinner";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import { apiClient } from "@/lib/apiClient";
@@ -30,7 +30,6 @@ function StatusPill({ c }) {
   const base = "px-2 py-0.5 rounded-full text-[11px] font-semibold border";
   if (!c.enabled) return <span className={`${base} bg-slate-50 text-slate-500 border-slate-200`}>Turned off</span>;
   if (!c.configured) return <span className={`${base} bg-slate-50 text-slate-500 border-slate-200`}>Not set up</span>;
-  if (c.source === "env") return <span className={`${base} bg-amber-50 text-amber-700 border-amber-200`}>Using server .env</span>;
   if (c.lastStatus === "error") return <span className={`${base} bg-rose-50 text-rose-700 border-rose-200`}>Test failed</span>;
   return <span className={`${base} bg-emerald-50 text-emerald-700 border-emerald-200`}>Connected</span>;
 }
@@ -173,12 +172,6 @@ function CourierCard({ c, onChange }) {
       )}
       {c.configured && c.lastStatus === "ok" && c.lastTestedAt && (
         <p className="flex items-center gap-1.5 text-xs text-emerald-600"><CheckCircle2 size={14} /> Test passed {timeAgo(c.lastTestedAt)}</p>
-      )}
-      {c.source === "env" && (
-        <p className="flex items-start gap-1.5 text-xs text-amber-700">
-          <ServerCog size={14} className="shrink-0 mt-px" />
-          These keys come from the server .env now. Press Save once: the keys move here, and you can then delete them from .env.
-        </p>
       )}
 
       <div className="flex flex-wrap items-center justify-end gap-2">

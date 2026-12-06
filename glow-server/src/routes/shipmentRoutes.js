@@ -12,6 +12,7 @@ const {
     createFraudReport,
     deleteFraudReport,
     getFraudSettings,
+    getCourierStatus,
     getCourierSettings,
     saveCourierSetting,
     testCourierSetting,
@@ -41,6 +42,7 @@ router.get('/fraud-check/:phone', authMiddleware, checkFraud);
 router.post('/fraud-reports', authMiddleware, createFraudReport);
 router.delete('/fraud-reports/:id', authMiddleware, deleteFraudReport);
 router.get('/fraud-settings', authMiddleware, getFraudSettings);
+router.get('/courier-status', authMiddleware, getCourierStatus);
 router.get('/courier-settings', authMiddleware, requireAdminUser, getCourierSettings);
 router.put('/courier-settings/:courier', authMiddleware, requireAdminUser, saveCourierSetting);
 router.post('/courier-settings/:courier/test', authMiddleware, requireAdminUser, testCourierSetting);

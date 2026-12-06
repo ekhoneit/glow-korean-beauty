@@ -1308,6 +1308,16 @@ const getFraudSettings = async (req, res) => {
  * POST   /api/shipments/courier-settings/:courier/test
  * DELETE /api/shipments/courier-settings/:courier
  */
+/** GET /api/shipments/courier-status: set up or not, per courier (no keys) */
+const getCourierStatus = async (req, res) => {
+    try {
+        return successResponse(res, "Courier status", await courierConfig.status());
+    } catch (error) {
+        console.error("getCourierStatus error:", error.message);
+        return errorResponse(res, error.message || "Failed to load courier status", error.status || 500);
+    }
+};
+
 const getCourierSettings = async (req, res) => {
     try {
         return successResponse(res, "Courier settings", await courierConfig.list());
@@ -1534,6 +1544,7 @@ module.exports = {
     createFraudReport,
     deleteFraudReport,
     getFraudSettings,
+    getCourierStatus,
     getCourierSettings,
     saveCourierSetting,
     testCourierSetting,

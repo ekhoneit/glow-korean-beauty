@@ -132,24 +132,9 @@ class PathaoService extends BaseCourierService {
                 throw new Error("Recipient address is required.");
             }
 
-            // If Pathao is not set up (Courier Setup), simulate a successful response for development/testing
+            // Never invent a consignment: an order marked dispatched with a fake id never reaches Pathao
             if (!this.isLiveConfigured()) {
-                console.warn("[PATHAO COURIER] Live credentials not found. Generating sandbox consignment mock.");
-                const mockConsignmentId = `PTH-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
-                const mockTrackingCode = `TRK-PTH-${Math.floor(100000 + Math.random() * 900000)}`;
-
-                return {
-                    success: true,
-                    consignmentId: mockConsignmentId,
-                    trackingCode: mockTrackingCode,
-                    invoice: String(invoice),
-                    courierStatus: 'Pending',
-                    normalizedStatus: 'Pending',
-                    raw: {
-                        mode: 'sandbox_simulation',
-                        message: 'Dispatched via Pathao simulation. To connect the live API, add the Pathao keys in Courier -> Courier Setup.'
-                    }
-                };
+                throw new Error("Pathao is not set up. Add the Pathao keys in Courier -> Courier Setup first.");
             }
 
             // Live Pathao API integration
@@ -212,13 +197,7 @@ class PathaoService extends BaseCourierService {
             if (!consignmentId) throw new Error("Consignment ID is required.");
 
             if (!this.isLiveConfigured()) {
-                return {
-                    success: true,
-                    deliveryStatus: 'In_Transit',
-                    normalizedStatus: 'InTransit',
-                    isReturned: false,
-                    raw: { mode: 'sandbox_simulation' }
-                };
+                throw new Error("Pathao is not set up (Courier -> Courier Setup).");
             }
 
             const token = await this._getAccessToken();

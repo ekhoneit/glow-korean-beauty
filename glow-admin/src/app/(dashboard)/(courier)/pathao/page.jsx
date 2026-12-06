@@ -57,6 +57,14 @@ function PathaoManagementContent() {
     const [currentPage, setCurrentPage] = useState(1);
     const [pagination, setPagination] = useState({ totalPages: 1, totalItems: 0, limit: 20 });
 
+    // Pathao set up in Courier Setup? null = checking
+    const [pathaoStatus, setPathaoStatus] = useState(null);
+    useEffect(() => {
+        apiClient("/api/shipments/courier-status")
+            .then((res) => setPathaoStatus((res.data || []).find((c) => c.key === "pathao") || { configured: false }))
+            .catch(() => setPathaoStatus({ configured: false }));
+    }, []);
+
     // Sync search query when URL parameters change
     useEffect(() => {
         const query = searchParams.get("search") || "";
@@ -303,10 +311,24 @@ function PathaoManagementContent() {
                                 <h1 className="text-2xl font-bold text-slate-800">
                                     Pathao Courier Shipments
                                 </h1>
-                                <span className="text-xs font-semibold px-2.5 py-0.5 bg-rose-100 text-rose-800 border border-rose-200 rounded-full flex items-center gap-1">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
-                                    API Connected
-                                </span>
+                                {pathaoStatus === null ? (
+                                    <span className="text-xs font-semibold px-2.5 py-0.5 bg-slate-50 text-slate-500 border border-slate-200 rounded-full">Checking…</span>
+                                ) : !pathaoStatus.configured ? (
+                                    <Link href="/courier-setup" title="Add the Pathao keys in Courier Setup" className="text-xs font-semibold px-2.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-full flex items-center gap-1 hover:bg-amber-100">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                        API Not Configured · Set up
+                                    </Link>
+                                ) : pathaoStatus.lastStatus === "error" ? (
+                                    <Link href="/courier-setup" title={pathaoStatus.lastError || "The last connection test failed"} className="text-xs font-semibold px-2.5 py-0.5 bg-rose-50 text-rose-700 border border-rose-200 rounded-full flex items-center gap-1 hover:bg-rose-100">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                                        Connection test failed
+                                    </Link>
+                                ) : (
+                                    <span className="text-xs font-semibold px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full flex items-center gap-1">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                        API Connected{pathaoStatus.mode === "sandbox" ? " · Sandbox" : ""}
+                                    </span>
+                                )}
                             </div>
                             <p className="text-xs text-slate-500">
                                 Dedicated Pathao parcel dispatching, consignment tracking, and return inventory controls

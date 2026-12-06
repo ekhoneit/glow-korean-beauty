@@ -2,8 +2,7 @@
  * Courier API settings (Steadfast, Pathao), managed from the admin panel: Courier -> Courier Setup.
  *
  * Values saved there live in the CourierSettings table, secrets encrypted (AES-256-GCM).
- * A courier with nothing saved still falls back to the old env vars, so a server that has
- * them keeps working until the settings are saved in the admin panel.
+ * Only the admin panel is used: STEADFAST_* / PATHAO_* env vars are ignored.
  *
  * Courier services read the settings synchronously through get(); load() refreshes them
  * from the database (on start, every minute, and right after a save).
@@ -16,26 +15,26 @@ const PATHAO_LIVE = 'https://api-hermes.pathao.com';
 const PATHAO_SANDBOX = 'https://courier-api-sandbox.pathao.com';
 const STEADFAST_URL = 'https://portal.packzy.com/api/v1';
 
-// Fields per courier. secret: never sent back to the browser. env: old env var names (fallback).
+// Fields per courier. secret: never sent back to the browser.
 const COURIERS = {
     steadfast: {
         name: 'Steadfast',
         fields: [
-            { key: 'apiKey', label: 'API Key', secret: true, required: true, env: ['STEADFAST_API_KEY'] },
-            { key: 'secretKey', label: 'Secret Key', secret: true, required: true, env: ['STEADFAST_SECRET_KEY'] },
-            { key: 'webhookToken', label: 'Webhook Auth Token (Bearer)', secret: true, env: ['STEADFAST_WEBHOOK_TOKEN'], help: 'Optional. Put the same token as the Auth Token in Steadfast webhook settings; every webhook is then checked by its signature.' },
-            { key: 'baseUrl', label: 'API Base URL', env: ['STEADFAST_BASE_URL'], default: STEADFAST_URL },
+            { key: 'apiKey', label: 'API Key', secret: true, required: true },
+            { key: 'secretKey', label: 'Secret Key', secret: true, required: true },
+            { key: 'webhookToken', label: 'Webhook Auth Token (Bearer)', secret: true, help: 'Optional. Put the same token as the Auth Token in Steadfast webhook settings; every webhook is then checked by its signature.' },
+            { key: 'baseUrl', label: 'API Base URL', default: STEADFAST_URL },
         ],
     },
     pathao: {
         name: 'Pathao',
         fields: [
-            { key: 'clientId', label: 'Client ID', required: true, env: ['PATHAO_CLIENT_ID'] },
-            { key: 'clientSecret', label: 'Client Secret', secret: true, required: true, env: ['PATHAO_CLIENT_SECRET'] },
-            { key: 'username', label: 'Merchant Email', required: true, env: ['PATHAO_CLIENT_EMAIL', 'PATHAO_USERNAME'] },
-            { key: 'password', label: 'Merchant Password', secret: true, required: true, env: ['PATHAO_CLIENT_PASSWORD', 'PATHAO_PASSWORD'] },
-            { key: 'storeId', label: 'Store ID', env: ['PATHAO_STORE_ID'] },
-            { key: 'baseUrl', label: 'Environment', env: ['PATHAO_BASE_URL'], default: PATHAO_SANDBOX, options: [{ value: PATHAO_LIVE, label: 'Live' }, { value: PATHAO_SANDBOX, label: 'Sandbox (testing)' }] },
+            { key: 'clientId', label: 'Client ID', required: true },
+            { key: 'clientSecret', label: 'Client Secret', secret: true, required: true },
+            { key: 'username', label: 'Merchant Email', required: true },
+            { key: 'password', label: 'Merchant Password', secret: true, required: true },
+            { key: 'storeId', label: 'Store ID' },
+            { key: 'baseUrl', label: 'Environment', default: PATHAO_LIVE, options: [{ value: PATHAO_LIVE, label: 'Live' }, { value: PATHAO_SANDBOX, label: 'Sandbox (testing)' }] },
         ],
     },
 };
@@ -65,13 +64,13 @@ function decrypt(value) {
     return JSON.parse(Buffer.concat([d.update(Buffer.from(data, 'base64')), d.final()]).toString('utf8'));
 }
 
-// ---- in-memory state: { courier: { values, source: 'admin'|'env'|null, enabled, row } }
+// ---- in-memory state: { courier: { values, source: 'admin'|null, enabled, row } }
 let state = null;
 const versions = {};
 
-function fromEnv(courier) {
+function defaults(courier) {
     const values = {};
-    for (const f of COURIERS[courier].fields) values[f.key] = envOf(f.env) || f.default || '';
+    for (const f of COURIERS[courier].fields) values[f.key] = f.default || '';
     return values;
 }
 const complete = (courier, values) => COURIERS[courier].fields.every((f) => !f.required || clean(values[f.key]));
@@ -93,8 +92,7 @@ function build(rows) {
             }
             next[courier] = { values, source: 'admin', enabled: row.enabled, row };
         } else {
-            const values = fromEnv(courier);
-            next[courier] = { values, source: complete(courier, values) ? 'env' : null, enabled: true, row: null };
+            next[courier] = { values: defaults(courier), source: null, enabled: true, row: null };
         }
         const fp = JSON.stringify([next[courier].values, next[courier].enabled]);
         if (state?.[courier] && JSON.stringify([state[courier].values, state[courier].enabled]) !== fp) versions[courier] = (versions[courier] || 0) + 1;
@@ -207,7 +205,7 @@ async function testValues(courier, v) {
 
 /**
  * Save from the admin panel, then test. A blank secret keeps the current one
- * (the saved value, or the env value the server is using now).
+ * (the saved value).
  */
 async function save(courier, body = {}) {
     const def = COURIERS[courier];
@@ -253,10 +251,28 @@ async function test(courier) {
     return result;
 }
 
+/** Safe status for courier pages (no keys): is it set up, live or sandbox, last test */
+async function status() {
+    await load();
+    return Object.entries(COURIERS).map(([courier, def]) => {
+        const s = state[courier];
+        const base = clean(s.values.baseUrl).replace(/\/+$/, '');
+        return {
+            key: courier,
+            name: def.name,
+            configured: isConfigured(courier),
+            mode: courier === 'pathao' ? (base === PATHAO_SANDBOX ? 'sandbox' : 'live') : 'live',
+            lastStatus: s.row?.lastStatus || null,
+            lastError: s.row?.lastError || null,
+            lastTestedAt: s.row?.lastTestedAt || null,
+        };
+    });
+}
+
 async function remove(courier) {
     if (!COURIERS[courier]) throw httpError('Unknown courier', 404);
     await prisma.courierSetting.deleteMany({ where: { courier } });
     await load();
 }
 
-module.exports = { COURIERS, PATHAO_LIVE, PATHAO_SANDBOX, STEADFAST_URL, load, get, isConfigured, version, startAutoReload, list, save, test, remove };
+module.exports = { COURIERS, PATHAO_LIVE, PATHAO_SANDBOX, STEADFAST_URL, load, get, isConfigured, version, startAutoReload, list, status, save, test, remove };
