@@ -1537,3 +1537,197 @@ model CourierLogin {
 
   @@map("CourierLogins")
 }
+
+// ============================================================
+// INVENTORY: suppliers, purchases, returns, adjustments, ledger
+// ============================================================
+
+model Supplier {
+  id         Int      @id @default(autoincrement())
+  name       String
+  phone      String?
+  email      String?
+  company    String?
+  address    String?
+  openingDue Decimal  @default(0) @db.Decimal(12, 2) // what we already owed before using the system
+  note       String?
+  status     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  purchases Purchase[]
+  payments  SupplierPayment[]
+  returns   PurchaseReturn[]
+
+  @@index([name])
+  @@map("Suppliers")
+}
+
+model Purchase {
+  id         Int       @id @default(autoincrement())
+  purchaseNo String    @unique
+  supplierId Int
+  supplier   Supplier  @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  date       DateTime  @default(now())
+  invoiceNo  String? // supplier's own invoice / bill number
+  status     String    @default("RECEIVED") // ORDERED | RECEIVED | CANCELLED
+  receivedAt DateTime?
+  subtotal   Decimal   @default(0) @db.Decimal(12, 2)
+  otherCost  Decimal   @default(0) @db.Decimal(12, 2) // carrying/packing charged by supplier, payable
+  discount   Decimal   @default(0) @db.Decimal(12, 2)
+  grandTotal Decimal   @default(0) @db.Decimal(12, 2) // subtotal + otherCost - discount
+  updateCost Boolean   @default(true) // update product cost price (weighted average) on receive
+  note       String?
+  createdBy  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  items    PurchaseItem[]
+  payments SupplierPayment[]
+  returns  PurchaseReturn[]
+
+  @@index([supplierId])
+  @@index([date])
+  @@index([status])
+  @@map("Purchases")
+}
+
+model PurchaseItem {
+  id               Int      @id @default(autoincrement())
+  purchaseId       Int
+  purchase         Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId        Int
+  productVariantId Int?
+  productName      String // snapshot, survives product rename/delete
+  variantLabel     String?
+  sku              String?
+  quantity         Int
+  unitCost         Decimal  @db.Decimal(12, 2)
+  lineTotal        Decimal  @db.Decimal(12, 2)
+  returnedQty      Int      @default(0)
+
+  @@index([purchaseId])
+  @@index([productId])
+  @@map("PurchaseItems")
+}
+
+model SupplierPayment {
+  id         Int       @id @default(autoincrement())
+  paymentNo  String    @unique
+  supplierId Int
+  supplier   Supplier  @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseId Int?
+  purchase   Purchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  date       DateTime  @default(now())
+  amount     Decimal   @db.Decimal(12, 2)
+  method     String    @default("Cash")
+  reference  String?
+  note       String?
+  createdBy  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([supplierId])
+  @@index([purchaseId])
+  @@index([date])
+  @@map("SupplierPayments")
+}
+
+model PurchaseReturn {
+  id          Int       @id @default(autoincrement())
+  returnNo    String    @unique
+  supplierId  Int
+  supplier    Supplier  @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchaseId  Int?
+  purchase    Purchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  date        DateTime  @default(now())
+  totalAmount Decimal   @default(0) @db.Decimal(12, 2) // credit from supplier (reduces payable)
+  reason      String?
+  note        String?
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+
+  items PurchaseReturnItem[]
+
+  @@index([supplierId])
+  @@index([purchaseId])
+  @@index([date])
+  @@map("PurchaseReturns")
+}
+
+model PurchaseReturnItem {
+  id               Int            @id @default(autoincrement())
+  returnId         Int
+  purchaseReturn   PurchaseReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  purchaseItemId   Int?
+  productId        Int
+  productVariantId Int?
+  productName      String
+  variantLabel     String?
+  sku              String?
+  quantity         Int
+  unitCost         Decimal        @db.Decimal(12, 2)
+  lineTotal        Decimal        @db.Decimal(12, 2)
+
+  @@index([returnId])
+  @@index([productId])
+  @@map("PurchaseReturnItems")
+}
+
+model StockAdjustment {
+  id           Int      @id @default(autoincrement())
+  adjustmentNo String   @unique
+  date         DateTime @default(now())
+  note         String?
+  createdBy    String?
+  createdAt    DateTime @default(now())
+
+  items StockAdjustmentItem[]
+
+  @@index([date])
+  @@map("StockAdjustments")
+}
+
+model StockAdjustmentItem {
+  id               Int             @id @default(autoincrement())
+  adjustmentId     Int
+  adjustment       StockAdjustment @relation(fields: [adjustmentId], references: [id], onDelete: Cascade)
+  productId        Int
+  productVariantId Int?
+  productName      String
+  variantLabel     String?
+  sku              String?
+  type             String // ADDITION | SUBTRACTION
+  reason           String
+  quantity         Int // always positive; type gives the direction
+  unitCost         Decimal         @default(0) @db.Decimal(12, 2) // cost at the time, for loss value
+  lineValue        Decimal         @default(0) @db.Decimal(12, 2)
+
+  @@index([adjustmentId])
+  @@index([productId])
+  @@index([type, reason])
+  @@map("StockAdjustmentItems")
+}
+
+// Every change to Product.quantity / ProductVariant.quantity is written here by a
+// database trigger (scripts/inventory-setup.sql), so the ledger always sums to the
+// live stock. App code only tags the change (type/reference) via set_config('inv.ctx').
+model StockMovement {
+  id               Int      @id @default(autoincrement())
+  productId        Int
+  productVariantId Int?
+  quantity         Int // signed: + in, - out
+  balanceAfter     Int
+  type             String // OPENING, SALE, SALE_RESTORE, RETURN, PURCHASE, PURCHASE_CANCEL, PURCHASE_RETURN, ADJUSTMENT, MANUAL_EDIT, REMOVED, RECONCILE
+  refType          String? // order | purchase | purchase_return | adjustment | product
+  refId            Int?
+  refLabel         String?
+  note             String?
+  createdBy        String?
+  createdAt        DateTime @default(now())
+
+  @@index([productId, productVariantId, createdAt])
+  @@index([createdAt])
+  @@index([type])
+  @@index([refType, refId])
+  @@map("StockMovements")
+}

@@ -6,6 +6,7 @@ import {
   BadgePercent,
   BaggageClaim,
   BarChart3,
+  BookOpenText,
   Boxes,
   Briefcase,
   ChartColumn,
@@ -47,6 +48,9 @@ import {
   CopyCheck,
   X,
   PhoneCall,
+  ShoppingBag,
+  SlidersHorizontal,
+  Undo2,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -56,6 +60,18 @@ import brandLogo from "../../../public/glowbeauty.png";
 import { useStoreSetting } from "@/hooks/useStoreSetting";
 import { usePermission } from "@/context/PermissionProvider";
 import "./style.css";
+
+// The sub-item for the current page: exact match, or the longest href that is a
+// parent path of it (so /suppliers/5 and /purchases/create keep their menu item lit).
+const activeSubHref = (subItems = [], pathname = "") => {
+  let best = null;
+  for (const sub of subItems) {
+    if (sub.href === pathname || pathname.startsWith(`${sub.href}/`)) {
+      if (!best || sub.href.length > best.length) best = sub.href;
+    }
+  }
+  return best;
+};
 
 // Menu order follows how a store team works day-to-day:
 // sell -> manage catalog -> ship -> market -> storefront -> finance -> admin.
@@ -119,7 +135,13 @@ const NAVIGATION_ITEMS = [
     icon: Boxes,
     section: "Catalog",
     subItems: [
+      { name: "Inventory Dashboard", href: "/inventory", icon: LayoutDashboard, permission: ["inventory.view", "manage_stock.view"] },
       { name: "Manage Stock", href: "/manage-stock", icon: Boxes, permission: "manage_stock.view" },
+      { name: "Stock Ledger", href: "/stock-ledger", icon: BookOpenText, permission: ["inventory.view", "manage_stock.view"] },
+      { name: "Suppliers", href: "/suppliers", icon: Truck, permission: ["supplier.view", "manage_stock.view"] },
+      { name: "Purchases", href: "/purchases", icon: ShoppingBag, permission: ["purchase.view", "manage_stock.view"] },
+      { name: "Purchase Returns", href: "/purchase-returns", icon: Undo2, permission: ["purchase.view", "manage_stock.view"] },
+      { name: "Stock Adjustment", href: "/stock-adjustment", icon: SlidersHorizontal, permission: ["stock_adjustment.view", "manage_stock.view"] },
     ]
   },
 
@@ -243,9 +265,7 @@ const Sidebar = ({
 
   // Keep the group that contains the current page open
   useEffect(() => {
-    const active = NAVIGATION_ITEMS.find((item) =>
-      item.subItems?.some((sub) => sub.href === pathname)
-    );
+    const active = NAVIGATION_ITEMS.find((item) => activeSubHref(item.subItems, pathname));
     if (active) {
       setExpandedItems((prev) => (prev[active.id] ? prev : { ...prev, [active.id]: true }));
     }
@@ -433,9 +453,8 @@ const NavItem = ({
   const hasSubItems = item.subItems && item.subItems.length > 0;
   const Icon = item.icon;
 
-  const hasActiveSubItem = hasSubItems && item.subItems.some(
-    sub => sub.href === pathname
-  );
+  const activeHref = hasSubItems ? activeSubHref(item.subItems, pathname) : null;
+  const hasActiveSubItem = Boolean(activeHref);
 
   const isMainItem = !hasSubItems;
 
@@ -541,7 +560,7 @@ const NavItem = ({
         <div className="ml-[21px] mt-0.5 mb-1 space-y-0.5 border-l border-slate-200 pl-3">
           {item.subItems.map((subItem) => {
             const SubIcon = subItem.icon;
-            const isSubActive = pathname === subItem.href;
+            const isSubActive = activeHref === subItem.href;
 
             return (
               <Link

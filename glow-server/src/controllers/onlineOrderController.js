@@ -1,6 +1,7 @@
 const prisma = require('../utils/db.js');
 const { generateNumber } = require('../utils/generateNumber.js');
 const { errorResponse, successResponse } = require("../utils/responseHandler");
+const { setStockContext, stockContextOp, actorOf } = require("../utils/stockContext");
 const axios = require('axios');
 // BizMation removed — abandoned/failed orders are handled natively via FollowUpTask
 
@@ -619,6 +620,7 @@ const createOrder = async (req, res) => {
                 });
 
                 // Update inventory for regular items only (and deduct combo items for combo products)
+                await setStockContext(tx, { type: 'SALE', refType: 'order', refId: newOrder.id, refLabel: `Order #${newOrder.orderNumber}`, by: actorOf(req) });
                 for (const item of validatedItems) {
                     const qty = parseInt(item.quantity || 1);
 
@@ -1120,6 +1122,7 @@ const updateOrder = async (req, res) => {
             where: { id: Number(id) },
             select: {
                 id: true,
+                orderNumber: true,
                 status: true,
                 orderItems: {
                     select: {
@@ -1204,6 +1207,7 @@ const updateOrder = async (req, res) => {
 
                     // 1. Moving from Active status -> Returned / Cancelled (Restore stock back into inventory)
                     if (!isCurrentlyRestored && willBeRestored) {
+                        await setStockContext(tx, { type: 'SALE_RESTORE', refType: 'order', refId: existingOrder.id, refLabel: `Order #${existingOrder.orderNumber} → ${nextStatusNorm}`, by: actorOf(req) });
                         for (const item of existingOrder.orderItems) {
                             const qty = parseInt(item.quantity || 1);
                             if (item.productVariantId) {
@@ -1239,6 +1243,7 @@ const updateOrder = async (req, res) => {
                     }
                     // 2. Moving from Returned / Cancelled back to Active status (Deduct stock from inventory again)
                     else if (isCurrentlyRestored && !willBeRestored) {
+                        await setStockContext(tx, { type: 'SALE', refType: 'order', refId: existingOrder.id, refLabel: `Order #${existingOrder.orderNumber} → ${nextStatusNorm}`, by: actorOf(req) });
                         for (const item of existingOrder.orderItems) {
                             const qty = parseInt(item.quantity || 1);
                             if (item.productVariantId) {
@@ -1342,7 +1347,7 @@ const deleteOrder = async (req, res) => {
         const { id } = req.params;
         const existingOrder = await prisma.onlineOrder.findUnique({
             where: { id: Number(id) },
-            include: { orderItems: { include: { product: { select: { trackQuantity: true } } } }, shipment: true }
+            include: { orderItems: { include: { product: { select: { trackQuantity: true, productType: true, comboItems: { select: { productId: true, quantity: true } } } } } }, shipment: true }
         });
 
         if (!existingOrder) return errorResponse(res, "Order not found", 404);
@@ -1353,6 +1358,7 @@ const deleteOrder = async (req, res) => {
 
             // If deleting an order whose stock hasn't been restored yet, restore stock to inventory
             if (!isRestored && existingOrder.orderItems?.length > 0) {
+                await setStockContext(tx, { type: 'SALE_RESTORE', refType: 'order', refId: existingOrder.id, refLabel: `Order #${existingOrder.orderNumber} deleted`, by: actorOf(req) });
                 for (const item of existingOrder.orderItems) {
                     const qty = parseInt(item.quantity || 1);
                     if (item.productVariantId) {
@@ -1360,6 +1366,14 @@ const deleteOrder = async (req, res) => {
                             where: { id: item.productVariantId },
                             data: { quantity: { increment: qty } }
                         });
+                    } else if (item.product?.productType === 'combo' && item.product?.comboItems?.length > 0) {
+                        // checkout deducted the combo's component products, so put those back
+                        for (const cItem of item.product.comboItems) {
+                            await tx.product.update({
+                                where: { id: cItem.productId },
+                                data: { quantity: { increment: parseInt(cItem.quantity || 1) * qty } }
+                            });
+                        }
                     } else if (item.productId) {
                         await tx.product.update({
                             where: { id: item.productId },
@@ -1606,7 +1620,7 @@ const addOrderItems = async (req, res) => {
             prisma.onlineOrder.findUnique({
                 where: { id: orderId },
                 select: {
-                    id: true, status: true, note: true, totalAmount: true, shippingCost: true, grandTotal: true, paidAmount: true,
+                    id: true, orderNumber: true, status: true, note: true, totalAmount: true, shippingCost: true, grandTotal: true, paidAmount: true,
                     orderItems: { select: { id: true, productId: true, productVariantId: true, unitPrice: true, discount: true } },
                     shipment: { select: { status: true } },
                 },
@@ -1675,7 +1689,7 @@ const addOrderItems = async (req, res) => {
         const noteLine = `[Upsell by ${agentName}] +৳${addedTotal}: ${summary}${newShipping !== oldShipping ? ` | Delivery ৳${oldShipping} → ৳${newShipping}` : ''}${note ? ` | ${String(note).trim()}` : ''}`;
 
         // all writes in one batched transaction (no interactive round trips)
-        const ops = [];
+        const ops = [stockContextOp({ type: 'SALE', refType: 'order', refId: orderId, refLabel: `Order #${order.orderNumber} (items added)`, by: agentName || actorOf(req) })];
         for (const l of lines) {
             // same product + variant + price already in the order -> increase that line
             const same = order.orderItems.find((it) =>

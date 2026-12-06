@@ -79,3 +79,9 @@ require('./utils/ensurePermissions')
   .ensurePermissions()
   .then((n) => console.log(`[permissions] ensured ${n} permissions`))
   .catch((e) => console.error('[permissions] sync failed:', e.message));
+
+// ---- Stock ledger trigger + opening balance (idempotent; no-op once installed) ----
+require('./utils/inventorySetup')
+  .ensureInventoryLedger(require('./utils/db'))
+  .then((r) => { if (r?.installed) console.log(`[inventory] ledger trigger installed (${r.schema}), opening rows: ${r.opening}`); })
+  .catch((e) => console.error('[inventory] ledger setup failed:', e.message));

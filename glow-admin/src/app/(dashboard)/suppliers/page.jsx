@@ -1,257 +1,174 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Edit, Trash2, Plus, FileText, RotateCcw, Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import toast from "react-hot-toast";
+import { Truck, Plus, Search, Phone, MessageCircle, Copy, Wallet, FileText, Pencil, Trash2, Users, ShoppingBag, CheckCircle2, AlertCircle } from "lucide-react";
+import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
+import { usePermission } from "@/context/PermissionProvider";
+import { apiClient } from "@/lib/apiClient";
+import ExportButtons from "@/components/accounting/ExportButtons";
+import { useSuppliers, money, qty } from "@/lib/inventory";
+import { InventoryNavTabs, PageHeader, StatCard, Card, LoadingBlock, EmptyState, Pill, btn, input, th, td } from "@/components/inventory/InventoryUI";
+import { SupplierFormModal, SupplierPaymentModal } from "@/components/inventory/SupplierModals";
 
-const Suppliers = () => {
+const waNumber = (p) => {
+    const d = String(p || "").replace(/\D/g, "");
+    return d.startsWith("880") ? d : d.startsWith("0") ? `88${d}` : d;
+};
 
-    const [stocks, setStocks] = useState([]);
-    const [currentPage, setCurrentPage] = useState(1);
-    const [rowsPerPage, setRowsPerPage] = useState(10);
+function BalanceCell({ value }) {
+    if (value > 0) return <span className="font-semibold text-rose-600 tabular-nums">{money(value)}</span>;
+    if (value < 0) return <span className="font-semibold text-emerald-600 tabular-nums">{money(-value)} <span className="text-[10px] font-medium">adv.</span></span>;
+    return <span className="text-gray-400 tabular-nums">{money(0)}</span>;
+}
 
-    useEffect(() => {
-        setStocks(customerData);
-    }, []);
+export default function SuppliersPage() {
+    const [search, setSearch] = useState("");
+    const [status, setStatus] = useState("all");
+    const [editing, setEditing] = useState(null);
+    const [formOpen, setFormOpen] = useState(false);
+    const [paying, setPaying] = useState(null);
+    const { hasPermission } = usePermission();
+    const canManage = hasPermission(["supplier.manage", "manage_stock.update"]);
 
-    // Pagination calculations
-    const indexOfLastItem = currentPage * rowsPerPage;
-    const indexOfFirstItem = indexOfLastItem - rowsPerPage;
-    const currentStocks = stocks.slice(indexOfFirstItem, indexOfLastItem);
+    const { suppliers, totals, isLoading, mutate } = useSuppliers({ status });
 
-    const totalPages = Math.ceil(stocks.length / rowsPerPage);
+    const list = useMemo(() => {
+        const t = search.trim().toLowerCase();
+        return t ? suppliers.filter((s) => [s.name, s.phone, s.company].some((x) => x?.toLowerCase().includes(t))) : suppliers;
+    }, [suppliers, search]);
 
-    const handlePageChange = (page) => {
-        if (page >= 1 && page <= totalPages) {
-            setCurrentPage(page);
+    const remove = async (s) => {
+        if (!confirm(`Delete supplier "${s.name}"?`)) return;
+        try {
+            const res = await apiClient(`/api/inventory/suppliers/${s.id}`, { method: "DELETE" });
+            toast.success(res.message);
+            mutate();
+        } catch (e) {
+            toast.error(e.message);
         }
     };
 
+    const exportRows = list.map((s, i) => ({
+        SL: i + 1, Name: s.name, Mobile: s.phone || "", Company: s.company || "", "Previous Due": s.openingDue, "Total Purchase": s.totalPurchase,
+        "Total Paid": s.totalPaid, "Total Return": s.totalReturn, "Payable (+) / Advance (-)": s.balance, Status: s.status ? "Active" : "Inactive",
+    }));
+
     return (
-        <div className="p-6 bg-gray-50 min-h-screen">
-            {/* Header */}
-            <div className="md:flex justify-between gap-10">
-                <div className="mb-6">
-                    <h2 className="text-xl font-semibold">Suppliers List</h2>
-                    <p className="text-sm text-gray-500">Manage your Suppliers</p>
-                </div>
+        <ProtectedRoute requiredPermission={["supplier.view", "manage_stock.view"]}>
+            <div className="pb-12 text-gray-800">
+                <InventoryNavTabs />
+                <PageHeader icon={Truck} title="Suppliers" subtitle="Who you buy from, what you bought, and what you still owe">
+                    <ExportButtons data={exportRows} fileName="suppliers" sheetName="Suppliers" showPrint={false} />
+                    {canManage && <button type="button" onClick={() => setPaying({})} className={btn.outline}><Wallet size={15} /> Pay Supplier</button>}
+                    {canManage && <button type="button" onClick={() => { setEditing(null); setFormOpen(true); }} className={btn.primary}><Plus size={15} /> Add Supplier</button>}
+                </PageHeader>
 
-                {/* Top Buttons */}
-                <div className="md:flex items-center justify-between mb-4 gap-10 space-y-3 md:space-y-0">
-                    <div className="flex gap-4">
-                        <button
-                            title="pdf"
-                            className="p-2 border rounded bg-red-50 text-red-600 hover:bg-red-200 cursor-pointer"
-                        >
-                            <FileText size={18} />
-                        </button>
-                        <button
-                            title="xls"
-                            className="p-2 border rounded bg-green-50 text-green-600 hover:bg-green-200 cursor-pointer"
-                        >
-                            <FileText size={18} />
-                        </button>
-                        <button
-                            title="Refresh"
-                            className="p-2 border rounded bg-sky-50 text-sky-600 hover:bg-sky-200 cursor-pointer"
-                            onClick={() => setStocks(customerData)}
-                        >
-                            <RotateCcw size={18} />
-                        </button>
+                {totals && (
+                    <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+                        <StatCard title="Suppliers" value={qty(suppliers.length)} hint={`${suppliers.filter((s) => s.status).length} active`} icon={Users} tone="slate" />
+                        <StatCard title="Total Purchase" value={money(totals.totalPurchase)} hint="Received purchases" icon={ShoppingBag} tone="blue" />
+                        <StatCard title="Total Paid" value={money(totals.totalPaid)} hint={`Returns credited ${money(totals.totalReturn)}`} icon={CheckCircle2} tone="green" />
+                        <StatCard title="You Owe" value={money(totals.payable)} hint="Total payable to suppliers" icon={AlertCircle} tone="red" />
+                        <StatCard title="Advance Paid" value={money(totals.advance)} hint="Paid ahead to suppliers" icon={Wallet} tone="violet" />
                     </div>
-                    <button className="flex items-center gap-2 px-2 py-2 rounded bg-secound text-white hover:text-secound hover:bg-transparent border border-secound cursor-pointer">
-                        <Plus size={18} /> Add Supplier
-                    </button>
-                </div>
-            </div>
+                )}
 
-            <div className="bg-white p-4 rounded-md shadow-md border border-gray-100">
-                {/* Search and Filters */}
-                <div className="lg:flex justify-between gap-10 mb-5">
-                    <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-2 flex items-center pointer-events-none">
-                            <Search className="h-5 w-5 text-gray-400" />
-                        </div>
-                        <input
-                            type="search"
-                            placeholder="Search..."
-                            className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 sm:text-sm"
-                        />
-                    </div>
-                    <div className="flex gap-5">
-                        <select className="border border-gray-200 bg-white rounded px-3 py-1 outline-none focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500">
-                            <option>Status</option>
-                        </select>
-                    </div>
-                </div>
-
-                {/* Table */}
-                <div className="overflow-x-auto border border-gray-100 rounded bg-white">
-                    <table className="w-full border border-gray-200 text-sm">
-                        <thead>
-                            <tr className="bg-yellow-50 text-left">
-                                <th className="px-3 py-3">
-                                    Code
-                                </th>
-                                <th className="px-3 py-3">Supplier Name</th>
-                                <th className="px-3 py-3">Email</th>
-                                <th className="px-3 py-3">Phone</th>
-                                <th className="px-3 py-3">Status</th>
-                                <th className="px-3 py-3">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {currentStocks.length > 0 ? (
-                                currentStocks.map((item) => (
-                                    <tr
-                                        key={item.id}
-                                        className="border border-gray-200 hover:bg-gray-50 transition-colors"
-                                    >
-                                        <td className="px-3 py-2">
-                                            {item.code}
-                                        </td>
-                                        <td className="px-3 py-2">{item.supplier_name}</td>
-                                        <td className="px-3 py-2">{item.email}</td>
-                                        <td className="px-3 py-2">{item.phone}</td>
-                                        <td className="px-3 py-2">{item.status}</td>
-                                        <td className="px-6 py-2 whitespace-nowrap text-sm font-medium">
-                                            <div className="flex items-center gap-2">
-                                                <button
-                                                    onClick={() => handleEdit(category._id)}
-                                                    className="inline-flex items-center p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded transition-colors"
-                                                    title="Edit"
-                                                >
-                                                    <Edit size={20} />
-                                                </button>
-                                                <button
-                                                    onClick={() => handleDelete(category._id)}
-                                                    className="inline-flex items-center p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                                                    title="Delete"
-                                                >
-                                                    <Trash2 size={20} />
-                                                </button>
-                                            </div>
-                                        </td>
+                <Card
+                    title="Supplier List"
+                    subtitle="Payable = previous due + purchases − payments − returns"
+                    actions={
+                        <>
+                            <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${input} w-auto py-1.5 cursor-pointer`}>
+                                <option value="all">All suppliers</option>
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                            </select>
+                            <div className="relative">
+                                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, mobile, company" className={`${input} pl-8 py-1.5 w-56`} />
+                            </div>
+                        </>
+                    }
+                >
+                    {isLoading ? (
+                        <LoadingBlock />
+                    ) : list.length === 0 ? (
+                        <EmptyState icon={Truck} title={suppliers.length ? "No supplier matches" : "No suppliers yet"} text="Add the suppliers you buy products from to track purchases and dues." action={canManage && !suppliers.length && <button type="button" onClick={() => { setEditing(null); setFormOpen(true); }} className={btn.primary}><Plus size={15} /> Add Supplier</button>} />
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full">
+                                <thead className="bg-gray-50 border-b border-gray-100">
+                                    <tr>
+                                        <th className={th}>SL</th>
+                                        <th className={th}>Name</th>
+                                        <th className={th}>Mobile</th>
+                                        <th className={`${th} text-right`}>Previous Due</th>
+                                        <th className={`${th} text-right`}>Total Purchase</th>
+                                        <th className={`${th} text-right`}>Total Paid</th>
+                                        <th className={`${th} text-right`}>Total Return</th>
+                                        <th className={`${th} text-right`}>Payable / Advance</th>
+                                        <th className={`${th} text-right`}>Action</th>
                                     </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td colSpan="12" className="text-center py-5 text-gray-400">
-                                        No customer found.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {list.map((s, i) => (
+                                        <tr key={s.id} className="hover:bg-gray-50/70">
+                                            <td className={`${td} text-gray-400`}>{i + 1}</td>
+                                            <td className={td}>
+                                                <Link href={`/suppliers/${s.id}`} className="font-semibold text-secound hover:underline">{s.name}</Link>
+                                                <div className="flex items-center gap-1.5 mt-0.5">
+                                                    {s.company && <span className="text-[11px] text-gray-500">{s.company}</span>}
+                                                    {!s.status && <Pill className="bg-gray-100 text-gray-500">Inactive</Pill>}
+                                                    <span className="text-[11px] text-gray-400">{s.purchaseCount} purchase(s)</span>
+                                                </div>
+                                            </td>
+                                            <td className={td}>
+                                                {s.phone ? (
+                                                    <div className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-gray-50 pl-2.5 pr-1 py-1">
+                                                        <span className="text-xs font-mono text-gray-700 mr-1">{s.phone}</span>
+                                                        <a href={`https://wa.me/${waNumber(s.phone)}`} target="_blank" rel="noreferrer" className="p-1 rounded bg-emerald-500 text-white hover:bg-emerald-600" title="WhatsApp"><MessageCircle size={12} /></a>
+                                                        <a href={`tel:${s.phone}`} className="p-1 rounded bg-secound text-white hover:bg-secound-hover" title="Call"><Phone size={12} /></a>
+                                                        <button type="button" onClick={() => { navigator.clipboard?.writeText(s.phone); toast.success("Number copied"); }} className="p-1 rounded bg-gray-500 text-white hover:bg-gray-600 cursor-pointer" title="Copy"><Copy size={12} /></button>
+                                                    </div>
+                                                ) : <span className="text-gray-300">—</span>}
+                                            </td>
+                                            <td className={`${td} text-right tabular-nums`}>{money(s.openingDue)}</td>
+                                            <td className={`${td} text-right tabular-nums`}>{money(s.totalPurchase)}</td>
+                                            <td className={`${td} text-right tabular-nums`}>{money(s.totalPaid)}</td>
+                                            <td className={`${td} text-right tabular-nums`}>{money(s.totalReturn)}</td>
+                                            <td className={`${td} text-right`}><BalanceCell value={s.balance} /></td>
+                                            <td className={`${td} text-right`}>
+                                                <div className="inline-flex items-center gap-1">
+                                                    {canManage && <button type="button" onClick={() => setPaying({ supplierId: s.id })} className="px-2.5 py-1.5 text-xs rounded bg-secound text-white hover:bg-secound-hover inline-flex items-center gap-1 cursor-pointer"><Wallet size={13} /> Pay</button>}
+                                                    <Link href={`/suppliers/${s.id}`} className="p-1.5 rounded border border-gray-200 text-gray-600 hover:bg-gray-50" title="Statement"><FileText size={14} /></Link>
+                                                    {canManage && <button type="button" onClick={() => { setEditing(s); setFormOpen(true); }} className="p-1.5 rounded border border-gray-200 text-gray-600 hover:bg-gray-50 cursor-pointer" title="Edit"><Pencil size={14} /></button>}
+                                                    {canManage && <button type="button" onClick={() => remove(s)} className="p-1.5 rounded border border-gray-200 text-rose-500 hover:bg-rose-50 cursor-pointer" title="Delete"><Trash2 size={14} /></button>}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                                <tfoot className="bg-gray-50 border-t-2 border-gray-200 font-bold text-sm">
+                                    <tr>
+                                        <td className={td} colSpan={3}>Total ({list.length})</td>
+                                        <td className={`${td} text-right tabular-nums`}>{money(list.reduce((a, s) => a + s.openingDue, 0))}</td>
+                                        <td className={`${td} text-right tabular-nums`}>{money(list.reduce((a, s) => a + s.totalPurchase, 0))}</td>
+                                        <td className={`${td} text-right tabular-nums`}>{money(list.reduce((a, s) => a + s.totalPaid, 0))}</td>
+                                        <td className={`${td} text-right tabular-nums`}>{money(list.reduce((a, s) => a + s.totalReturn, 0))}</td>
+                                        <td className={`${td} text-right`}><BalanceCell value={Math.round(list.reduce((a, s) => a + s.balance, 0) * 100) / 100} /></td>
+                                        <td className={td} />
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    )}
+                </Card>
 
-                {/* Pagination */}
-                <div className="flex items-center justify-between mt-8 text-sm ">
-                    <div className="flex items-center gap-2 text-gray-500">
-                        <span>Rows per page:</span>
-                        <select
-                            className="border rounded px-2 py-1"
-                            value={rowsPerPage}
-                            onChange={(e) => {
-                                setRowsPerPage(Number(e.target.value));
-                                setCurrentPage(1);
-                            }}
-                        >
-
-                            <option value="10">10</option>
-                            <option value="20">20</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                        </select>
-                        <span>
-                            Showing {indexOfFirstItem + 1} -{" "}
-                            {Math.min(indexOfLastItem, stocks.length)} of {stocks.length}
-                        </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        {/* Prev Button */}
-                        <button
-                            onClick={() => handlePageChange(currentPage - 1)}
-                            disabled={currentPage === 1}
-                            className="p-1 border border-gray-200 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                        >
-                            &lt;
-                        </button>
-
-                        {/* Smart Pagination */}
-                        {Array.from({ length: totalPages }, (_, i) => i + 1)
-                            .filter((page) => {
-                                // Always show first and last
-                                if (page === 1 || page === totalPages) return true;
-                                // Show nearby pages around current
-                                return (
-                                    page >= currentPage - 2 &&
-                                    page <= currentPage + 2
-                                );
-                            })
-                            .map((page, i, arr) => (
-                                <React.Fragment key={page}>
-                                    {/* Add "..." for skipped pages */}
-                                    {i > 0 && arr[i - 1] !== page - 1 && (
-                                        <span className="px-2">...</span>
-                                    )}
-                                    <button
-                                        onClick={() => handlePageChange(page)}
-                                        className={`px-3 py-1 rounded border border-gray-200 ${currentPage === page
-                                            ? "bg-yellow-400 text-gray-800"
-                                            : "hover:bg-gray-100"
-                                            }`}
-                                    >
-                                        {page}
-                                    </button>
-                                </React.Fragment>
-                            ))}
-
-                        {/* Next Button */}
-                        <button
-                            onClick={() => handlePageChange(currentPage + 1)}
-                            disabled={currentPage === totalPages}
-                            className="p-1 border border-gray-200 rounded hover:bg-gray-100 disabled:opacity-50  disabled:cursor-not-allowed cursor-pointer"
-                        >
-                            &gt;
-                        </button>
-                    </div>
-                </div>
+                <SupplierFormModal open={formOpen} onClose={() => setFormOpen(false)} supplier={editing} onSaved={() => mutate()} />
+                <SupplierPaymentModal open={Boolean(paying)} onClose={() => setPaying(null)} suppliers={suppliers} supplierId={paying?.supplierId} onSaved={() => mutate()} />
             </div>
-        </div>
+        </ProtectedRoute>
     );
-};
-
-
-export default Suppliers;
-
-
-
-
-const customerData = [
-    {
-        id: "1",
-        code: "SP6845645144",
-        supplier_name: "Jim",
-        email: "hr@gmail.com",
-        phone: "546664136165",
-        status: "active"
-    },
-    {
-        id: "2",
-        code: "SP553684564",
-        supplier_name: "Jim",
-        email: "hr@gmail.com",
-        phone: "546664136165",
-        status: "active"
-    },
-    {
-        id: "3",
-        code: "SP55368554564",
-        supplier_name: "Jim",
-        email: "hr@gmail.com",
-        phone: "546664136165",
-        status: "active"
-    }
-]
-
+}

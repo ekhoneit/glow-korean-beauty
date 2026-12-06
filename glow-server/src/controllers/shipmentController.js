@@ -2,12 +2,15 @@ const prisma = require('../utils/db.js');
 const { getCourierService } = require('../services/courier');
 const fraudCheck = require('../services/courier/fraudCheckService');
 const { successResponse, errorResponse } = require('../utils/responseHandler');
+const { setStockContext } = require('../utils/stockContext');
 
 /**
  * Helper: Atomically restore stock for an order's items
  * Ensures products and product variants have their quantities restored
  */
 async function restoreOrderStockInTransaction(tx, orderId) {
+    const ord = await tx.onlineOrder.findUnique({ where: { id: Number(orderId) }, select: { orderNumber: true } });
+    await setStockContext(tx, { type: 'RETURN', refType: 'order', refId: Number(orderId), refLabel: `Order #${ord?.orderNumber || orderId} returned (courier)`, by: 'Courier' });
     const orderItems = await tx.orderItem.findMany({
         where: { onlineOrderId: Number(orderId) },
         include: {

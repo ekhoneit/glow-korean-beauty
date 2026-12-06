@@ -199,6 +199,11 @@ async function main() {
     },
     { module: "manage_stock", action: "view", slug: "manage_stock.view" },
     { module: "manage_stock", action: "update", slug: "manage_stock.update" },
+    { module: "inventory", action: "view", slug: "inventory.view" },
+    { module: "supplier", action: "view", slug: "supplier.view" },
+    { module: "supplier", action: "manage", slug: "supplier.manage" },
+    { module: "purchase", action: "view", slug: "purchase.view" },
+    { module: "purchase", action: "manage", slug: "purchase.manage" },
     {
       module: "stock_adjustment",
       action: "view",

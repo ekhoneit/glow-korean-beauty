@@ -17,6 +17,7 @@ import { apiClient } from "@/lib/apiClient";
 import { extractBarcodeFromSKU } from "@/lib/barcodeTagPDF";
 import { getProductThumbnail } from "@/utils/productImage";
 import { buildInventoryRows, exportInventoryExcel, exportInventoryPDF } from "@/lib/inventoryExport";
+import { InventoryNavTabs } from "@/components/inventory/InventoryUI";
 
 const RECORDS_PER_PAGE = 20;
 
@@ -402,6 +403,7 @@ const ManageStock = () => {
     return (
         <ProtectedRoute>
             <div className="min-h-screen bg-gray-50">
+                <InventoryNavTabs />
                 {/* Header */}
                 <div className="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
                     <div>

@@ -1,5 +1,6 @@
 const prisma = require("../utils/db.js");
 const { errorResponse, successResponse } = require("../utils/responseHandler");
+const { setStockContext, actorOf } = require("../utils/stockContext");
 
 const productInclude = {
     subCategory: {
@@ -193,6 +194,7 @@ const createProduct = async (req, res) => {
         }
 
         const createdProductId = await prisma.$transaction(async (tx) => {
+            await setStockContext(tx, { type: 'OPENING', refType: 'product', refLabel: 'Initial stock (product created)', by: actorOf(req) });
             const product = await tx.product.create({
                 data,
             });
@@ -664,6 +666,7 @@ const updateProduct = async (req, res) => {
         }
 
         await prisma.$transaction(async (tx) => {
+            await setStockContext(tx, { type: 'MANUAL_EDIT', refType: 'product', refId: id, refLabel: 'Stock edited (product / Manage Stock)', by: actorOf(req) });
             await tx.product.update({
                 where: { id },
                 data,
