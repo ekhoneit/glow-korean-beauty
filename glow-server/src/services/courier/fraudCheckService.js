@@ -204,7 +204,9 @@ function verdict(couriers, own, reportCount) {
         source = 'store';
     }
     const merchantReports = ok.reduce((s, c) => s + (Number(c.reports) || 0), 0);
-    let risk = 'new';
+    // Every set-up courier failed (inactive account, wrong keys, limit): we do NOT know,
+    // which is not the same as "no history" for this number
+    let risk = !ok.length && couriers.some((c) => c.status === 'error') ? 'unchecked' : 'new';
     if (ratio !== null && (total > 0 || approx)) risk = ratio >= 80 ? 'low' : ratio >= 50 ? 'medium' : 'high';
     // other merchants' reports (a signal, not a verdict): one report -> at least medium, two or more -> high
     if (merchantReports >= 2) risk = 'high';

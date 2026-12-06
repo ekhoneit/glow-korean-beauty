@@ -21,6 +21,7 @@ const RISK = {
     medium: { label: "Caution", cls: "bg-amber-50 text-amber-700 border-amber-200", bar: "bg-amber-500", Icon: ShieldAlert },
     high: { label: "Risky", cls: "bg-rose-50 text-rose-700 border-rose-200", bar: "bg-rose-500", Icon: ShieldAlert },
     new: { label: "No record", cls: "bg-sky-50 text-sky-700 border-sky-200", bar: "bg-sky-500", Icon: ShieldQuestion },
+    unchecked: { label: "Could not check", cls: "bg-slate-50 text-slate-700 border-slate-300", bar: "bg-slate-400", Icon: ShieldQuestion },
 };
 export const riskInfo = (risk) => RISK[risk] || RISK.new;
 
@@ -30,6 +31,7 @@ const fmtCount = (n) => (n == null ? "—" : n);
 const categoryLabel = (k) => String(k).replace(/_/g, " ");
 /** Parcels figure: the count, or the courier's range ("50+") when it shows only a percentage */
 const parcelsLabel = (s) => {
+    if (s.risk === "unchecked") return "—";
     if (s.total > 0 && s.volume) return `${s.total} + ${s.volume}`;
     if (s.total > 0) return String(s.total);
     if (s.volume) return s.volume;
@@ -205,13 +207,14 @@ export function FraudCheckDetails({ phone, orderId, onResult }) {
                 </div>
                 <div className="grid grid-cols-3 gap-2 mt-3 text-center">
                     <div className="bg-white/70 rounded-md py-1.5"><p className="font-bold text-sm text-gray-900">{parcelsLabel(s)}</p><p className="text-gray-500">Parcels</p></div>
-                    <div className="bg-white/70 rounded-md py-1.5"><p className="font-bold text-sm text-emerald-700">{s.approx && !s.total ? "—" : s.delivered}</p><p className="text-gray-500">Delivered</p></div>
-                    <div className="bg-white/70 rounded-md py-1.5"><p className="font-bold text-sm text-rose-700">{s.approx && !s.total ? "—" : s.cancelled}</p><p className="text-gray-500">Cancelled</p></div>
+                    <div className="bg-white/70 rounded-md py-1.5"><p className="font-bold text-sm text-emerald-700">{(s.approx && !s.total) || s.risk === "unchecked" ? "—" : s.delivered}</p><p className="text-gray-500">Delivered</p></div>
+                    <div className="bg-white/70 rounded-md py-1.5"><p className="font-bold text-sm text-rose-700">{(s.approx && !s.total) || s.risk === "unchecked" ? "—" : s.cancelled}</p><p className="text-gray-500">Cancelled</p></div>
                 </div>
                 {s.approx && <p className="mt-2 opacity-80">Steadfast shows only the percentage and a parcel range for this number; exact counts appear while your store books parcels regularly.</p>}
                 {s.merchantReports > 0 && <p className="mt-2 font-semibold">Reported {s.merchantReports}× by other merchants on the courier.</p>}
                 {s.source === "store" && <p className="mt-2 opacity-80">No courier has a record yet; showing this store&apos;s own orders.</p>}
                 {s.risk === "new" && <p className="mt-2 opacity-80">No parcel history found for this number. Call to confirm before shipping.</p>}
+                {s.risk === "unchecked" && <p className="mt-2 opacity-80">The couriers could not be checked right now, so this number&apos;s history is unknown. The reason is under Courier history below.</p>}
             </div>
 
             {/* Per courier */}
