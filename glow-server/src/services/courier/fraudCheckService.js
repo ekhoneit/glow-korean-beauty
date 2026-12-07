@@ -281,13 +281,28 @@ async function checkPhone(phone, { refresh = false } = {}) {
 const queue = [];
 const queued = new Set();
 let running = false;
+// Numbers whose last background check reached no courier: { error, at }. The list shows
+// "Could not check" with the reason, and the number is not asked again for a while.
+const failures = new Map();
+const RETRY_FAILED_MS = 15 * 60 * 1000;
+const failedRecently = (p) => {
+    const f = failures.get(p);
+    return Boolean(f) && Date.now() - f.at < RETRY_FAILED_MS;
+};
 async function runQueue() {
     running = true;
     while (queue.length) {
         const phone = queue.shift();
         try {
-            await checkPhone(phone);
+            const res = await checkPhone(phone);
+            const reached = res.cached || res.couriers.some((c) => c.status === 'ok');
+            if (reached) failures.delete(phone);
+            else {
+                const error = res.couriers.filter((c) => c.error).map((c) => `${c.name}: ${c.error}`).join(' · ') || 'No courier answered';
+                failures.set(phone, { error, at: Date.now() });
+            }
         } catch (e) {
+            failures.set(phone, { error: e.message, at: Date.now() });
             console.error('[fraud-check] queue:', e.message);
         }
         queued.delete(phone);
@@ -333,7 +348,11 @@ async function cachedSummaries(phones, { checkMissing = false } = {}) {
     }
     const stale = new Set(rows.filter((r) => Date.now() - new Date(r.checkedAt).getTime() >= cacheHours() * 3600 * 1000).map((r) => r.phone));
     const missing = locals.filter((p) => !rows.some((r) => r.phone === p) || stale.has(p));
-    if (checkMissing) await queueChecks(missing);
+    for (const p of missing) {
+        const f = failures.get(p);
+        if (f && !summaries[p]) summaries[p] = { total: 0, delivered: 0, cancelled: 0, ratio: null, risk: 'unchecked', source: 'couriers', checkedAt: new Date(f.at), reports: 0, error: f.error };
+    }
+    if (checkMissing) await queueChecks(missing.filter((p) => !failedRecently(p)));
     // numbers still waiting in the background queue: the page polls until this is empty
     const pending = missing.filter((p) => queued.has(p));
     return { summaries, pending };
