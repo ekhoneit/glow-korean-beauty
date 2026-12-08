@@ -262,7 +262,20 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
     if (!order) return keepPrev();
 
     const result = manual || classifyCourierOutcome({ rawStatus, normalizedStatus, raw, order });
-    if (!result) return keepPrev();
+    if (!result) {
+        // not settled yet, but a courier that already reports its charge replaces the estimate
+        const early = manual || prevMeta.chargeInfo?.source === 'manual' ? null : readCourierAmounts(raw).charge;
+        if (early === null || early < 0) return keepPrev();
+        const kept = keepPrev();
+        kept.metadata.chargeInfo = {
+            ...(prevMeta.chargeInfo || {}),
+            source: 'courier',
+            amount: early,
+            ...(['estimate', 'booking'].includes(prevMeta.chargeInfo?.source) ? { previous: { source: prevMeta.chargeInfo.source, amount: prevMeta.chargeInfo.amount } } : {}),
+            at: new Date().toISOString(),
+        };
+        return { ...kept, courierCharge: early };
+    }
 
     const grand = toAmount(order.grandTotal) || 0;
     // money paid before delivery stays paid whatever the courier reports
