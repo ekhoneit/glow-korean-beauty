@@ -8,7 +8,6 @@ const { ZONES, zoneOf } = require("../services/courier/courierCharge");
 const { range, round2, num, handle } = helpers;
 
 const RETURNED = ["Returned", "Cancelled"];
-const SETTLED = ["Delivered", "PartialDelivered", ...RETURNED];
 
 /** Group a shipment: delivered | returned | inTransit */
 const stageOf = (s) => {
@@ -46,8 +45,9 @@ exports.getDeliveryMargin = async (req, res) => {
             const customerPaid = stage === "returned" ? round2(num(s.order?.paidAmount)) : charged;
             const info = s.metadata?.chargeInfo || null;
             const courierCharge = s.courierCharge === null || s.courierCharge === undefined ? null : round2(num(s.courierCharge));
-            const known = courierCharge !== null && (courierCharge > 0 || ["courier", "manual", "booking"].includes(info?.source));
-            const chargeSource = known ? info?.source || (SETTLED.includes(s.status) ? "courier" : "booking") : "unknown";
+            // only a charge the courier gave (or an admin typed while it gave none) counts; never an estimate
+            const known = courierCharge !== null && ["courier", "manual", "booking"].includes(info?.source);
+            const chargeSource = known ? info.source : "pending";
             const zone = info?.zone || zoneOf(s.recipientAddress, s.order?.shippingAddress?.district, s.order?.shippingAddress?.city);
             return {
                 id: s.id,
@@ -79,7 +79,7 @@ exports.getDeliveryMargin = async (req, res) => {
             return {
                 parcels: items.length,
                 withCharge: k.length,
-                actual: k.filter((r) => r.chargeSource !== "estimate").length,
+                fromCourier: k.filter((r) => r.chargeSource !== "manual").length,
                 customerPaid: round2(k.reduce((t, r) => t + r.customerPaid, 0)),
                 courierCharge: round2(k.reduce((t, r) => t + r.courierCharge, 0)),
                 margin: round2(k.reduce((t, r) => t + r.margin, 0)),

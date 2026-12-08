@@ -1,17 +1,16 @@
 /**
  * What the courier charges us for a parcel, so delivery-charge profit can be counted:
  * the customer pays the store's delivery charge (e.g. ৳80 / ৳150), the courier bills its own
- * rate (e.g. ৳60 / ৳120 + COD %). The difference is the store's.
+ * rate. The difference is the store's.
  *
- * Order of trust for shipment.courierCharge (source kept in metadata.chargeInfo):
- *   courier  — the courier reported it (webhook / status payload: delivery_charge, delivery_fee)
+ * The charge only ever comes from the courier itself (source kept in metadata.chargeInfo):
  *   booking  — returned when the parcel was booked (Pathao create-order delivery_fee)
- *   estimate — the rate card in Courier Setup (zone rate + COD %), until the real bill arrives
- *   manual   — an admin entered it in the settlement form
+ *   courier  — reported later (Steadfast webhook delivery_charge); always replaces the rest
+ *   manual   — typed by an admin in the settlement form, only while the courier has sent none
+ *   pending  — nothing from the courier yet; the parcel is left out of the profit totals
  */
-const courierConfig = require('./courierConfig');
 
-// Areas around Dhaka that couriers price as "sub-Dhaka"
+// Areas around Dhaka that couriers price as "sub-Dhaka" (used to group the report)
 const SUB_DHAKA = [
     'savar', 'ashulia', 'dhamrai', 'keraniganj', 'gazipur', 'tongi', 'kaliakair', 'kapasia', 'sreepur', 'kaliganj',
     'narayanganj', 'rupganj', 'sonargaon', 'araihazar', 'siddhirganj', 'fatullah', 'nawabganj', 'dohar',
@@ -33,26 +32,6 @@ function zoneOf(...parts) {
     return 'outsideDhaka';
 }
 
-/** Rate card from Courier Setup, as numbers (null = not set) */
-function rateCard(courier) {
-    const v = courierConfig.get(String(courier || '').toLowerCase()) || {};
-    return {
-        insideDhaka: toNum(v.rateInsideDhaka),
-        subDhaka: toNum(v.rateSubDhaka),
-        outsideDhaka: toNum(v.rateOutsideDhaka),
-        codPercent: toNum(v.codChargePercent) || 0,
-    };
-}
-
-/** Estimated bill: zone rate + COD %; null when the rate card has no rate for the zone */
-function estimateCharge(courier, { zone, codAmount = 0 }) {
-    const card = rateCard(courier);
-    const base = card[zone];
-    if (base === null || base === undefined) return null;
-    const codFee = round2((Math.max(0, Number(codAmount) || 0) * card.codPercent) / 100);
-    return { amount: round2(base + codFee), base, codFee, codPercent: card.codPercent, zone };
-}
-
 /** A charge the courier sent back when the parcel was booked, if any */
 function bookingCharge(raw) {
     const r = raw && typeof raw === 'object' ? raw : {};
@@ -61,15 +40,13 @@ function bookingCharge(raw) {
 }
 
 /** Charge info to store on a new shipment: { courierCharge, chargeInfo } */
-function chargeAtBooking(courier, { raw, zone, codAmount }) {
+function chargeAtBooking(raw, zone) {
     const booked = bookingCharge(raw);
     const at = new Date().toISOString();
     if (booked !== null && booked >= 0) {
         return { courierCharge: round2(booked), chargeInfo: { source: 'booking', amount: round2(booked), zone, at } };
     }
-    const est = estimateCharge(courier, { zone, codAmount });
-    if (est) return { courierCharge: est.amount, chargeInfo: { source: 'estimate', ...est, at } };
-    return { courierCharge: null, chargeInfo: { source: 'unknown', zone, at } };
+    return { courierCharge: null, chargeInfo: { source: 'pending', zone, at } };
 }
 
-module.exports = { ZONES, zoneOf, rateCard, estimateCharge, bookingCharge, chargeAtBooking };
+module.exports = { ZONES, zoneOf, bookingCharge, chargeAtBooking };

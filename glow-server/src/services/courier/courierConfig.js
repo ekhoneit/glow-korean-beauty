@@ -15,16 +15,6 @@ const PATHAO_LIVE = 'https://api-hermes.pathao.com';
 const PATHAO_SANDBOX = 'https://courier-api-sandbox.pathao.com';
 const STEADFAST_URL = 'https://portal.packzy.com/api/v1';
 
-// What the courier bills per parcel (your contract rates). Used to count delivery-charge profit
-// until the courier reports the real charge. numeric: must be a number.
-const RATE_HELP = 'Your contract rate. Used to estimate the courier bill until the courier reports the real charge.';
-const rateFields = (d) => [
-    { key: 'rateInsideDhaka', label: 'Courier Charge: Inside Dhaka (৳)', default: d.inside, numeric: true, help: RATE_HELP },
-    { key: 'rateSubDhaka', label: 'Courier Charge: Dhaka Sub-area (৳)', default: d.sub, numeric: true, help: 'Savar, Gazipur, Narayanganj, Keraniganj and nearby.' },
-    { key: 'rateOutsideDhaka', label: 'Courier Charge: Outside Dhaka (৳)', default: d.outside, numeric: true, help: RATE_HELP },
-    { key: 'codChargePercent', label: 'COD Charge (%)', default: d.cod, numeric: true, help: 'Percent of the COD amount the courier keeps. 0 if none.' },
-];
-
 // Fields per courier. secret: never sent back to the browser.
 const COURIERS = {
     steadfast: {
@@ -34,7 +24,6 @@ const COURIERS = {
             { key: 'secretKey', label: 'Secret Key', secret: true, required: true },
             { key: 'webhookToken', label: 'Webhook Auth Token (Bearer)', secret: true, help: 'Optional. Put the same token as the Auth Token in Steadfast webhook settings; every webhook is then checked by its signature.' },
             { key: 'baseUrl', label: 'API Base URL', default: STEADFAST_URL },
-            ...rateFields({ inside: '60', sub: '100', outside: '120', cod: '1' }),
         ],
     },
     pathao: {
@@ -46,7 +35,6 @@ const COURIERS = {
             { key: 'password', label: 'Merchant Password', secret: true, required: true },
             { key: 'storeId', label: 'Store ID' },
             { key: 'baseUrl', label: 'Environment', default: PATHAO_LIVE, options: [{ value: PATHAO_LIVE, label: 'Live' }, { value: PATHAO_SANDBOX, label: 'Sandbox (testing)' }] },
-            ...rateFields({ inside: '60', sub: '100', outside: '120', cod: '1' }),
         ],
     },
 };
@@ -232,7 +220,6 @@ async function save(courier, body = {}) {
         if (!v && !f.secret && body[f.key] === undefined) v = clean(current[f.key]);
         if (f.options && v && !f.options.some((o) => o.value === v)) throw httpError(`${f.label}: choose one of the options`);
         if (f.key === 'baseUrl' && v && !/^https:\/\//.test(v)) throw httpError(`${f.label} must start with https://`);
-        if (f.numeric && v && (!Number.isFinite(Number(v)) || Number(v) < 0)) throw httpError(`${f.label} must be a number (0 or more)`);
         if (f.required && !v) throw httpError(`${def.name}: ${f.label} is required`);
         if (f.secret) secrets[f.key] = v;
         else config[f.key] = v;

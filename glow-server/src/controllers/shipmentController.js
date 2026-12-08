@@ -249,9 +249,30 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
     const prevSettlement = prevMeta.settlement || null;
     const metadataBase = raw && typeof raw === 'object' ? { ...raw } : { ...prevMeta };
     delete metadataBase.settlement;
-    // how the courier charge was found (booking / estimate / courier / manual) survives every update
+    // how the courier charge was found (booking / courier / manual) survives every update
     if (prevMeta.chargeInfo) metadataBase.chargeInfo = prevMeta.chargeInfo;
-    const keepPrev = () => ({ metadata: { ...metadataBase, ...(prevSettlement ? { settlement: prevSettlement } : {}) } });
+
+    // The courier's own figure (Steadfast webhook delivery_charge) is the truth for what it bills.
+    // It replaces anything else, an admin's entry included, whatever the parcel's status.
+    const reported = manual ? null : readCourierAmounts(raw).charge;
+    const courierCharge = reported !== null && reported >= 0 ? reported : null;
+    const chargeFields = (out) => {
+        if (courierCharge === null) return out;
+        const prev = metadataBase.chargeInfo;
+        metadataBase.chargeInfo = {
+            source: 'courier',
+            amount: courierCharge,
+            ...(prev && prev.source !== 'courier' && prev.amount !== undefined && prev.amount !== null
+                ? { previous: { source: prev.source, amount: prev.amount } }
+                : prev?.previous ? { previous: prev.previous } : {}),
+            ...(prev?.zone ? { zone: prev.zone } : {}),
+            at: new Date().toISOString(),
+        };
+        out.courierCharge = courierCharge;
+        out.metadata = { ...(out.metadata || {}), chargeInfo: metadataBase.chargeInfo };
+        return out;
+    };
+    const keepPrev = () => chargeFields({ metadata: { ...metadataBase, ...(prevSettlement ? { settlement: prevSettlement } : {}) } });
 
     if (!manual && prevSettlement?.source === 'manual') return keepPrev();
 
@@ -262,20 +283,8 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
     if (!order) return keepPrev();
 
     const result = manual || classifyCourierOutcome({ rawStatus, normalizedStatus, raw, order });
-    if (!result) {
-        // not settled yet, but a courier that already reports its charge replaces the estimate
-        const early = manual || prevMeta.chargeInfo?.source === 'manual' ? null : readCourierAmounts(raw).charge;
-        if (early === null || early < 0) return keepPrev();
-        const kept = keepPrev();
-        kept.metadata.chargeInfo = {
-            ...(prevMeta.chargeInfo || {}),
-            source: 'courier',
-            amount: early,
-            ...(['estimate', 'booking'].includes(prevMeta.chargeInfo?.source) ? { previous: { source: prevMeta.chargeInfo.source, amount: prevMeta.chargeInfo.amount } } : {}),
-            at: new Date().toISOString(),
-        };
-        return { ...kept, courierCharge: early };
-    }
+    // not settled yet: only the courier's charge (if it sent one) is recorded
+    if (!result) return keepPrev();
 
     const grand = toAmount(order.grandTotal) || 0;
     // money paid before delivery stays paid whatever the courier reports
@@ -321,19 +330,19 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
         });
     }
 
-    const charge = toAmount(result.courierCharge);
-    if (charge !== null && charge >= 0) {
-        out.courierCharge = charge;
-        metadataBase.chargeInfo = {
-            ...(metadataBase.chargeInfo || {}),
-            source: manual ? 'manual' : 'courier',
-            amount: charge,
-            ...(metadataBase.chargeInfo?.source === 'estimate' || metadataBase.chargeInfo?.source === 'booking'
-                ? { previous: { source: metadataBase.chargeInfo.source, amount: metadataBase.chargeInfo.amount } }
-                : {}),
-            at: new Date().toISOString(),
-        };
+    let charge = courierCharge;
+    if (manual) {
+        // an admin may fill the charge only while the courier has not reported one
+        const typed = toAmount(manual.courierCharge);
+        if (metadataBase.chargeInfo?.source === 'courier') {
+            charge = toAmount(shipment.courierCharge);
+        } else if (typed !== null && typed >= 0) {
+            charge = typed;
+            out.courierCharge = typed;
+            metadataBase.chargeInfo = { ...(metadataBase.chargeInfo || {}), source: 'manual', amount: typed, at: new Date().toISOString() };
+        }
     }
+    chargeFields(out);
 
     out.metadata = {
         ...metadataBase,
@@ -385,7 +394,8 @@ const updateShipmentSettlement = async (req, res) => {
             const manual = {
                 outcome,
                 collectedAmount: collectedAmount ?? fallback,
-                courierCharge: courierCharge ?? toAmount(shipment.courierCharge),
+                // only what the admin typed; a courier-reported charge always wins
+                courierCharge,
                 needsReview: false,
             };
             const fields = await applyCourierSettlement(tx, shipment, { rawStatus: shipment.courierStatus, normalizedStatus: shipment.status, raw: null, manual });
@@ -501,9 +511,9 @@ const createShipment = async (req, res) => {
             deliveryType: parseInt(deliveryType) || 0
         });
 
-        // What the courier will bill: its booking answer, else the rate card estimate
+        // What the courier bills, if it says so at booking (Pathao); Steadfast reports it by webhook
         const zone = zoneOf(recipientAddress, order.shippingAddress?.district, order.shippingAddress?.city);
-        const charge = chargeAtBooking(courierService.courierName, { raw: courierResult.raw, zone, codAmount });
+        const charge = chargeAtBooking(courierResult.raw, zone);
 
         // Persist shipment in DB using transaction
         const shipmentRecord = await prisma.$transaction(async (tx) => {

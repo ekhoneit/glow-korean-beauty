@@ -48,6 +48,9 @@ const CourierSettlementPanel = ({ order, onSaved }) => {
     const shipFee = parseFloat(order.shippingCost || 0);
     const grand = parseFloat(order.grandTotal || 0);
     const placeholder = outcome === "PAID_RETURN" ? shipFee : outcome === "UNPAID_RETURN" ? 0 : grand;
+    // the courier's own charge (Steadfast webhook / Pathao booking) can not be overwritten here
+    const chargeSource = shipment.metadata?.chargeInfo?.source;
+    const chargeFromCourier = chargeSource === "courier" || chargeSource === "booking";
 
     const save = async () => {
         try {
@@ -58,7 +61,7 @@ const CourierSettlementPanel = ({ order, onSaved }) => {
                 body: JSON.stringify({
                     outcome,
                     collectedAmount: collected === "" ? null : Number(collected),
-                    courierCharge: charge === "" ? null : Number(charge),
+                    courierCharge: chargeFromCourier || charge === "" ? null : Number(charge),
                 }),
             });
             toast.success("Courier settlement saved");
@@ -116,11 +119,15 @@ const CourierSettlementPanel = ({ order, onSaved }) => {
                     <input
                         type="number" min="0" step="0.01" inputMode="decimal"
                         value={charge}
+                        disabled={chargeFromCourier}
                         onChange={(e) => setCharge(e.target.value)}
                         onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
-                        placeholder={shipFee ? `${shipFee} (estimate)` : "0"}
-                        className="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+                        placeholder="Waiting for the courier"
+                        className="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 disabled:bg-slate-50 disabled:text-slate-600"
                     />
+                    <p className="text-[11px] text-slate-400 mt-1">
+                        {chargeFromCourier ? "Sent by the courier — updates automatically." : "Filled automatically when the courier sends it. Type only if it never does."}
+                    </p>
                 </div>
             </div>
 

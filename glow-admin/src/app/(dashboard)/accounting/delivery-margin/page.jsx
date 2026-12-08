@@ -19,11 +19,10 @@ const STAGE_PILL = {
     inTransit: "bg-sky-50 text-sky-700 border-sky-200",
 };
 const SOURCES = {
-    courier: { label: "Actual", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", tip: "Reported by the courier" },
-    booking: { label: "Booked", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", tip: "Returned by the courier when the parcel was booked" },
-    manual: { label: "Manual", cls: "bg-violet-50 text-violet-700 border-violet-200", tip: "Entered by an admin" },
-    estimate: { label: "Estimate", cls: "bg-amber-50 text-amber-700 border-amber-200", tip: "From the rate card in Courier Setup, until the courier reports the real charge" },
-    unknown: { label: "Not known", cls: "bg-gray-100 text-gray-500 border-gray-200", tip: "No rate set in Courier Setup and the courier has not reported it" },
+    courier: { label: "From Courier", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", tip: "Reported by the courier (Steadfast webhook)" },
+    booking: { label: "From Courier", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", tip: "Given by the courier when the parcel was booked (Pathao)" },
+    manual: { label: "Manual", cls: "bg-violet-50 text-violet-700 border-violet-200", tip: "Typed by an admin; replaced as soon as the courier reports its charge" },
+    pending: { label: "Waiting", cls: "bg-gray-100 text-gray-500 border-gray-200", tip: "The courier has not sent its charge yet; left out of the totals" },
 };
 
 const signed = (n) =>
@@ -45,7 +44,7 @@ export default function DeliveryMarginPage() {
     const rows = q
         ? all.filter((r) => [r.orderNumber, r.consignmentId, r.trackingCode, r.recipientName].some((v) => String(v || "").toLowerCase().includes(q)))
         : all;
-    const estimates = (t.withCharge || 0) - (t.actual || 0);
+    const waiting = (t.parcels || 0) - (t.withCharge || 0);
 
     const exportRows = rows.map((r) => ({
         Order: r.orderNumber,
@@ -106,12 +105,12 @@ export default function DeliveryMarginPage() {
 
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                     <StatCard title="Customers Paid" value={money(t.customerPaid || 0)} hint={`${t.withCharge || 0} parcel(s) · ${rangeLabel(range)}`} icon={Wallet} tone="blue" />
-                    <StatCard title="Courier Charged" value={money(t.courierCharge || 0)} hint={estimates > 0 ? `${estimates} estimated from the rate card` : "All from the courier"} icon={Truck} tone="amber" />
+                    <StatCard title="Courier Charged" value={money(t.courierCharge || 0)} hint={waiting > 0 ? `${waiting} parcel(s) waiting for the courier's charge` : "As billed by the courier"} icon={Truck} tone="amber" />
                     <StatCard title="Delivery Profit" value={signed(t.margin || 0)} hint="Customers paid − courier charged" icon={(t.margin || 0) < 0 ? TrendingDown : TrendingUp} tone={(t.margin || 0) < 0 ? "red" : "green"} />
                     <StatCard
                         title="Per Parcel"
                         value={signed(t.withCharge ? Math.round((t.margin / t.withCharge) * 100) / 100 : 0)}
-                        hint={(t.parcels || 0) > (t.withCharge || 0) ? `${t.parcels - t.withCharge} parcel(s) without a courier charge` : "Average"}
+                        hint="Average of parcels with a courier charge"
                         icon={TrendingUp}
                         tone="brand"
                     />
@@ -162,7 +161,7 @@ export default function DeliveryMarginPage() {
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
                                     {rows.map((r) => {
-                                        const src = SOURCES[r.chargeSource] || SOURCES.unknown;
+                                        const src = SOURCES[r.chargeSource] || SOURCES.pending;
                                         return (
                                             <tr key={r.id} className="hover:bg-gray-50/70">
                                                 <td className={td}>
@@ -197,9 +196,9 @@ export default function DeliveryMarginPage() {
 
                 <p className="flex items-start gap-1.5 text-[11px] text-gray-500 mt-3">
                     <Info size={13} className="shrink-0 mt-px" />
-                    The courier charge comes from the courier when it reports it (Steadfast webhook, Pathao booking). Until then it is estimated from the rates in
-                    <Link href="/courier-setup" className="font-semibold text-secound hover:underline">Courier Setup</Link>
-                    (zone rate + COD %). A returned parcel earns only what the customer actually paid (advance or return fee).
+                    The courier charge is taken only from the courier: Steadfast sends it in its delivery_status webhook, Pathao when the parcel is booked.
+                    A newer figure from the courier always replaces the old one. Parcels still waiting for it are left out of the totals.
+                    A returned parcel earns only what the customer actually paid (advance or return fee).
                 </p>
             </div>
         </ProtectedRoute>
