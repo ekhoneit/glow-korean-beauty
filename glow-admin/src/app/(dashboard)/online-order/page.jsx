@@ -2050,6 +2050,7 @@ const Order = () => {
                     )}
 
                     {/* Desktop Table View */}
+                    <Pagination placement="top" pageSize={pageSize} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} currentPage={currentPage} totalPages={displayTotalPages} onPageChange={setCurrentPage} totalRecords={displayTotalItems} indexOfFirstRecord={displayIndexOfFirstRecord} indexOfLastRecord={displayIndexOfLastRecord} className="border-b border-gray-100" />
                     <div className="hidden lg:block overflow-x-auto border border-gray-200 rounded-xl bg-white shadow-xs">
                         <table className="w-full min-w-[1300px]">
                             <thead className="bg-neutral-50 border-b border-gray-200 text-gray-700 sticky top-0 z-20 shadow-xs">
@@ -2688,6 +2689,7 @@ const Order = () => {
                             indexOfFirstRecord={displayIndexOfFirstRecord}
                             indexOfLastRecord={displayIndexOfLastRecord}
                             className="border border-gray-100 px-5 py-3 rounded-lg"
+                            hideSize
                         />
                     )}
                 </div>

@@ -284,6 +284,7 @@ const CollectionTable = () => {
 
             {/* Table */}
             <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+                <Pagination placement="top" pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} totalRecords={totalRecords} recordsPerPage={RECORDS_PER_PAGE} indexOfFirstRecord={indexOfFirstRecord} indexOfLastRecord={indexOfLastRecord} className="border-b border-gray-100" />
                 <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                         <thead>
@@ -427,6 +428,7 @@ const CollectionTable = () => {
                             recordsPerPage={RECORDS_PER_PAGE}
                             indexOfFirstRecord={indexOfFirstRecord}
                             indexOfLastRecord={indexOfLastRecord}
+                            hideSize
                         />
                     </div>
                 )}

@@ -210,6 +210,7 @@ function LedgerInner() {
                             <EmptyState title="No stock movement in this period" />
                         ) : (
                             <div className="overflow-x-auto">
+                                <ServerPagination placement="top" page={page} pageSize={pageSize} total={data.pagination.total} label="movements" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-b border-gray-100 sticky left-0" />
                                 <table className="w-full">
                                     <thead className="bg-gray-50 border-b border-gray-100">
                                         <tr>
@@ -244,7 +245,7 @@ function LedgerInner() {
                             </div>
                         )}
                         {data.pagination?.total > 0 && (
-                            <ServerPagination page={page} pageSize={pageSize} total={data.pagination.total} label="movements" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-100 px-5 py-3" />
+                            <ServerPagination page={page} pageSize={pageSize} total={data.pagination.total} label="movements" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-100 px-5 py-3" hideSize />
                         )}
                     </Card>
                 </>

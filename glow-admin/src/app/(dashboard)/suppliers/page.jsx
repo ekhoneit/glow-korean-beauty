@@ -101,6 +101,7 @@ export default function SuppliersPage() {
                         <EmptyState icon={Truck} title={suppliers.length ? "No supplier matches" : "No suppliers yet"} text="Add the suppliers you buy products from to track purchases and dues." action={canManage && !suppliers.length && <button type="button" onClick={() => { setEditing(null); setFormOpen(true); }} className={btn.primary}><Plus size={15} /> Add Supplier</button>} />
                     ) : (
                         <>
+                        <Pagination placement="top" currentPage={tablePg.currentPage} totalPages={tablePg.totalPages} onPageChange={tablePg.setCurrentPage} totalRecords={tablePg.totalRecords} indexOfFirstRecord={tablePg.indexOfFirstRecord} indexOfLastRecord={tablePg.indexOfLastRecord} pageSize={tablePg.pageSize} onPageSizeChange={tablePg.setPageSize} label="suppliers" className="border-b border-gray-100" />
                         <div className="overflow-x-auto">
                             <table className="w-full">
                                 <thead className="bg-gray-50 border-b border-gray-100">
@@ -178,6 +179,7 @@ export default function SuppliersPage() {
                             onPageSizeChange={tablePg.setPageSize}
                             label="suppliers"
                             className="border-t border-gray-100 px-4 py-3"
+                            hideSize
                         />
                         </>
                     )}

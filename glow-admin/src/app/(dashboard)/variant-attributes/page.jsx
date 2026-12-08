@@ -223,6 +223,7 @@ const VariantAttributes = () => {
                     </div>
 
                     {/* Table */}
+                    <Pagination placement="top" pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} totalRecords={totalRecords} indexOfFirstRecord={indexOfFirstRecord} indexOfLastRecord={indexOfLastRecord} className="border-b border-gray-100" />
                     <div className="overflow-x-auto border border-gray-200 rounded-lg bg-white shadow-sm">
                         <table className="w-full">
                             <thead className="bg-amber-50">
@@ -329,6 +330,7 @@ const VariantAttributes = () => {
                             indexOfFirstRecord={indexOfFirstRecord}
                             indexOfLastRecord={indexOfLastRecord}
                             className="border border-gray-100 px-5 py-3 rounded-lg"
+                            hideSize
                         />
                     )}
                 </div>

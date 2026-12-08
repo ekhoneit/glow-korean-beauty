@@ -30,7 +30,7 @@ export function PageSizeSelect({ value, onChange, className = "" }) {
     };
 
     return (
-        <div className={`flex items-center gap-2 text-sm text-gray-600 ${className}`}>
+        <div className={`flex items-center gap-1.5 text-xs text-gray-600 ${className}`}>
             <span className="whitespace-nowrap">Rows per page</span>
             <select
                 value={custom ? "custom" : String(value)}
@@ -42,7 +42,7 @@ export function PageSizeSelect({ value, onChange, className = "" }) {
                     setCustom(false);
                     onChange(Number(e.target.value));
                 }}
-                className="px-2 py-1.5 border border-gray-300 rounded bg-white text-gray-800 text-sm cursor-pointer focus:outline-none focus:border-primary"
+                className="h-7 pl-1.5 pr-1 border border-gray-300 rounded bg-white text-gray-800 text-xs cursor-pointer focus:outline-none focus:border-primary"
             >
                 {PAGE_SIZE_OPTIONS.map((n) => (
                     <option key={n} value={n}>{n}</option>
@@ -63,7 +63,7 @@ export function PageSizeSelect({ value, onChange, className = "" }) {
                             applyDraft();
                         }
                     }}
-                    className="w-20 px-2 py-1.5 border border-gray-300 rounded text-sm text-gray-800 focus:outline-none focus:border-primary"
+                    className="w-16 h-7 px-1.5 border border-gray-300 rounded text-xs text-gray-800 focus:outline-none focus:border-primary"
                     aria-label="Custom rows per page"
                 />
             )}
@@ -82,9 +82,25 @@ const Pagination = ({
     onPageSizeChange,
     label = "entries",
     className = "",
+    placement = "bottom", // "top": rows-per-page + count above the table; "bottom": page buttons
+    hideSize = false, // bottom bar when the rows-per-page picker is already shown on top
 }) => {
     const withSize = typeof onPageSizeChange === "function";
-    if (withSize ? !totalRecords : totalPages <= 1) return null;
+
+    if (placement === "top") {
+        if (!withSize || !totalRecords) return null;
+        return (
+            <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 ${className}`}>
+                <PageSizeSelect value={pageSize} onChange={onPageSizeChange} />
+                <span className="text-xs text-gray-500">
+                    Showing {indexOfFirstRecord}–{indexOfLastRecord} of {totalRecords} {label}
+                </span>
+            </div>
+        );
+    }
+
+    const showSize = withSize && !hideSize;
+    if (showSize ? !totalRecords : totalPages <= 1) return null;
 
     const handlePageChange = (page) => {
         if (page >= 1 && page <= totalPages) {
@@ -128,7 +144,7 @@ const Pagination = ({
     return (
         <div className={`flex flex-col md:flex-row justify-between items-center px-4 py-6 gap-4 ${className}`}>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                {withSize && <PageSizeSelect value={pageSize} onChange={onPageSizeChange} />}
+                {showSize && <PageSizeSelect value={pageSize} onChange={onPageSizeChange} />}
                 <p className="text-sm text-gray-600">
                     Showing {indexOfFirstRecord} to {indexOfLastRecord} of {totalRecords} {label}
                 </p>
@@ -187,7 +203,7 @@ const Pagination = ({
  * Pagination for a list paged by the server: give it the page, size and total,
  * it works out the "showing x to y" numbers.
  */
-export function ServerPagination({ page, pageSize, total, onPageChange, onPageSizeChange, label, className = "border border-gray-100 px-5 py-3 rounded-lg" }) {
+export function ServerPagination({ page, pageSize, total, onPageChange, onPageSizeChange, label, className = "border border-gray-100 px-5 py-3 rounded-lg", placement, hideSize }) {
     const totalRecords = Number(total) || 0;
     const totalPages = Math.max(1, Math.ceil(totalRecords / (pageSize || DEFAULT_PAGE_SIZE)));
     const first = totalRecords ? (page - 1) * pageSize + 1 : 0;
@@ -204,6 +220,8 @@ export function ServerPagination({ page, pageSize, total, onPageChange, onPageSi
             onPageSizeChange={onPageSizeChange}
             label={label}
             className={className}
+            placement={placement}
+            hideSize={hideSize}
         />
     );
 }

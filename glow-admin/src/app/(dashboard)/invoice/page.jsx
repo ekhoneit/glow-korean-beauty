@@ -354,6 +354,7 @@ const InvoicePage = () => {
                     </div>
 
                     {/* Table */}
+                    <Pagination placement="top" pageSize={pageSize} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} currentPage={currentPage} totalPages={ordersPagination.totalPages} onPageChange={setCurrentPage} totalRecords={ordersPagination.totalItems} indexOfFirstRecord={indexOfFirstRecord} indexOfLastRecord={indexOfLastRecord} className="border-b border-gray-100" />
                     <div className="overflow-x-auto border border-gray-200 rounded-lg">
                         <table className="w-full">
                             <thead className="bg-amber-50/80">
@@ -528,6 +529,7 @@ const InvoicePage = () => {
                                 indexOfFirstRecord={indexOfFirstRecord}
                                 indexOfLastRecord={indexOfLastRecord}
                                 className="border border-gray-100 px-5 py-3 rounded-lg"
+                                hideSize
                             />
                         </div>
                     )}

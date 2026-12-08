@@ -765,6 +765,7 @@ function FollowUpContent() {
 
       {/* Main Follow-up Table (matching Online Orders / Product table horizontal scroll) */}
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+        <Pagination placement="top" currentPage={tablePg.currentPage} totalPages={tablePg.totalPages} onPageChange={tablePg.setCurrentPage} totalRecords={tablePg.totalRecords} indexOfFirstRecord={tablePg.indexOfFirstRecord} indexOfLastRecord={tablePg.indexOfLastRecord} pageSize={tablePg.pageSize} onPageSizeChange={tablePg.setPageSize} label="tasks" className="border-b border-gray-100" />
         <div className="overflow-x-auto relative">
           <table className="w-full min-w-[1050px] text-left text-xs">
             <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
@@ -961,6 +962,7 @@ function FollowUpContent() {
             onPageSizeChange={tablePg.setPageSize}
             label="tasks"
             className="border-t border-gray-100 px-4 py-3"
+            hideSize
         />
       </div>
 

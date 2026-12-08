@@ -281,6 +281,7 @@ export default function TransactionsPage() {
 
             {/* Table */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                <ServerPagination placement="top" page={page} pageSize={pageSize} total={pagination.totalItems} label="entries" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-b border-gray-100" />
                 <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                         <thead>
@@ -368,7 +369,7 @@ export default function TransactionsPage() {
 
                 {/* Pagination */}
                 {pagination.totalItems > 0 && (
-                    <ServerPagination page={page} pageSize={pageSize} total={pagination.totalItems} label="entries" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-200 px-4 py-3" />
+                    <ServerPagination page={page} pageSize={pageSize} total={pagination.totalItems} label="entries" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-200 px-4 py-3" hideSize />
                 )}
             </div>
 

@@ -748,6 +748,7 @@ const ManageStock = () => {
                     )}
 
                     {/* Products Table */}
+                    <Pagination placement="top" pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} totalRecords={totalRecords} indexOfFirstRecord={indexOfFirstRecord} indexOfLastRecord={indexOfLastRecord} className="border-b border-gray-100" />
                     <div className="overflow-x-auto p-6 border border-stone-200 rounded-lg">
                         <table className="w-full">
                             <thead className="bg-gray-50">
@@ -1107,6 +1108,7 @@ const ManageStock = () => {
                             indexOfFirstRecord={indexOfFirstRecord}
                             indexOfLastRecord={indexOfLastRecord}
                             className="border border-gray-200 px-6 py-4 rounded-lg bg-white"
+                            hideSize
                         />
                     )}
                 </div>

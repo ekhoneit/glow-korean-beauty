@@ -534,6 +534,7 @@ function SteadfastManagementContent() {
 
                 {/* Shipments Table */}
                 <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-hidden">
+                    <ServerPagination placement="top" page={currentPage} pageSize={pageSize} total={pagination.totalItems} label="Steadfast parcels" onPageChange={setCurrentPage} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} className="border-b border-gray-100" />
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-sm">
                             <thead>
@@ -752,7 +753,7 @@ function SteadfastManagementContent() {
 
                     {/* Pagination Footer */}
                     {pagination.totalItems > 0 && (
-                        <ServerPagination page={currentPage} pageSize={pageSize} total={pagination.totalItems} label="Steadfast parcels" onPageChange={setCurrentPage} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} className="border-t border-slate-200 px-4 py-3" />
+                        <ServerPagination page={currentPage} pageSize={pageSize} total={pagination.totalItems} label="Steadfast parcels" onPageChange={setCurrentPage} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} className="border-t border-slate-200 px-4 py-3" hideSize />
                     )}
                 </div>
             </div>

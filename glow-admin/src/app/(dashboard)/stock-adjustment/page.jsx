@@ -343,6 +343,7 @@ export default function StockAdjustmentPage() {
                                 <EmptyState icon={SlidersHorizontal} title="No adjustments in this period" text="Use an adjustment for damaged, expired or lost items, or after a stock count." action={canManage && <button type="button" onClick={() => setCreateOpen(true)} className={btn.primary}><Plus size={15} /> Create Adjustment</button>} />
                             ) : (
                                 <>
+                                <Pagination placement="top" currentPage={tablePg.currentPage} totalPages={tablePg.totalPages} onPageChange={tablePg.setCurrentPage} totalRecords={tablePg.totalRecords} indexOfFirstRecord={tablePg.indexOfFirstRecord} indexOfLastRecord={tablePg.indexOfLastRecord} pageSize={tablePg.pageSize} onPageSizeChange={tablePg.setPageSize} label="adjustments" className="border-b border-gray-100" />
                                 <div className="overflow-x-auto">
                                     <table className="w-full">
                                         <thead className="bg-gray-50 border-b border-gray-100">
@@ -398,6 +399,7 @@ export default function StockAdjustmentPage() {
                                     onPageSizeChange={tablePg.setPageSize}
                                     label="adjustments"
                                     className="border-t border-gray-100 px-4 py-3"
+                                    hideSize
                                 />
                                 </>
                             )}

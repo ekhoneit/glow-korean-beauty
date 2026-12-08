@@ -550,6 +550,19 @@ function PackagingContent() {
           </div>
         ) : (
           <div>
+            <Pagination
+              placement="top"
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+              totalRecords={totalRecords}
+              indexOfFirstRecord={indexOfFirstRecord}
+              indexOfLastRecord={indexOfLastRecord}
+              pageSize={pageSize}
+              onPageSizeChange={setPageSize}
+              label="orders"
+              className="border-b border-slate-100"
+            />
             <div className="hidden md:flex items-center gap-3 px-4 py-2 bg-slate-50 border-b border-slate-200 text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">
               {(manualTab || canPrint) && (
                 <button onClick={toggleAll} className="text-slate-500 hover:text-primary" aria-label={`Select all ${tabOrders.length} in this tab`} title={`Select all ${tabOrders.length} in this tab`}>
@@ -714,6 +727,7 @@ function PackagingContent() {
               pageSize={pageSize}
               onPageSizeChange={setPageSize}
               label="orders"
+              hideSize
               className="border-t border-slate-100 px-4 py-3"
             />
           </div>

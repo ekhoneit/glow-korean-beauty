@@ -89,6 +89,7 @@ export default function SupplierStatementPage() {
                             subtitle="Purchases add to what you owe; payments and returns reduce it"
                             actions={<DateRangePicker value={range} onChange={setRange} className="w-64" />}
                         >
+                            <Pagination placement="top" currentPage={tablePg.currentPage} totalPages={tablePg.totalPages} onPageChange={tablePg.setCurrentPage} totalRecords={tablePg.totalRecords} indexOfFirstRecord={tablePg.indexOfFirstRecord} indexOfLastRecord={tablePg.indexOfLastRecord} pageSize={tablePg.pageSize} onPageSizeChange={tablePg.setPageSize} label="entries" className="border-b border-gray-100" />
                             <div className="overflow-x-auto">
                                 <table className="w-full">
                                     <thead className="bg-gray-50 border-b border-gray-100">
@@ -157,6 +158,7 @@ export default function SupplierStatementPage() {
                                 onPageSizeChange={tablePg.setPageSize}
                                 label="entries"
                                 className="border-t border-gray-100 px-4 py-3"
+                                hideSize
                             />
                         </Card>
 

@@ -101,6 +101,7 @@ const StockTransfer = () => {
                     </div>
 
                     {/* Table */}
+                    <PageSizeSelect className="mb-2" value={rowsPerPage} onChange={(n) => { setRowsPerPage(n); setCurrentPage(1); }} />
                     <div className="overflow-x-auto border border-gray-100 rounded bg-white">
                         <table className="w-full border border-gray-200 text-sm">
                             <thead>
@@ -170,7 +171,6 @@ const StockTransfer = () => {
                     {/* Pagination */}
                     <div className="flex items-center justify-between mt-8 text-sm ">
                         <div className="flex items-center gap-2 text-gray-500">
-                            <PageSizeSelect value={rowsPerPage} onChange={(n) => { setRowsPerPage(n); setCurrentPage(1); }} />
                             <span>
                                 Showing {indexOfFirstItem + 1} -{" "}
                                 {Math.min(indexOfLastItem, stocks.length)} of {stocks.length}

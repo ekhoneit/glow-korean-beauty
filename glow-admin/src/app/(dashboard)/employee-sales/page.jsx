@@ -303,6 +303,7 @@ export default function EmployeeSalesPage() {
                         />
                     ) : (
                         <>
+                        <Pagination placement="top" currentPage={tablePg.currentPage} totalPages={tablePg.totalPages} onPageChange={tablePg.setCurrentPage} totalRecords={tablePg.totalRecords} indexOfFirstRecord={tablePg.indexOfFirstRecord} indexOfLastRecord={tablePg.indexOfLastRecord} pageSize={tablePg.pageSize} onPageSizeChange={tablePg.setPageSize} label="sales" className="border-b border-gray-100" />
                         <div className="overflow-x-auto">
                             <table className="w-full">
                                 <thead className="bg-gray-50 border-b border-gray-100">
@@ -383,6 +384,7 @@ export default function EmployeeSalesPage() {
                             onPageSizeChange={tablePg.setPageSize}
                             label="sales"
                             className="border-t border-gray-100 px-4 py-3"
+                            hideSize
                         />
                         </>
                     )}

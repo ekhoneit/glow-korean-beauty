@@ -783,6 +783,7 @@ const Customers = () => {
                     </div>
 
                     {/* Table */}
+                    <Pagination placement="top" pageSize={pageSize} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} currentPage={pagination.currentPage} totalPages={pagination.totalPages} onPageChange={setCurrentPage} totalRecords={pagination.totalItems} indexOfFirstRecord={indexOfFirstRecord} indexOfLastRecord={indexOfLastRecord} className="border-b border-gray-100" />
                     <div className="overflow-x-auto border border-gray-200 rounded-lg bg-white shadow-sm">
                         <table className="w-full">
                             <thead className="bg-gray-50">
@@ -1011,6 +1012,7 @@ const Customers = () => {
                             indexOfFirstRecord={indexOfFirstRecord}
                             indexOfLastRecord={indexOfLastRecord}
                             className="border border-gray-100 px-5 py-3 rounded-lg"
+                            hideSize
                         />
                     )}
                 </div>

@@ -301,6 +301,7 @@ function EntriesTab({ type, range, canCreate, canCancel }) {
                     />
                 ) : (
                     <>
+                    <Pagination placement="top" currentPage={tablePg.currentPage} totalPages={tablePg.totalPages} onPageChange={tablePg.setCurrentPage} totalRecords={tablePg.totalRecords} indexOfFirstRecord={tablePg.indexOfFirstRecord} indexOfLastRecord={tablePg.indexOfLastRecord} pageSize={tablePg.pageSize} onPageSizeChange={tablePg.setPageSize} label="entries" className="border-b border-gray-100" />
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead className="bg-gray-50 border-b border-gray-100">
@@ -381,6 +382,7 @@ function EntriesTab({ type, range, canCreate, canCancel }) {
                         onPageSizeChange={tablePg.setPageSize}
                         label="entries"
                         className="border-t border-gray-100 px-4 py-3"
+                        hideSize
                     />
                     </>
                 )}

@@ -167,6 +167,7 @@ const AdminUserTable = () => {
                     </div>
 
                     {/* Table */}
+                    <Pagination placement="top" currentPage={tablePg.currentPage} totalPages={tablePg.totalPages} onPageChange={tablePg.setCurrentPage} totalRecords={tablePg.totalRecords} indexOfFirstRecord={tablePg.indexOfFirstRecord} indexOfLastRecord={tablePg.indexOfLastRecord} pageSize={tablePg.pageSize} onPageSizeChange={tablePg.setPageSize} label="users" className="border-b border-gray-100" />
                     <div className="overflow-x-auto border border-gray-200 rounded-lg bg-white shadow-sm">
                         <table className="w-full">
                             <thead className="bg-amber-50">
@@ -337,6 +338,7 @@ const AdminUserTable = () => {
                         onPageSizeChange={tablePg.setPageSize}
                         label="users"
                         className="border-t border-gray-100 px-4 py-3"
+                        hideSize
                     />
                 </div>
             </div>

@@ -226,6 +226,7 @@ export default function LandingPagesListPage() {
                 </div>
             ) : (
                 <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-xs">
+                    <Pagination placement="top" currentPage={tablePg.currentPage} totalPages={tablePg.totalPages} onPageChange={tablePg.setCurrentPage} totalRecords={tablePg.totalRecords} indexOfFirstRecord={tablePg.indexOfFirstRecord} indexOfLastRecord={tablePg.indexOfLastRecord} pageSize={tablePg.pageSize} onPageSizeChange={tablePg.setPageSize} label="pages" className="border-b border-gray-100" />
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs text-gray-700">
                             <thead className="bg-gray-50 text-gray-800 border-b border-gray-200 font-semibold uppercase tracking-wider text-[11px]">
@@ -371,6 +372,7 @@ export default function LandingPagesListPage() {
                         onPageSizeChange={tablePg.setPageSize}
                         label="pages"
                         className="border-t border-gray-100 px-4 py-3"
+                        hideSize
                     />
                 </div>
             )}

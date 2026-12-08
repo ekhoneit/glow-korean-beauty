@@ -119,6 +119,7 @@ export default function PurchaseReturnsPage() {
                         <EmptyState icon={Undo2} title="No purchase returns" text="Return damaged, expired or wrong items to the supplier from a received purchase." />
                     ) : (
                         <>
+                        <Pagination placement="top" currentPage={tablePg.currentPage} totalPages={tablePg.totalPages} onPageChange={tablePg.setCurrentPage} totalRecords={tablePg.totalRecords} indexOfFirstRecord={tablePg.indexOfFirstRecord} indexOfLastRecord={tablePg.indexOfLastRecord} pageSize={tablePg.pageSize} onPageSizeChange={tablePg.setPageSize} label="returns" className="border-b border-gray-100" />
                         <div className="overflow-x-auto">
                             <table className="w-full">
                                 <thead className="bg-gray-50 border-b border-gray-100">
@@ -192,6 +193,7 @@ export default function PurchaseReturnsPage() {
                             onPageSizeChange={tablePg.setPageSize}
                             label="returns"
                             className="border-t border-gray-100 px-4 py-3"
+                            hideSize
                         />
                         </>
                     )}

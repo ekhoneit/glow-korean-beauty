@@ -158,6 +158,7 @@ function PurchasesInner() {
                     <EmptyState icon={ShoppingBag} title="No purchases found" text="Record what you buy from suppliers to add stock and track dues." action={canManage && <Link href="/purchases/create" className={btn.primary}><Plus size={15} /> New Purchase</Link>} />
                 ) : (
                     <div className="overflow-x-auto">
+                        <ServerPagination placement="top" page={page} pageSize={pageSize} total={pagination.total} label="purchases" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-b border-gray-100 sticky left-0" />
                         <table className="w-full">
                             <thead className="bg-gray-50 border-b border-gray-100">
                                 <tr>
@@ -217,7 +218,7 @@ function PurchasesInner() {
                     </div>
                 )}
                 {pagination?.total > 0 && (
-                    <ServerPagination page={page} pageSize={pageSize} total={pagination.total} label="purchases" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-100 px-5 py-3" />
+                    <ServerPagination page={page} pageSize={pageSize} total={pagination.total} label="purchases" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-100 px-5 py-3" hideSize />
                 )}
             </Card>
 

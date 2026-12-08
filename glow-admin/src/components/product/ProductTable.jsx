@@ -918,6 +918,7 @@ const ProductTable = () => {
 
                 {/* Table */}
                 <div className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
+                    <Pagination placement="top" pageSize={pageSize} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} currentPage={pagination.currentPage} totalPages={pagination.totalPages} onPageChange={setCurrentPage} totalRecords={pagination.totalItems} indexOfFirstRecord={indexOfFirstRecord} indexOfLastRecord={indexOfLastRecord} className="border-b border-gray-100" />
                     <div className="overflow-x-auto relative">
                         <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white to-transparent pointer-events-none z-10 lg:hidden"></div>
 
@@ -1321,6 +1322,7 @@ const ProductTable = () => {
                         indexOfFirstRecord={indexOfFirstRecord}
                         indexOfLastRecord={indexOfLastRecord}
                         className="border border-gray-200 px-6 py-4 rounded-lg bg-white"
+                        hideSize
                     />
                 )}
             </div>

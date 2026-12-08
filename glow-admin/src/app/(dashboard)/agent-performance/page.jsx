@@ -334,6 +334,7 @@ function AgentPerformance() {
             ))}
           </div>
         </div>
+        <ServerPagination placement="top" page={page} pageSize={pageSize} total={pagination.total} label="orders" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-b border-gray-100" />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1000px] text-left text-xs">
             <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
@@ -412,7 +413,7 @@ function AgentPerformance() {
           </table>
         </div>
         {pagination.total > 0 && (
-          <ServerPagination page={page} pageSize={pageSize} total={pagination.total} label="orders" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-200 px-4 py-3" />
+          <ServerPagination page={page} pageSize={pageSize} total={pagination.total} label="orders" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-200 px-4 py-3" hideSize />
         )}
       </div>
     </div>
