@@ -1176,6 +1176,15 @@ class ClientPDFGenerator {
     const boxH = 11;
     const boxTop = H - 3 - boxH;
 
+    // the instruction typed for the courier when the parcel was booked (never the order's own note)
+    doc.setFont("Helvetica", "bold");
+    doc.setFontSize(6.5);
+    const courierNote = String(invoiceData.courier?.note || "").trim();
+    let noteLines = courierNote ? doc.splitTextToSize(`Note: ${courierNote}`, w - 3) : [];
+    if (noteLines.length > 3) noteLines = [...noteLines.slice(0, 2), `${noteLines[2].replace(/\s+$/, "")}...`];
+    const noteH = noteLines.length ? noteLines.length * 2.7 + 2.4 : 0;
+    const itemsBottom = boxTop - noteH - (noteH ? 1.5 : 0);
+
     // ---- items with prices
     const items = invoiceData.invoiceItems || [];
     const pcs = items.reduce((t, i) => t + Number(i.quantity || 0), 0);
@@ -1190,7 +1199,7 @@ class ClientPDFGenerator {
     doc.text(`ITEMS (${pcs} pcs)`, mx, y);
     doc.text("PRICE", right, y, { align: "right" });
     y += 3;
-    const room = Math.max(1, Math.floor((boxTop - 1.5 - y - extraLines * rowH) / rowH));
+    const room = Math.max(1, Math.floor((itemsBottom - 1.5 - y - extraLines * rowH) / rowH));
     const shown = items.length > room ? items.slice(0, room - 1) : items;
     doc.setFont("Helvetica", "normal");
     doc.setFontSize(6.5);
@@ -1223,6 +1232,16 @@ class ClientPDFGenerator {
       doc.text("Discount", mx, y);
       doc.text(`- ${money(discount)}`, right, y, { align: "right" });
       y += rowH;
+    }
+
+    if (noteLines.length) {
+      const noteTop = boxTop - 1.5 - noteH;
+      doc.setDrawColor(40, 40, 40);
+      doc.setLineWidth(0.3);
+      doc.rect(mx, noteTop, w, noteH);
+      doc.setFont("Helvetica", "bold");
+      doc.setFontSize(6.5);
+      doc.text(noteLines, mx + 1.5, noteTop + 2.9);
     }
 
     // ---- amount to collect
