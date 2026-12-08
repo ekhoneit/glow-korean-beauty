@@ -2,6 +2,7 @@ const prisma = require('../utils/db.js');
 const { generateNumber } = require('../utils/generateNumber.js');
 const { errorResponse, successResponse } = require("../utils/responseHandler");
 const { setStockContext, stockContextOp, actorOf } = require("../utils/stockContext");
+const { readAdvanceInput, applyOrderAdvance, ADVANCE_METHODS } = require("../utils/orderAdvance");
 const axios = require('axios');
 // BizMation removed — abandoned/failed orders are handled natively via FollowUpTask
 
@@ -550,6 +551,13 @@ const createOrder = async (req, res) => {
                     grandTotal: finalGrandTotal,
                     paidAmount: parseFloat(paidAmount),
                     dueAmount: finalDueAmount,
+                    // whatever is paid when the order is placed was paid before delivery
+                    ...(numPaid > 0 && {
+                        advanceAmount: numPaid,
+                        advanceMethod: ADVANCE_METHODS.includes(req.body.advanceMethod) ? req.body.advanceMethod : null,
+                        advanceReference: req.body.advanceReference ? String(req.body.advanceReference).trim().slice(0, 120) : null,
+                        advanceAt: new Date(),
+                    }),
                     note: finalNote,
                     status: orderStatus,
                     paymentStatus: orderPaymentStatus,
@@ -1138,6 +1146,7 @@ const updateOrder = async (req, res) => {
                 id: true,
                 orderNumber: true,
                 status: true,
+                paidAmount: true,
                 orderItems: {
                     select: {
                         productId: true,
@@ -1305,6 +1314,10 @@ const updateOrder = async (req, res) => {
                     ...(grandTotal !== undefined && { grandTotal }),
                     ...(paidAmount !== undefined && { paidAmount }),
                     ...(dueAmount !== undefined && { dueAmount }),
+                    // a new total keeps what was already paid (advance included)
+                    ...(grandTotal !== undefined && paidAmount === undefined && dueAmount === undefined && {
+                        dueAmount: Math.max(0, Number(grandTotal) - Number(existingOrder.paidAmount || 0)),
+                    }),
                     ...(note !== undefined && { note }),
                     ...(normalizedStatus !== undefined && { status: normalizedStatus }),
                 },
@@ -1820,3 +1833,39 @@ module.exports = {
     recordAbandonedOrder,
     addOrderItems
 };
+
+// PATCH /api/online-orders/:id/advance  { advanceAmount, advanceMethod, advanceReference, fullPaid }
+// Money the customer paid before delivery. Locked once the parcel is with the courier,
+// because the courier already has the COD amount.
+const updateOrderAdvance = async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const input = readAdvanceInput(req.body);
+        if (!input) return res.status(400).json({ success: false, message: "Advance amount is required" });
+
+        const order = await prisma.onlineOrder.findUnique({
+            where: { id },
+            select: {
+                id: true, orderNumber: true, status: true, grandTotal: true, paidAmount: true, paymentStatus: true,
+                advanceAmount: true, advanceMethod: true, advanceAt: true, advanceBy: true,
+                shipment: { select: { status: true, consignmentId: true } },
+            },
+        });
+        if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+        if (["Delivered", "Returned", "Cancelled"].includes(order.status)) {
+            return res.status(409).json({ success: false, message: `Order is ${order.status} — its payment can no longer change here.` });
+        }
+        if (order.shipment && order.shipment.status !== "Cancelled") {
+            return res.status(409).json({ success: false, message: "This order is already with the courier, which has its COD amount. Cancel the parcel first to change the advance." });
+        }
+
+        const by = req.user?.name || req.user?.email || null;
+        const updated = await prisma.$transaction((tx) => applyOrderAdvance(tx, order, input, by));
+        return res.json({ success: true, message: "Advance payment saved", data: updated });
+    } catch (error) {
+        console.error("updateOrderAdvance error:", error);
+        return res.status(error.status || 500).json({ success: false, message: error.message });
+    }
+};
+
+module.exports.updateOrderAdvance = updateOrderAdvance;

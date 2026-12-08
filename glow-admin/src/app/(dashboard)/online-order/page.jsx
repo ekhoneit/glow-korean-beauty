@@ -1,5 +1,6 @@
 "use client";
 
+import { AdvanceBadge } from "@/components/shared/AdvancePayment";
 import { Lock } from "lucide-react";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import { useState, useMemo, useCallback, useEffect, useRef, Suspense } from "react";
@@ -1137,6 +1138,7 @@ const Order = () => {
                     'Payment Method': order.paymentMethod || '',
                     'Grand Total': order.grandTotal ? `৳${order.grandTotal}` : '',
                     'Paid Amount': order.paidAmount ? `৳${order.paidAmount}` : '',
+                    'Advance Paid': parseFloat(order.advanceAmount || 0) > 0 ? `৳${order.advanceAmount}${order.advanceMethod ? ` (${order.advanceMethod}${order.advanceReference ? ` ${order.advanceReference}` : ''})` : ''}` : '',
                     'Due Amount': order.dueAmount ? `৳${order.dueAmount}` : '',
                     'Shipping Address': getFullShippingAddress(order),
                     'Order Items': orderItems,
@@ -2300,6 +2302,11 @@ const Order = () => {
                                                             <span className="text-gray-500 font-medium">Paid:</span>
                                                             <span className="font-semibold text-green-600">{item.paidAmount ? `৳${item.paidAmount}` : "৳0"}</span>
                                                         </div>
+                                                        {parseFloat(item.advanceAmount || 0) > 0 && (
+                                                            <div className="flex justify-end">
+                                                                <AdvanceBadge order={item} />
+                                                            </div>
+                                                        )}
                                                         {parseFloat(item.dueAmount || 0) > 0 && (
                                                             <div className="flex items-center justify-between text-xs">
                                                                 <span className="text-gray-500 font-medium">Due:</span>

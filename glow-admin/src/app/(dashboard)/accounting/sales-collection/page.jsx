@@ -61,6 +61,7 @@ export default function SalesCollectionPage() {
         { key: "courier", label: "Courier", accessor: (row) => row.shipment?.courier || "Direct" },
         { key: "trackingCode", label: "Tracking Code", accessor: (row) => row.shipment?.trackingCode || "—" },
         { key: "grandTotal", label: "Sales Value (৳)" },
+        { key: "advanceAmount", label: "Advance (৳)", accessor: (row) => parseFloat(row.advanceAmount || 0) },
         { key: "paidAmount", label: "Collected (৳)" },
         { key: "dueAmount", label: "Due (৳)" },
         { key: "paymentStatus", label: "Payment Status" },
@@ -114,6 +115,11 @@ export default function SalesCollectionPage() {
                         <p className="text-xs text-emerald-600 font-medium mt-0.5">
                             Recovery Rate: {summary.totalSales > 0 ? ((summary.totalCollected / summary.totalSales) * 100).toFixed(1) : 0}%
                         </p>
+                        {Number(summary.totalAdvance || 0) > 0 && (
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                                Advance ৳{Number(summary.totalAdvance).toLocaleString()} · Courier ৳{Number(summary.totalCourierCollected || 0).toLocaleString()}
+                            </p>
+                        )}
                     </div>
                     <div className="p-3 bg-emerald-50 text-emerald-600 rounded-lg">
                         <TrendingUp size={24} />
@@ -342,6 +348,11 @@ export default function SalesCollectionPage() {
                                         </td>
                                         <td className="py-3 px-4 text-right font-bold text-emerald-600">
                                             ৳{parseFloat(o.paidAmount || 0).toLocaleString()}
+                                            {parseFloat(o.advanceAmount || 0) > 0 && (
+                                                <span className="block text-[10px] font-semibold text-sky-600">
+                                                    incl. advance ৳{parseFloat(o.advanceAmount).toLocaleString()}
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="py-3 px-4 text-right font-bold text-amber-600">
                                             ৳{parseFloat(o.dueAmount || 0).toLocaleString()}

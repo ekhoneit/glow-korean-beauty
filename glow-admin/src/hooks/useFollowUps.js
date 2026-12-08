@@ -10,6 +10,16 @@ import { apiClient } from "@/lib/apiClient";
 const EMPTY_ARRAY = [];
 const EMPTY_OBJECT = {};
 
+// Prisma sends Decimal fields as strings; keep the order's payment figures numeric
+const MONEY_KEYS = ["totalAmount", "shippingCost", "discount", "grandTotal", "paidAmount", "dueAmount", "advanceAmount"];
+function orderPaymentFrom(payment, previous) {
+  const next = { ...(previous || {}), ...payment };
+  for (const k of MONEY_KEYS) {
+    if (next[k] !== null && next[k] !== undefined) next[k] = Number(next[k]);
+  }
+  return next;
+}
+
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
 const CACHE_KEY = "vg_followups_cache_v1";
 
@@ -236,11 +246,12 @@ export function useFollowUps() {
     return optimisticTask;
   };
 
-  const convertOrder = async (task, payload, agentName) => {
-    const optimisticRevenue = Math.max(
-      0,
-      Number(task.totalAmount || 0) - Number(payload.specialDiscount || 0)
-    );
+  const convertOrder = async (task, { confirmTotal, ...payload }, agentName) => {
+    const optimisticRevenue =
+      confirmTotal !== undefined
+        ? Number(confirmTotal)
+        : Math.max(0, Number(task.totalAmount || 0) - Number(payload.specialDiscount || 0));
+    const advancePaid = Number(payload.advanceAmount || 0);
     const optimisticLog = {
       id: Date.now(),
       disposition: "Confirmed",
@@ -259,17 +270,39 @@ export function useFollowUps() {
       assignedAgentName: task.assignedAgentName || agentName || "Agent",
       updatedAt: new Date().toISOString(),
       logs: [optimisticLog, ...(task.logs || [])],
+      ...(task.orderPayment || advancePaid > 0
+        ? {
+            orderPayment: {
+              ...(task.orderPayment || {}),
+              grandTotal: optimisticRevenue,
+              advanceAmount: advancePaid,
+              advanceMethod: payload.advanceMethod || null,
+              advanceReference: payload.advanceReference || null,
+              dueAmount: Math.max(0, optimisticRevenue - advancePaid - Math.max(0, Number(task.orderPayment?.paidAmount || 0) - Number(task.orderPayment?.advanceAmount || 0))),
+            },
+          }
+        : {}),
     };
 
     applyOptimisticTaskUpdate(optimisticTask);
     revalidateOrdersAndDashboard(task.orderId, "Confirmed");
 
-    const res = await apiClient(`/api/follow-ups/${task.id}/convert`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    let res;
+    try {
+      res = await apiClient(`/api/follow-ups/${task.id}/convert`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      // undo the optimistic row
+      applyOptimisticTaskUpdate(task);
+      mutate();
+      throw err;
+    }
     if (res.success && res.task) {
-      applyOptimisticTaskUpdate(res.task);
+      applyOptimisticTaskUpdate(
+        res.payment ? { ...res.task, orderPayment: orderPaymentFrom(res.payment, task.orderPayment) } : res.task
+      );
       mutate();
       revalidateOrdersAndDashboard(res.orderId || task.orderId, "Confirmed");
     }

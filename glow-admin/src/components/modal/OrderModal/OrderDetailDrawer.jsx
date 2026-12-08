@@ -45,6 +45,7 @@ import { apiClient } from '@/lib/apiClient';
 import { FraudCheckDetails } from '@/components/shared/FraudCheck';
 import { clientPDFGenerator, getInvoiceNumber, printPDFBlob } from '@/lib/invoicePDF';
 import VariantAttributes from '@/components/ui/ColorSwatch';
+import { OrderAdvanceEditor } from '@/components/shared/AdvancePayment';
 
 export default function OrderDetailDrawer({
     isOpen,
@@ -693,6 +694,11 @@ export default function OrderDetailDrawer({
                                 <p className="text-base font-bold text-emerald-800 mt-1 truncate">
                                     {formatCurrency(activeOrder.paidAmount)}
                                 </p>
+                                {parseFloat(activeOrder.advanceAmount || 0) > 0 && (
+                                    <span className="text-[10px] font-semibold text-emerald-700 truncate" title={[activeOrder.advanceMethod, activeOrder.advanceReference].filter(Boolean).join(' · ')}>
+                                        {parseFloat(activeOrder.dueAmount || 0) <= 0 ? 'Full Paid' : 'Advance'} {formatCurrency(activeOrder.advanceAmount)}{activeOrder.advanceMethod ? ` · ${activeOrder.advanceMethod}` : ''}
+                                    </span>
+                                )}
                             </div>
 
                             <div className="bg-rose-50/60 border border-rose-100 rounded p-3 flex flex-col justify-between">
@@ -1182,6 +1188,13 @@ export default function OrderDetailDrawer({
                                                     {formatCurrency(activeOrder.grandTotal)}
                                                 </span>
                                             </div>
+
+                                            <OrderAdvanceEditor
+                                                key={`${activeOrder.id}-${activeOrder.advanceAmount}`}
+                                                order={activeOrder}
+                                                hasShipment={Boolean(shipment && shipment.status !== 'Cancelled')}
+                                                onSaved={(updated) => updated && setDetailedData((prev) => ({ ...(prev || activeOrder), ...updated }))}
+                                            />
 
                                             <div className="pt-2 border-t border-dashed border-gray-200 grid grid-cols-2 gap-2 text-xs">
                                                 <div className="bg-emerald-50 text-emerald-800 p-2.5 rounded border border-emerald-100 flex justify-between items-center">

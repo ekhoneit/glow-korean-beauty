@@ -194,6 +194,9 @@ class ClientPDFGenerator {
       grandTotal,
       paidAmount,
       dueAmount,
+      // paid before delivery (bKash, Nagad...) — part of paidAmount
+      advanceAmount: Number(data.advanceAmount ?? data.order?.advanceAmount ?? order.advanceAmount ?? 0) || 0,
+      advanceMethod: data.advanceMethod || data.order?.advanceMethod || order.advanceMethod || "",
       // An order's own note is internal (landing page, IP, device, upsell history) and is
       // never printed; only an Invoice record's note (or an explicit orderNote) is.
       note: (Array.isArray(data.invoiceItems) ? data.note : "") || data.orderNote || data.order?.orderNote || "",
@@ -512,6 +515,10 @@ class ClientPDFGenerator {
       ],
       body: tableData,
       theme: "plain",
+      // thin grid around every cell
+      tableLineWidth: 0.1,
+      tableLineColor: this.border,
+      styles: { lineWidth: 0.1, lineColor: this.border },
       headStyles: {
         fillColor: tableHead,
         textColor: [255, 255, 255],
@@ -592,11 +599,13 @@ class ClientPDFGenerator {
     ];
 
     const hasDue = Number(invoiceData.dueAmount) > 0;
+    const hasAdvance = Number(invoiceData.advanceAmount) > 0;
     const ROW_H = 5.5;
     const HDR_H = 6.5;
     const PAD = 3.5;
     const GRAND_H = 8;
     const PAID_H = 5;
+    const ADV_H = hasAdvance ? 5 : 0;
     const DUE_H = hasDue ? 5 : 0;
     const WORDS_H = 8;
     const BOX_H =
@@ -605,6 +614,7 @@ class ClientPDFGenerator {
       priceRows.length * ROW_H +
       3 +
       GRAND_H +
+      ADV_H +
       PAID_H +
       DUE_H +
       WORDS_H +
@@ -648,10 +658,25 @@ class ClientPDFGenerator {
     });
     psY += GRAND_H;
 
+    if (hasAdvance) {
+      doc.setFontSize(7.5);
+      doc.setFont(undefined, "normal");
+      doc.setTextColor(...secondary);
+      doc.text(
+        `Advance Paid${invoiceData.advanceMethod ? ` (${invoiceData.advanceMethod})` : ""}:`,
+        BOX_X + 3,
+        psY,
+      );
+      doc.setTextColor(...success);
+      doc.setFont(undefined, "bold");
+      doc.text(this.formatCurrency(invoiceData.advanceAmount), BOX_X + BOX_W - 3, psY, { align: "right" });
+      psY += ADV_H;
+    }
+
     doc.setFontSize(7.5);
     doc.setFont(undefined, "normal");
     doc.setTextColor(...secondary);
-    doc.text("Paid:", BOX_X + 3, psY);
+    doc.text(hasAdvance ? (hasDue ? "Total Paid:" : "Total Paid (Full Paid):") : "Paid:", BOX_X + 3, psY);
     doc.setTextColor(...success);
     doc.setFont(undefined, "bold");
     doc.text(
@@ -1245,6 +1270,18 @@ class ClientPDFGenerator {
     doc.setFontSize(12);
     doc.text(`COD AMOUNT: TK ${codAmt.toLocaleString()}`, mx, y);
     y += 6;
+
+    const advancePaid = Number(order.advanceAmount ?? invoiceData.advanceAmount ?? rawInvoiceData.advanceAmount ?? 0) || 0;
+    if (advancePaid > 0) {
+      doc.setFontSize(8);
+      doc.setFont("Helvetica", "bold");
+      doc.text(
+        `ADVANCE PAID: TK ${advancePaid.toLocaleString()}${codAmt <= 0 ? " (FULL PAID)" : ""}`,
+        mx,
+        y,
+      );
+      y += 4.5;
+    }
 
     doc.setFontSize(8);
     doc.setFont("Helvetica", "normal");

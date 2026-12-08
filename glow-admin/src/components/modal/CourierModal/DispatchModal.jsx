@@ -191,6 +191,13 @@ export default function DispatchModal({
                         <span className="text-xs text-slate-500 font-semibold uppercase">Due Amount:</span>
                         <p className="font-bold text-emerald-600">৳{Number(order.dueAmount || 0).toLocaleString()}</p>
                     </div>
+                    {Number(order.advanceAmount || 0) > 0 && (
+                        <div className="basis-full text-xs text-sky-700 font-semibold">
+                            Advance paid ৳{Number(order.advanceAmount).toLocaleString()}
+                            {order.advanceMethod ? ` via ${order.advanceMethod}` : ""}
+                            {order.advanceReference ? ` (${order.advanceReference})` : ""} — the courier collects only the due amount.
+                        </div>
+                    )}
                 </div>
 
                 {/* Recipient Details */}

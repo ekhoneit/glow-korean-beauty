@@ -214,7 +214,8 @@ const classifyCourierOutcome = ({ rawStatus, normalizedStatus, raw, order }) => 
     const key = String(rawStatus || '').toLowerCase().replace(/[\s-]+/g, '_');
     const { collected, charge } = readCourierAmounts(raw);
     const shipFee = toAmount(order?.shippingCost) || 0;
-    const grand = toAmount(order?.grandTotal) || 0;
+    // the courier only collects what the advance did not cover
+    const grand = Math.max(0, (toAmount(order?.grandTotal) || 0) - (toAmount(order?.advanceAmount) || 0));
 
     if (key.includes('paid_return') || key.includes('paidreturn')) {
         return { outcome: 'PAID_RETURN', collectedAmount: collected ?? shipFee, courierCharge: charge, needsReview: collected === null };
@@ -253,7 +254,7 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
 
     const order = await tx.onlineOrder.findUnique({
         where: { id: shipment.orderId },
-        select: { id: true, status: true, grandTotal: true, shippingCost: true },
+        select: { id: true, status: true, grandTotal: true, shippingCost: true, advanceAmount: true },
     });
     if (!order) return keepPrev();
 
@@ -261,6 +262,9 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
     if (!result) return keepPrev();
 
     const grand = toAmount(order.grandTotal) || 0;
+    // money paid before delivery stays paid whatever the courier reports
+    const advance = toAmount(order.advanceAmount) || 0;
+    const codDue = Math.max(0, grand - advance);
     const collected = result.collectedAmount;
     const out = {};
 
@@ -270,7 +274,7 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
             out.isStockRestored = true;
             out.stockRestoredAt = new Date();
         }
-        const paid = Math.max(0, collected || 0);
+        const paid = advance + Math.max(0, collected || 0);
         await tx.onlineOrder.update({
             where: { id: order.id },
             data: {
@@ -288,16 +292,16 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
             where: { id: order.id },
             data: {
                 ...(rank !== undefined && rank < 4 ? { status: 'Delivered' } : {}),
-                paidAmount: collected,
-                dueAmount: Math.max(0, grand - collected),
-                paymentStatus: collected >= grand ? 'Paid' : 'Partial',
+                paidAmount: advance + collected,
+                dueAmount: Math.max(0, grand - advance - collected),
+                paymentStatus: advance + collected >= grand ? 'Paid' : 'Partial',
             },
         });
-    } else if (result.outcome === 'DELIVERED' && collected !== null && collected > 0 && collected < grand) {
+    } else if (result.outcome === 'DELIVERED' && collected !== null && collected > 0 && collected < codDue) {
         // Rider collected less than the bill — keep the real figure
         await tx.onlineOrder.update({
             where: { id: order.id },
-            data: { paidAmount: collected, dueAmount: Math.max(0, grand - collected), paymentStatus: 'Partial' },
+            data: { paidAmount: advance + collected, dueAmount: Math.max(0, codDue - collected), paymentStatus: 'Partial' },
         });
     }
 

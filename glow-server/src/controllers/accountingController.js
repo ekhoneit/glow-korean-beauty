@@ -774,6 +774,7 @@ exports.getDashboardKPIs = async (req, res) => {
           totalAmount: true,
           paidAmount: true,
           dueAmount: true,
+          advanceAmount: true,
           shippingCost: true,
           status: true,
           shippingAddress: {
@@ -857,6 +858,7 @@ exports.getDashboardKPIs = async (req, res) => {
     let totalSales = 0;
     let totalPaidFromOrders = 0;
     let totalDue = 0;
+    let totalAdvance = 0;
     let totalCogs = 0;
     let totalOrderShippingIncome = 0;
     let totalShippingCost = 0;
@@ -866,6 +868,7 @@ exports.getDashboardKPIs = async (req, res) => {
       totalSales += saleVal;
       totalPaidFromOrders += parseFloat(ord.paidAmount || 0);
       totalDue += parseFloat(ord.dueAmount || 0);
+      totalAdvance += parseFloat(ord.advanceAmount || 0);
       totalOrderShippingIncome += parseFloat(ord.shippingCost || 0);
 
       const addrText = [
@@ -952,6 +955,7 @@ exports.getDashboardKPIs = async (req, res) => {
         netProfit: parseFloat(netProfit.toFixed(2)),
         netProfitMargin: parseFloat(netProfitMargin),
         totalDue: parseFloat(totalDue.toFixed(2)),
+        totalAdvance: parseFloat(totalAdvance.toFixed(2)),
         cogs: parseFloat(totalCogs.toFixed(2)),
         returns: {
           count: returnOrdersCount,
@@ -1198,11 +1202,13 @@ exports.getSalesAndCollectionReport = async (req, res) => {
           grandTotal: true,
           paidAmount: true,
           dueAmount: true,
+          advanceAmount: true,
         },
       }),
     ]);
 
     const totalSales = parseFloat(aggregates._sum.grandTotal || 0);
+    const totalAdvance = parseFloat(aggregates._sum.advanceAmount || 0);
     const totalCollected = parseFloat(aggregates._sum.paidAmount || 0);
     const totalDue = parseFloat(aggregates._sum.dueAmount || 0);
 
@@ -1212,6 +1218,9 @@ exports.getSalesAndCollectionReport = async (req, res) => {
         totalSales: parseFloat(totalSales.toFixed(2)),
         totalCollected: parseFloat(totalCollected.toFixed(2)),
         totalDue: parseFloat(totalDue.toFixed(2)),
+        totalAdvance: parseFloat(totalAdvance.toFixed(2)),
+        // collected by the courier = everything paid minus the advance
+        totalCourierCollected: parseFloat(Math.max(0, totalCollected - totalAdvance).toFixed(2)),
       },
       pagination: {
         totalItems,

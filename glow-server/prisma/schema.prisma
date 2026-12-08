@@ -376,6 +376,13 @@ model OnlineOrder {
   pointsRedeemed      Int?
   pointsRedeemedValue Decimal?         @db.Decimal(10, 2)
   paymentStatus       PaymentStatus    @default(Unpaid)
+  // Money the customer paid before delivery (bKash/Nagad/bank...). Part of paidAmount;
+  // the courier collects only dueAmount = grandTotal - paidAmount.
+  advanceAmount       Decimal          @default(0) @db.Decimal(10, 2)
+  advanceMethod       String?
+  advanceReference    String?
+  advanceAt           DateTime?
+  advanceBy           String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

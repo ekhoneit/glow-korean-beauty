@@ -7,6 +7,8 @@ import { useFollowUps } from "@/hooks/useFollowUps";
 import { usePermission } from "@/context/PermissionProvider";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import { FOLLOW_UP_BUCKETS } from "@/lib/followUp";
+import { AdvancePaymentFields, AdvanceBadge } from "@/components/shared/AdvancePayment";
+import { advanceSummary, emptyAdvance, round2 } from "@/lib/advance";
 import Link from "next/link";
 import { useStoreSetting } from "@/hooks/useStoreSetting";
 import OrderUpsellPanel from "@/components/modal/OrderModal/OrderUpsellPanel";
@@ -146,6 +148,7 @@ function FollowUpContent() {
   const [specialDiscount, setSpecialDiscount] = useState(0);
   const [freeDelivery, setFreeDelivery] = useState(false);
   const [convertAddress, setConvertAddress] = useState("Dhaka, Bangladesh");
+  const [advance, setAdvance] = useState(emptyAdvance());
   const [converting, setConverting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
@@ -235,11 +238,13 @@ function FollowUpContent() {
         { header: "Order Date", key: "orderDate", width: 20 },
         { header: "Notes / Address", key: "notes", width: 32 },
         { header: "Agent History (oldest first)", key: "agentHistory", width: 80 },
+        { header: "Advance Paid (BDT)", key: "advance", width: 18 },
+        { header: "COD Due (BDT)", key: "codDue", width: 15 },
       ];
       ws.columns = columns;
 
       // Freeze top header row & add auto-filter
-      ws.autoFilter = { from: "A1", to: "R1" };
+      ws.autoFilter = { from: "A1", to: "T1" };
 
       // Style Header Row (Royal Blue with white bold text)
       const headerRow = ws.getRow(1);
@@ -305,6 +310,8 @@ function FollowUpContent() {
               .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
               .map((lg) => `${lg.agentName || "Agent"} – ${lg.disposition} (${new Date(lg.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true })})`)
               .join(" || ") || "—",
+          advance: task.orderPayment ? Number(task.orderPayment.advanceAmount || 0) : 0,
+          codDue: task.orderPayment ? Number(task.orderPayment.dueAmount || 0) : Number(task.totalAmount || 0),
         });
 
         row.height = 22;
@@ -326,7 +333,7 @@ function FollowUpContent() {
           };
 
           // Amount column formatting
-          if (colNumber === 8) {
+          if (colNumber === 8 || colNumber === 19 || colNumber === 20) {
             cell.numFmt = "#,##0";
             cell.font = { bold: true, size: 10, color: { argb: "FF0F172A" } };
             cell.alignment = { vertical: "middle", horizontal: "right" };
@@ -392,6 +399,7 @@ function FollowUpContent() {
     setNextFollowUpAt(defaultNext);
     setSpecialDiscount(0);
     setFreeDelivery(false);
+    setAdvance(emptyAdvance(task.orderPayment));
     setConvertAddress(
       task.notes?.replace(/^Address:\s*/i, "") || "Dhaka, Bangladesh"
     );
@@ -431,8 +439,32 @@ function FollowUpContent() {
     }
   };
 
+  // what the order will cost once confirmed (same sum as the server's convert)
+  const confirmTotals = useMemo(() => {
+    if (!selectedTask) return { total: 0, otherPaid: 0 };
+    const discount = Math.max(0, Number(specialDiscount || 0));
+    const op = selectedTask.orderPayment;
+    if (selectedTask.orderId && op) {
+      const shipping = freeDelivery ? 0 : Number(op.shippingCost ?? 80);
+      return {
+        total: Math.max(0, round2(Number(op.totalAmount || op.grandTotal || 0) + shipping - discount)),
+        otherPaid: Math.max(0, round2(Number(op.paidAmount || 0) - Number(op.advanceAmount || 0))),
+      };
+    }
+    const items = Array.isArray(selectedTask.cartItems) ? selectedTask.cartItems : [];
+    const subtotal =
+      items.reduce((sum, it) => sum + Number(it.price || it.unitPrice || 0) * Number(it.quantity || 1), 0) ||
+      Number(selectedTask.totalAmount || 0);
+    return { total: Math.max(0, round2(subtotal + (freeDelivery ? 0 : 80) - discount)), otherPaid: 0 };
+  }, [selectedTask, specialDiscount, freeDelivery]);
+
   const handleConvertOrder = async () => {
     if (!selectedTask) return;
+    const pay = advanceSummary(confirmTotals.total, advance.amount, confirmTotals.otherPaid);
+    if (pay.tooMuch) {
+      toast.error(`Advance can not be more than ৳${pay.maxAdvance}`);
+      return;
+    }
     setConverting(true);
     // Close drawer immediately for 0ms instant UX
     const targetTask = selectedTask;
@@ -446,6 +478,10 @@ function FollowUpContent() {
           freeDelivery,
           note: callNote,
           address: convertAddress,
+          advanceAmount: pay.advance,
+          advanceMethod: pay.advance > 0 ? advance.method : null,
+          advanceReference: pay.advance > 0 ? advance.reference.trim() : null,
+          confirmTotal: pay.total,
         },
         agentDisplayName
       );
@@ -829,6 +865,7 @@ function FollowUpContent() {
                             </span>
                           )}
                         </div>
+                        {task.orderPayment && <AdvanceBadge order={task.orderPayment} className="mt-1" />}
                         <div className="text-[11px] text-gray-400 mt-0.5 whitespace-nowrap">
                           {task.orderDate
                             ? new Date(task.orderDate).toLocaleString([], {
@@ -1001,6 +1038,14 @@ function FollowUpContent() {
                     ৳{Number(selectedTask.totalAmount || 0).toLocaleString()}
                   </span>
                 </div>
+                {Number(selectedTask.orderPayment?.advanceAmount || 0) > 0 && (
+                  <div className="flex items-center justify-between text-xs">
+                    <AdvanceBadge order={selectedTask.orderPayment} />
+                    <span className="font-semibold text-rose-600">
+                      Due (COD): ৳{Number(selectedTask.orderPayment.dueAmount || 0).toLocaleString()}
+                    </span>
+                  </div>
+                )}
                 {(Array.isArray(selectedTask.cartItems)
                   ? selectedTask.cartItems
                   : []
@@ -1042,7 +1087,17 @@ function FollowUpContent() {
                               return { ...old, productId: it.productId, productVariantId: it.productVariantId || null, productName: it.product?.productName || old.productName || "Product", quantity: it.quantity, price: Number(it.unitPrice) || 0 };
                             })
                           : cur.cartItems;
-                        return { ...cur, totalAmount: Number(order.grandTotal), cartItems };
+                        const orderPayment = cur.orderPayment
+                          ? {
+                              ...cur.orderPayment,
+                              totalAmount: Number(order.totalAmount ?? cur.orderPayment.totalAmount),
+                              shippingCost: order.shippingCost === undefined || order.shippingCost === null ? cur.orderPayment.shippingCost : Number(order.shippingCost),
+                              grandTotal: Number(order.grandTotal),
+                              paidAmount: Number(order.paidAmount ?? cur.orderPayment.paidAmount),
+                              dueAmount: Number(order.dueAmount ?? cur.orderPayment.dueAmount),
+                            }
+                          : cur.orderPayment;
+                        return { ...cur, totalAmount: Number(order.grandTotal), cartItems, orderPayment };
                       });
                     }
                     mutateFollowUps?.();
@@ -1139,6 +1194,13 @@ function FollowUpContent() {
                           </label>
                         </div>
                       </div>
+                      <AdvancePaymentFields
+                        value={advance}
+                        onChange={setAdvance}
+                        total={confirmTotals.total}
+                        otherPaid={confirmTotals.otherPaid}
+                        disabled={converting}
+                      />
                       {!selectedTask.orderId && (
                         <input
                           type="text"

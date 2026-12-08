@@ -2,6 +2,7 @@ const { PrismaClient } = require("@prisma/client");
 const prisma = require('../utils/db');
 const { restoreOrderStockInTransaction } = require('./shipmentController');
 const { cachedSummaries, normalizePhone } = require('../services/courier/fraudCheckService');
+const { readAdvanceInput, applyOrderAdvance } = require('../utils/orderAdvance');
 
 // An order that is with the courier is controlled by Steadfast/Pathao only
 const isWithCourier = async (orderId) => {
@@ -235,9 +236,34 @@ exports.getFollowUps = async (req, res) => {
     } catch (dupErr) {
       console.warn("Duplicate order check failed:", dupErr.message);
     }
-    const tasksWithDuplicates = tasks.map((t) =>
-      t.orderId && duplicates.has(t.orderId) ? { ...t, duplicateOrders: duplicates.get(t.orderId) } : t
-    );
+    // paid / advance / due of the linked orders
+    const orderIds = [...new Set(tasks.map((t) => t.orderId).filter(Boolean))];
+    const payments = new Map();
+    if (orderIds.length) {
+      const rows = await prisma.onlineOrder.findMany({
+        where: { id: { in: orderIds } },
+        select: { id: true, totalAmount: true, shippingCost: true, discount: true, grandTotal: true, paidAmount: true, dueAmount: true, paymentStatus: true, advanceAmount: true, advanceMethod: true, advanceReference: true },
+      });
+      for (const r of rows) {
+        payments.set(r.id, {
+          totalAmount: Number(r.totalAmount || 0),
+          shippingCost: r.shippingCost === null ? null : Number(r.shippingCost),
+          discount: Number(r.discount || 0),
+          grandTotal: Number(r.grandTotal || 0),
+          paidAmount: Number(r.paidAmount || 0),
+          dueAmount: Number(r.dueAmount ?? r.grandTotal ?? 0),
+          paymentStatus: r.paymentStatus,
+          advanceAmount: Number(r.advanceAmount || 0),
+          advanceMethod: r.advanceMethod,
+          advanceReference: r.advanceReference,
+        });
+      }
+    }
+    const tasksWithDuplicates = tasks.map((t) => ({
+      ...t,
+      ...(t.orderId && duplicates.has(t.orderId) ? { duplicateOrders: duplicates.get(t.orderId) } : {}),
+      ...(t.orderId && payments.has(t.orderId) ? { orderPayment: payments.get(t.orderId) } : {}),
+    }));
 
     return res.json({
       success: true,
@@ -591,6 +617,8 @@ exports.convertFollowUpToOrder = async (req, res) => {
       address = "Dhaka, Bangladesh",
       city = "Dhaka",
     } = req.body;
+    // money the customer already paid (bKash/Nagad...); the courier collects the rest
+    const advance = readAdvanceInput(req.body);
 
     const task = await prisma.followUpTask.findUnique({ where: { id } });
     if (!task) {
@@ -617,22 +645,25 @@ exports.convertFollowUpToOrder = async (req, res) => {
         const discountVal = Number(specialDiscount || 0);
         const shippingVal = freeDelivery
           ? 0
-          : Number(existingOrder.shippingCost || 80);
+          : Number(existingOrder.shippingCost ?? 80);
         const newGrand = Math.max(
           0,
           Number(existingOrder.totalAmount || existingOrder.grandTotal) +
             shippingVal -
             discountVal
         );
-        await prisma.onlineOrder.update({
-          where: { id: existingOrder.id },
-          data: {
-            status: "Confirmed",
-            discount: discountVal,
-            shippingCost: shippingVal,
-            grandTotal: newGrand,
-            dueAmount: Math.max(0, newGrand - Number(existingOrder.paidAmount || 0)),
-          },
+        await prisma.$transaction(async (tx) => {
+          const confirmed = await tx.onlineOrder.update({
+            where: { id: existingOrder.id },
+            data: {
+              status: "Confirmed",
+              discount: discountVal,
+              shippingCost: shippingVal,
+              grandTotal: newGrand,
+              dueAmount: Math.max(0, newGrand - Number(existingOrder.paidAmount || 0)),
+            },
+          });
+          if (advance) await applyOrderAdvance(tx, confirmed, advance, agentName);
         });
         recoveredAmount = newGrand;
         finalOrderNumber = existingOrder.orderNumber;
@@ -648,6 +679,9 @@ exports.convertFollowUpToOrder = async (req, res) => {
       const shippingCost = freeDelivery ? 0 : 80;
       const discount = Number(specialDiscount || 0);
       const grandTotal = Math.max(0, totalAmount + shippingCost - discount);
+      if (advance && !advance.fullPaid && advance.amount > grandTotal) {
+        return res.status(400).json({ success: false, message: `Advance (৳${advance.amount}) is more than the order total (৳${grandTotal})` });
+      }
 
       let customer = null;
       if (task.customerId) {
@@ -721,10 +755,23 @@ exports.convertFollowUpToOrder = async (req, res) => {
         }
       }
 
+      if (advance) await applyOrderAdvance(prisma, createdOrder, advance, agentName);
+
       finalOrderId = createdOrder.id;
       finalOrderNumber = createdOrder.orderNumber;
       recoveredAmount = grandTotal;
     }
+
+    const payment = finalOrderId
+      ? await prisma.onlineOrder.findUnique({
+          where: { id: finalOrderId },
+          select: { grandTotal: true, paidAmount: true, dueAmount: true, paymentStatus: true, advanceAmount: true, advanceMethod: true, advanceReference: true },
+        })
+      : null;
+    const advancePaid = Number(payment?.advanceAmount || 0);
+    const advanceNote = advancePaid > 0
+      ? ` Advance: ৳${advancePaid}${payment.advanceMethod ? ` (${payment.advanceMethod}${payment.advanceReference ? ` ${payment.advanceReference}` : ""})` : ""}, ${Number(payment.dueAmount || 0) <= 0 ? "Full Paid" : `COD due ৳${Number(payment.dueAmount || 0)}`}.`
+      : "";
 
     await prisma.followUpLog.create({
       data: {
@@ -736,7 +783,7 @@ exports.convertFollowUpToOrder = async (req, res) => {
         amount: Number(recoveredAmount || 0),
         note: `Order confirmed (Discount: ৳${specialDiscount}, Free Delivery: ${
           freeDelivery ? "Yes" : "No"
-        }). ${note}`,
+        }).${advanceNote} ${note}`,
       },
     });
 
@@ -763,10 +810,11 @@ exports.convertFollowUpToOrder = async (req, res) => {
       task: updated,
       orderId: finalOrderId,
       recoveredRevenue: recoveredAmount,
+      payment,
     });
   } catch (error) {
     console.error("convertFollowUpToOrder error:", error);
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(error.status || 500).json({ success: false, message: error.message });
   }
 };
 
