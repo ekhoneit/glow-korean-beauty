@@ -1181,7 +1181,8 @@ class ClientPDFGenerator {
     const pcs = items.reduce((t, i) => t + Number(i.quantity || 0), 0);
     const shipping = Number(invoiceData.shippingCost ?? order.shippingCost ?? 0);
     const discount = Number(invoiceData.discount ?? order.discount ?? 0);
-    const extraLines = (shipping > 0 ? 1 : 0) + (discount > 0 ? 1 : 0);
+    const advance = Number(invoiceData.advanceAmount ?? order.advanceAmount ?? 0) || 0;
+    const extraLines = (advance > 0 ? 1 : 0) + (shipping > 0 ? 1 : 0) + (discount > 0 ? 1 : 0);
     const rowH = 2.9;
     y += 3;
     doc.setFont("Helvetica", "bold");
@@ -1207,6 +1208,12 @@ class ClientPDFGenerator {
       doc.setFont("Helvetica", "normal");
       y += rowH;
     }
+    // only when the customer paid in advance; the box below already shows what is left to collect
+    if (advance > 0) {
+      doc.text("Advance paid", mx, y);
+      doc.text(`- ${money(advance)}`, right, y, { align: "right" });
+      y += rowH;
+    }
     if (shipping > 0) {
       doc.text("Delivery charge", mx, y);
       doc.text(money(shipping), right, y, { align: "right" });
@@ -1218,7 +1225,7 @@ class ClientPDFGenerator {
       y += rowH;
     }
 
-    // ---- amount to collect (no advance on the label: the courier sees only what to collect)
+    // ---- amount to collect
     doc.setFillColor(20, 20, 20);
     doc.rect(mx, boxTop, w, boxH, "F");
     doc.setTextColor(255, 255, 255);
