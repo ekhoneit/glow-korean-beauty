@@ -46,6 +46,7 @@ router.get('/reports/profit-and-loss', accountingController.getProfitAndLossRepo
 router.get('/reports/product-wise-sales', accountingController.getProductWiseSalesReport);
 router.get('/reports/date-wise', accountingController.getDateWiseReport);
 router.get('/reports/courier-wise', accountingController.getCourierWiseSalesReport);
+router.get('/reports/delivery-margin', require('../controllers/deliveryMarginController').getDeliveryMargin);
 
 // Investment & Withdrawal (owner capital, money taken out) + cash statement
 router.get('/funds', hasPermission('accounting.fund_view'), funds.listFunds);

@@ -3,6 +3,7 @@ const prisma = require('../utils/db.js');
 const { getCourierService } = require('../services/courier');
 const fraudCheck = require('../services/courier/fraudCheckService');
 const courierConfig = require('../services/courier/courierConfig');
+const { zoneOf, chargeAtBooking } = require('../services/courier/courierCharge');
 const { successResponse, errorResponse } = require('../utils/responseHandler');
 const { setStockContext } = require('../utils/stockContext');
 
@@ -248,6 +249,8 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
     const prevSettlement = prevMeta.settlement || null;
     const metadataBase = raw && typeof raw === 'object' ? { ...raw } : { ...prevMeta };
     delete metadataBase.settlement;
+    // how the courier charge was found (booking / estimate / courier / manual) survives every update
+    if (prevMeta.chargeInfo) metadataBase.chargeInfo = prevMeta.chargeInfo;
     const keepPrev = () => ({ metadata: { ...metadataBase, ...(prevSettlement ? { settlement: prevSettlement } : {}) } });
 
     if (!manual && prevSettlement?.source === 'manual') return keepPrev();
@@ -306,7 +309,18 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
     }
 
     const charge = toAmount(result.courierCharge);
-    if (charge !== null && charge >= 0) out.courierCharge = charge;
+    if (charge !== null && charge >= 0) {
+        out.courierCharge = charge;
+        metadataBase.chargeInfo = {
+            ...(metadataBase.chargeInfo || {}),
+            source: manual ? 'manual' : 'courier',
+            amount: charge,
+            ...(metadataBase.chargeInfo?.source === 'estimate' || metadataBase.chargeInfo?.source === 'booking'
+                ? { previous: { source: metadataBase.chargeInfo.source, amount: metadataBase.chargeInfo.amount } }
+                : {}),
+            at: new Date().toISOString(),
+        };
+    }
 
     out.metadata = {
         ...metadataBase,
@@ -474,6 +488,10 @@ const createShipment = async (req, res) => {
             deliveryType: parseInt(deliveryType) || 0
         });
 
+        // What the courier will bill: its booking answer, else the rate card estimate
+        const zone = zoneOf(recipientAddress, order.shippingAddress?.district, order.shippingAddress?.city);
+        const charge = chargeAtBooking(courierService.courierName, { raw: courierResult.raw, zone, codAmount });
+
         // Persist shipment in DB using transaction
         const shipmentRecord = await prisma.$transaction(async (tx) => {
             // If a previous cancelled shipment record existed, remove or overwrite it
@@ -498,7 +516,8 @@ const createShipment = async (req, res) => {
                     status: courierResult.normalizedStatus || 'InReview',
                     deliveryType: parseInt(deliveryType) || 0,
                     note: deliveryNote,
-                    metadata: courierResult.raw || null
+                    courierCharge: charge.courierCharge,
+                    metadata: { ...(courierResult.raw && typeof courierResult.raw === 'object' ? courierResult.raw : {}), chargeInfo: charge.chargeInfo }
                 }
             });
 

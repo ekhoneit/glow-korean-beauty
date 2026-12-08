@@ -228,6 +228,7 @@ const NAVIGATION_ITEMS = [
       { name: "Head-wise Expenses", href: "/accounting/head-wise-expenses", icon: BarChart3, permission: "accounting.view" },
       { name: "Date-wise Report", href: "/accounting/date-wise-report", icon: Calendar, permission: "accounting.view" },
       { name: "Courier-wise Sales", href: "/accounting/courier-report", icon: Truck, permission: "accounting.view" },
+      { name: "Delivery Charge Profit", href: "/accounting/delivery-margin", icon: Truck, permission: "accounting.view" },
     ]
   },
 
