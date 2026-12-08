@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import { ServerPagination, DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -74,14 +75,16 @@ function LedgerInner() {
         return { productName: data.product.productName, variantLabel: combine ? "All variants" : data.product.variantLabel, sku: data.product.sku, image: data.product.image };
     }, [unit, combine, data, isProduct]);
 
-    const exportRows = useMemo(() => {
-        if (!data) return [];
-        return data.movements.map((m, i) => ({
+    const toExportRows = (movements) => movements.map((m, i) => ({
             SL: i + 1, Date: fmtDateTime(m.createdAt), Product: `${m.productName}${m.variantLabel ? ` — ${m.variantLabel}` : ""}`,
             Transaction: MOVE_TYPES[m.type]?.label || m.type, Reference: m.refLabel || "", By: m.createdBy || "",
             In: m.quantity > 0 ? m.quantity : "", Out: m.quantity < 0 ? -m.quantity : "", Balance: isProduct ? m.balance : m.balanceAfter,
         }));
-    }, [data, isProduct]);
+    const exportRows = data ? toExportRows(data.movements) : [];
+    // the movements journal is paged: the download fetches every page for the chosen filters
+    const getAllRows = isProduct
+        ? undefined
+        : async () => toExportRows(await fetchAllPages("/api/inventory/ledger", { start: range.start, end: range.end, type }, (j) => ({ items: j?.data?.movements, pages: j?.data?.pagination?.pages })));
 
     const setRangeAndReset = (r) => { setRange(r); setPage(1); };
 
@@ -89,7 +92,7 @@ function LedgerInner() {
         <div className="pb-12 text-gray-800">
             <InventoryNavTabs />
             <PageHeader icon={BookOpenText} title="Stock Ledger" subtitle="Every in / out movement of a product with a running balance">
-                {data && <ExportButtons data={exportRows} fileName={isProduct ? `stock-ledger-${data.product.productName}` : "stock-movements"} sheetName="Ledger" showPrint />}
+                {data && <ExportButtons data={exportRows} getData={getAllRows} fileName={isProduct ? `stock-ledger-${data.product.productName}` : "stock-movements"} sheetName="Ledger" showPrint />}
             </PageHeader>
 
             <Card className="mb-6" bodyClass="p-5">

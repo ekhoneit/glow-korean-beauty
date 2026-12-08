@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import { ServerPagination, DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import {
     FileSpreadsheet,
@@ -86,7 +87,7 @@ export default function SalesCollectionPage() {
                     </p>
                 </div>
 
-                <ExportButtons data={orders} fileName="sales-and-collection" columns={exportColumns} />
+                <ExportButtons data={orders} getData={() => fetchAllPages("/api/accounting/reports/sales-collection", { search, paymentStatus, orderStatus, courier, startDate, endDate }, (j) => ({ items: j?.data?.orders, pages: j?.data?.pagination?.totalPages }))} fileName="sales-and-collection" columns={exportColumns} />
             </div>
 
             {/* Summary Cards */}

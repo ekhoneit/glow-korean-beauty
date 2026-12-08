@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import { ServerPagination, DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -46,17 +47,20 @@ function PurchasesInner() {
         if (openId) router.replace("/purchases");
     };
 
-    const exportRows = purchases.map((p) => ({
+    const toExportRow = (p) => ({
         "Purchase No": p.purchaseNo, Date: fmtDate(p.date), Supplier: p.supplier?.name, "Bill No": p.invoiceNo || "", Status: p.status,
         Items: p.items.map((i) => `${i.quantity} x ${i.productName}${i.variantLabel ? ` (${i.variantLabel})` : ""} @ ${i.unitCost}`).join("; "),
         Quantity: p.quantity, Subtotal: p.subtotal, "Other Cost": p.otherCost, Discount: p.discount, "Grand Total": p.grandTotal, Paid: p.paid, Returned: p.returned, Due: p.due,
-    }));
+    });
+    const exportRows = purchases.map(toExportRow);
+    const getAllRows = async () =>
+        (await fetchAllPages("/api/inventory/purchases", filters, (j) => ({ items: j?.data, pages: j?.pagination?.pages }))).map(toExportRow);
 
     return (
         <div className="pb-12 text-gray-800">
             <InventoryNavTabs />
             <PageHeader icon={ShoppingBag} title="Purchases" subtitle="Stock you buy from suppliers — received items go straight into stock">
-                <ExportButtons data={exportRows} fileName="purchases" sheetName="Purchases" showPrint={false} />
+                <ExportButtons data={exportRows} getData={getAllRows} fileName="purchases" sheetName="Purchases" showPrint={false} />
                 {canManage && <button type="button" onClick={() => setPaying({})} className={btn.outline}><Wallet size={15} /> Add Payment</button>}
                 {canManage && <Link href="/purchases/create" className={btn.primary}><Plus size={15} /> New Purchase</Link>}
             </PageHeader>

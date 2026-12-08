@@ -1110,12 +1110,11 @@ const Order = () => {
         try {
             setIsExporting(true);
 
-            // Fetch all orders for export (no pagination)
-            const response = await apiClient(`/api/order?limit=10000`);
-            const exportData = response?.orders || [];
+            // Every order that matches the filters on screen (all pages, not only the visible rows)
+            const exportData = filteredOrders;
 
             if (exportData.length === 0) {
-                toast.error("No orders available to export");
+                toast.error("No orders match the current filters");
                 setIsExporting(false);
                 return;
             }

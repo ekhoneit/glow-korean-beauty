@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import { ServerPagination, DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import {
     Package,
@@ -39,7 +40,7 @@ export default function ProductWiseSalesPage() {
         period: filter.period || undefined,
         startDate: filter.startDate || undefined,
         endDate: filter.endDate || undefined,
-    }), [page, sortBy, order, search, filter]);
+    }), [page, pageSize, sortBy, order, search, filter]);
 
     const { products, summary, pagination, isLoading } = useProductSalesReport(queryParams);
 
@@ -82,7 +83,7 @@ export default function ProductWiseSalesPage() {
                     </p>
                 </div>
 
-                <ExportButtons data={products} fileName="product-wise-sales-report" columns={exportColumns} />
+                <ExportButtons data={products} getData={() => fetchAllPages("/api/accounting/reports/product-wise-sales", { ...queryParams }, (j) => ({ items: j?.data?.products, pages: j?.data?.pagination?.totalPages }))} fileName="product-wise-sales-report" columns={exportColumns} />
             </div>
 
             {/* Filter */}

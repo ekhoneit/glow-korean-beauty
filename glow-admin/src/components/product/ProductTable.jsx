@@ -60,6 +60,14 @@ const ProductTable = () => {
         visibility: visibilityFilter,
     }), [mainCategoryFilter, categoryFilter, subCategoryFilter, brandFilter, productTypeFilter, collectionFilter, visibilityFilter]);
 
+    // Export: every product that matches the search and filters on screen (all pages)
+    const exportQuery = () => {
+        const sp = new URLSearchParams({ limit: "10000" });
+        if (searchTerm) sp.set("search", searchTerm);
+        Object.entries(filters).forEach(([k, v]) => { if (v && v !== "all") sp.set(k, v); });
+        return sp.toString();
+    };
+
     // Updated hook with pagination parameters
     const {
         data: productData = [],
@@ -406,7 +414,7 @@ const ProductTable = () => {
             setIsExportingExcel(true);
 
             // Fetch all products for export
-            const response = await apiClient(`/api/products?limit=10000`);
+            const response = await apiClient(`/api/products?${exportQuery()}`);
             const exportData = response?.products || [];
 
             if (exportData.length === 0) {
@@ -470,7 +478,7 @@ const ProductTable = () => {
             setIsExportingPDF(true);
 
             // Fetch all products for export
-            const response = await apiClient(`/api/products?limit=10000`);
+            const response = await apiClient(`/api/products?${exportQuery()}`);
             const exportData = response?.products || [];
 
             if (exportData.length === 0) {

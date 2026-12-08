@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import { ServerPagination, DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import {
     Receipt,
@@ -207,7 +208,7 @@ export default function TransactionsPage() {
                         </div>
 
                         {/* Export */}
-                        <ExportButtons data={transactions} fileName="transactions" columns={exportColumns} />
+                        <ExportButtons data={transactions} getData={() => fetchAllPages("/api/accounting/transactions", { type: typeFilter, accountHeadId: headFilter, paymentMethod: methodFilter, startDate, endDate, search }, (j) => ({ items: j?.data?.transactions, pages: j?.data?.pagination?.totalPages }))} fileName="transactions" columns={exportColumns} />
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-gray-200">

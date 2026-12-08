@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 
 export default function ExportButtons({
     data = [],
+    getData, // optional async () => rows: every row for the download (paged tables show only one page)
     fileName = "accounting-report",
     sheetName = "Report",
     columns = [],
@@ -17,12 +18,20 @@ export default function ExportButtons({
     showPrint = true,
     showExcel = true,
 }) {
+    const rows = data;
     const [exporting, setExporting] = useState(false);
     const [exportingPdf, setExportingPdf] = useState(false);
 
-    const handleExportExcel = () => {
+    const handleExportExcel = async () => {
+        let toastId;
         try {
             setExporting(true);
+            let data = rows;
+            if (getData) {
+                toastId = toast.loading("Preparing all rows…");
+                data = await getData();
+                toast.dismiss(toastId);
+            }
             if (!data || data.length === 0) {
                 toast.error("No data available to export");
                 return;
@@ -50,6 +59,7 @@ export default function ExportButtons({
             XLSX.writeFile(wb, `${fileName}-${timestamp}.xlsx`);
             toast.success("Excel downloaded successfully!");
         } catch (error) {
+            if (toastId) toast.dismiss(toastId);
             console.error("Export Excel error:", error);
             toast.error("Failed to export Excel file");
         } finally {
