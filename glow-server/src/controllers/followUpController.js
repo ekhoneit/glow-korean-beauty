@@ -459,6 +459,17 @@ exports.claimFollowUpTask = async (req, res) => {
     }
 
     if (!existing.assignedAgentId && req.user) {
+      // kept in the task's history (and the Excel "Agent History"); not counted as a call
+      await prisma.followUpLog.create({
+        data: {
+          followUpTaskId: id,
+          agentId: req.user.id,
+          agentName: req.user.name || req.user.email || "Agent",
+          disposition: "Claimed",
+          sourceBucket: existing.bucket,
+          note: "Opened the task",
+        },
+      });
       const updated = await prisma.followUpTask.update({
         where: { id },
         data: {
@@ -531,8 +542,9 @@ exports.logFollowUpCall = async (req, res) => {
       data: {
         attemptCount: newAttemptCount,
         status: nextStatus,
-        assignedAgentId: existing.assignedAgentId || agentId,
-        assignedAgentName: existing.assignedAgentName || agentName,
+        // whoever acted last handles the task now
+        assignedAgentId: agentId || existing.assignedAgentId,
+        assignedAgentName: agentId ? agentName : existing.assignedAgentName || agentName,
         lastContactedAt: new Date(),
         nextFollowUpAt: parsedNextDate || existing.nextFollowUpAt,
         notes: note || existing.notes,
@@ -738,8 +750,8 @@ exports.convertFollowUpToOrder = async (req, res) => {
         orderNumber: finalOrderNumber,
         convertedOrderId: finalOrderId,
         recoveredRevenue: recoveredAmount,
-        assignedAgentId: task.assignedAgentId || agentId,
-        assignedAgentName: task.assignedAgentName || agentName,
+        assignedAgentId: agentId || task.assignedAgentId,
+        assignedAgentName: agentId ? agentName : task.assignedAgentName || agentName,
         lastContactedAt: new Date(),
       },
       include: { logs: { orderBy: { createdAt: "desc" } } },
@@ -809,8 +821,8 @@ exports.cancelFollowUpOrder = async (req, res) => {
         bucket: "CANCELLED",
         followUpType: "Cancelled Order",
         status: "Not Interested",
-        assignedAgentId: task.assignedAgentId || agentId,
-        assignedAgentName: task.assignedAgentName || agentName,
+        assignedAgentId: agentId || task.assignedAgentId,
+        assignedAgentName: agentId ? agentName : task.assignedAgentName || agentName,
         lastContactedAt: new Date(),
         notes: note || task.notes,
       },
@@ -907,7 +919,8 @@ exports.getAgentPerformance = async (req, res) => {
     if (DAY.test(String(end))) createdAt.lte = new Date(`${end}T23:59:59.999+06:00`);
     const inRange = createdAt.gte || createdAt.lte ? { createdAt } : {};
 
-    const logWhere = { ...inRange, ...(agentId ? { agentId } : { agentId: { not: null } }) };
+    // "Claimed" (an agent opened the task) is history, not a call: left out of the numbers
+    const logWhere = { ...inRange, ...(agentId ? { agentId } : { agentId: { not: null } }), disposition: { not: "Claimed" } };
 
     const [logs, openTasks, admins] = await Promise.all([
       prisma.followUpLog.findMany({
@@ -1003,7 +1016,7 @@ exports.getAgentPerformance = async (req, res) => {
       notInterested: { disposition: "Not Interested" },
       noAnswer: { disposition: { in: NO_ANSWER } },
       callBack: { disposition: "Busy - Call Back" },
-      other: { disposition: { notIn: ["Confirmed", "Cancelled", "Not Interested", "Busy - Call Back", ...NO_ANSWER] } },
+      other: { disposition: { notIn: ["Claimed", "Confirmed", "Cancelled", "Not Interested", "Busy - Call Back", ...NO_ANSWER] } },
     }[outcome] || {};
     const activityWhere = { ...logWhere, ...dispositionFilter };
     const [activityTotal, activity] = await Promise.all([

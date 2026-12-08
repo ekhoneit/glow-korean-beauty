@@ -233,11 +233,12 @@ function FollowUpContent() {
         { header: "Next Follow-up", key: "nextFollowUp", width: 20 },
         { header: "Order Date", key: "orderDate", width: 20 },
         { header: "Notes / Address", key: "notes", width: 32 },
+        { header: "Agent History (oldest first)", key: "agentHistory", width: 80 },
       ];
       ws.columns = columns;
 
       // Freeze top header row & add auto-filter
-      ws.autoFilter = { from: "A1", to: "Q1" };
+      ws.autoFilter = { from: "A1", to: "R1" };
 
       // Style Header Row (Royal Blue with white bold text)
       const headerRow = ws.getRow(1);
@@ -297,6 +298,12 @@ function FollowUpContent() {
             : "—",
           orderDate: task.orderDate ? new Date(task.orderDate).toLocaleString() : "—",
           notes: task.notes || "—",
+          // every agent who worked on it and what they did: "Name – Result (time) || Name – Result (time)"
+          agentHistory:
+            [...(task.logs || [])]
+              .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+              .map((lg) => `${lg.agentName || "Agent"} – ${lg.disposition} (${new Date(lg.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true })})`)
+              .join(" || ") || "—",
         });
 
         row.height = 22;
