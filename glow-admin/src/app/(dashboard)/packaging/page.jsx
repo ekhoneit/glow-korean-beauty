@@ -370,9 +370,65 @@ function PackagingContent() {
           <h1 className="flex items-center gap-2 text-slate-900"><Boxes className="w-6 h-6 text-primary" /> Packaging</h1>
           <p className="text-sm text-slate-500 mt-0.5">Pack confirmed orders, then hand them to Steadfast or Pathao. Courier stages update automatically.</p>
         </div>
-        <span className="inline-flex items-center gap-1.5 self-start sm:self-auto px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-semibold">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Live
-        </span>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {canPrint && (
+              <div className="relative" ref={bulkMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setBulkOpen((v) => !v)}
+                  disabled={bulkWorking || tabOrders.length === 0}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-md text-xs font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${selectedOrders.length ? "bg-amber-600 hover:bg-amber-700" : "bg-secound hover:bg-secound-hover"}`}
+                >
+                  {bulkWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                  {bulkWorking ? "Processing…" : selectedOrders.length ? `Bulk (${selectedOrders.length})` : `Bulk Invoices (${tabOrders.length})`}
+                  {!bulkWorking && <ChevronDown className={`w-3.5 h-3.5 transition-transform ${bulkOpen ? "rotate-180" : ""}`} />}
+                </button>
+                {bulkOpen && (
+                  <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-2xl border border-slate-200 z-50 py-2 text-xs divide-y divide-slate-100">
+                    <div className="px-3.5 py-2 bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10px] flex items-center justify-between gap-2">
+                      <span>{selectedOrders.length ? `${selectedOrders.length} selected order(s)` : `All ${tabOrders.length} in ${tabInfo?.label}`}</span>
+                      {selectedOrders.length > 0 && (
+                        <button type="button" onClick={() => { setSelected(new Set()); setBulkOpen(false); }} className="text-[10px] text-rose-600 hover:underline cursor-pointer normal-case">
+                          Clear selection
+                        </button>
+                      )}
+                    </div>
+                    {[
+                      { action: "download", head: "Download (combined PDF)", headIcon: Download, headCls: "text-slate-400", rowCls: "hover:bg-slate-100" },
+                      { action: "print", head: "Direct print", headIcon: Printer, headCls: "text-emerald-700", rowCls: "hover:bg-emerald-50" },
+                    ].map(({ action, head, headIcon: HeadIcon, headCls, rowCls }) => (
+                      <div key={action} className={`py-1.5 ${action === "print" ? "bg-emerald-50/20" : ""}`}>
+                        <div className={`px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${headCls}`}>
+                          <HeadIcon className="w-3 h-3" /> {head}
+                        </div>
+                        {[
+                          { format: "standard", icon: FileText, cls: "text-secound", title: "Standard Invoices (A4)", sub: "Full invoice pages with items & totals" },
+                          { format: "label", icon: Tag, cls: "text-amber-600", title: "Shipping Labels", sub: "3×4 inch labels with items, COD & QR" },
+                          { format: "pos", icon: Package, cls: "text-indigo-600", title: "POS Receipts", sub: "80mm thermal receipt slips" },
+                        ].map(({ format, icon: Icon, cls, title, sub }) => (
+                          <button
+                            key={format}
+                            type="button"
+                            onClick={() => runBulkDocs(format, action)}
+                            className={`w-full text-left px-4 py-2 text-slate-700 flex items-center gap-2.5 cursor-pointer ${rowCls}`}
+                          >
+                            {action === "print" ? <Printer className={`w-4 h-4 shrink-0 ${cls}`} /> : <Icon className={`w-4 h-4 shrink-0 ${cls}`} />}
+                            <div>
+                              <p className="font-semibold text-slate-900 text-xs">{action === "print" ? `Print ${title}` : title}</p>
+                              <p className="text-[10px] text-slate-500">{sub}</p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Live
+          </span>
+        </div>
       </div>
 
       {/* Workflow strip */}
@@ -445,60 +501,6 @@ function PackagingContent() {
             />
           </div>
           <p className="text-xs text-slate-500 lg:max-w-xs">{tabInfo?.hint}</p>
-          {canPrint && (
-            <div className="relative shrink-0" ref={bulkMenuRef}>
-              <button
-                type="button"
-                onClick={() => setBulkOpen((v) => !v)}
-                disabled={bulkWorking || tabOrders.length === 0}
-                className={`w-full lg:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-md text-xs font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${selectedOrders.length ? "bg-amber-600 hover:bg-amber-700" : "bg-secound hover:bg-secound-hover"}`}
-              >
-                {bulkWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-                {bulkWorking ? "Processing…" : selectedOrders.length ? `Bulk (${selectedOrders.length})` : `Bulk Invoices (${tabOrders.length})`}
-                {!bulkWorking && <ChevronDown className={`w-3.5 h-3.5 transition-transform ${bulkOpen ? "rotate-180" : ""}`} />}
-              </button>
-              {bulkOpen && (
-                <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-2xl border border-slate-200 z-50 py-2 text-xs divide-y divide-slate-100">
-                  <div className="px-3.5 py-2 bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10px] flex items-center justify-between gap-2">
-                    <span>{selectedOrders.length ? `${selectedOrders.length} selected order(s)` : `All ${tabOrders.length} in ${tabInfo?.label}`}</span>
-                    {selectedOrders.length > 0 && (
-                      <button type="button" onClick={() => { setSelected(new Set()); setBulkOpen(false); }} className="text-[10px] text-rose-600 hover:underline cursor-pointer normal-case">
-                        Clear selection
-                      </button>
-                    )}
-                  </div>
-                  {[
-                    { action: "download", head: "Download (combined PDF)", headIcon: Download, headCls: "text-slate-400", rowCls: "hover:bg-slate-100" },
-                    { action: "print", head: "Direct print", headIcon: Printer, headCls: "text-emerald-700", rowCls: "hover:bg-emerald-50" },
-                  ].map(({ action, head, headIcon: HeadIcon, headCls, rowCls }) => (
-                    <div key={action} className={`py-1.5 ${action === "print" ? "bg-emerald-50/20" : ""}`}>
-                      <div className={`px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${headCls}`}>
-                        <HeadIcon className="w-3 h-3" /> {head}
-                      </div>
-                      {[
-                        { format: "standard", icon: FileText, cls: "text-secound", title: "Standard Invoices (A4)", sub: "Full invoice pages with items & totals" },
-                        { format: "label", icon: Tag, cls: "text-amber-600", title: "Shipping Labels", sub: "105×148mm labels with COD & QR" },
-                        { format: "pos", icon: Package, cls: "text-indigo-600", title: "POS Receipts", sub: "80mm thermal receipt slips" },
-                      ].map(({ format, icon: Icon, cls, title, sub }) => (
-                        <button
-                          key={format}
-                          type="button"
-                          onClick={() => runBulkDocs(format, action)}
-                          className={`w-full text-left px-4 py-2 text-slate-700 flex items-center gap-2.5 cursor-pointer ${rowCls}`}
-                        >
-                          {action === "print" ? <Printer className={`w-4 h-4 shrink-0 ${cls}`} /> : <Icon className={`w-4 h-4 shrink-0 ${cls}`} />}
-                          <div>
-                            <p className="font-semibold text-slate-900 text-xs">{action === "print" ? `Print ${title}` : title}</p>
-                            <p className="text-[10px] text-slate-500">{sub}</p>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Bulk bar */}

@@ -1492,6 +1492,18 @@ const saveCourierSetting = async (req, res) => {
     }
 };
 
+const revealCourierSecret = async (req, res) => {
+    try {
+        const value = await courierConfig.reveal(req.params.courier, req.params.field);
+        console.log(`[courier-config] ${req.params.courier}.${req.params.field} viewed by ${req.user?.email || req.user?.id || 'admin'}`);
+        res.set('Cache-Control', 'no-store');
+        return successResponse(res, "Secret", { value });
+    } catch (error) {
+        console.error("revealCourierSecret error:", error.message);
+        return errorResponse(res, error.message || "Could not read the saved value", error.status || 500);
+    }
+};
+
 const testCourierSetting = async (req, res) => {
     try {
         const result = await courierConfig.test(req.params.courier);
@@ -1700,6 +1712,7 @@ module.exports = {
     getFraudSettings,
     getCourierStatus,
     getCourierSettings,
+    revealCourierSecret,
     saveCourierSetting,
     testCourierSetting,
     deleteCourierSetting,

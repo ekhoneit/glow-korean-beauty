@@ -34,22 +34,72 @@ function StatusPill({ c }) {
   return <span className={`${base} bg-emerald-50 text-emerald-700 border-emerald-200`}>Connected</span>;
 }
 
-function SecretInput({ field, value, onChange, extra }) {
+// Shown in place of a saved secret until it is revealed or replaced
+const MASK = "•".repeat(16);
+
+function SecretInput({ courier, field, value, onChange }) {
   const [show, setShow] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const masked = field.saved && value === "";
+
+  // the saved value, decrypted by the server (admins only)
+  const fetchSaved = async () => {
+    const res = await apiClient(`/api/shipments/courier-settings/${courier}/reveal/${field.key}`);
+    return res.data?.value || "";
+  };
+
+  const toggle = async () => {
+    if (show) return setShow(false);
+    if (masked) {
+      setLoading(true);
+      try {
+        onChange(await fetchSaved());
+      } catch (e) {
+        toast.error(e.message || "Could not load the saved value");
+        return;
+      } finally {
+        setLoading(false);
+      }
+    }
+    setShow(true);
+  };
+
+  const copy = async () => {
+    try {
+      const text = masked ? await fetchSaved() : value;
+      if (!text) return toast.error("Nothing to copy");
+      await navigator.clipboard.writeText(text);
+      toast.success(`${field.label} copied`);
+    } catch (e) {
+      toast.error(e.message || "Could not copy");
+    }
+  };
+
   return (
     <div className="relative">
       <input
-        type={show ? "text" : "password"}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${inputCls} pr-10`}
+        type={show && !masked ? "text" : "password"}
+        value={masked ? MASK : value}
+        onFocus={(e) => { if (masked) e.target.select(); }}
+        onChange={(e) => {
+          let v = e.target.value;
+          if (masked) v = v.startsWith(MASK) ? v.slice(MASK.length) : v.replace(/•/g, "");
+          onChange(v);
+        }}
+        className={`${inputCls} pr-16 font-mono`}
         autoComplete="new-password"
-        placeholder={field.saved ? `Saved ${field.hint} (leave empty to keep)` : ""}
+        placeholder={field.saved ? "" : "Not saved yet"}
       />
-      <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer" title={show ? "Hide" : "Show"}>
-        {show ? <EyeOff size={16} /> : <Eye size={16} />}
-      </button>
-      {extra}
+      <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+        <button type="button" onClick={toggle} disabled={loading} className="text-slate-400 hover:text-slate-600 cursor-pointer disabled:opacity-50" title={show ? "Hide" : "Show"}>
+          {loading ? <Loader2 size={16} className="animate-spin" /> : show ? <EyeOff size={16} /> : <Eye size={16} />}
+        </button>
+        {(field.saved || value) && (
+          <button type="button" onClick={copy} className="text-slate-400 hover:text-slate-600 cursor-pointer" title="Copy">
+            <Copy size={15} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -142,7 +192,7 @@ function CourierCard({ c, onChange }) {
                 {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             ) : f.secret ? (
-              <SecretInput field={f} value={values[f.key]} onChange={(v) => set(f.key, v)} />
+              <SecretInput courier={c.key} field={f} value={values[f.key]} onChange={(v) => set(f.key, v)} />
             ) : (
               <input value={values[f.key]} onChange={(e) => set(f.key, e.target.value)} className={inputCls} placeholder={f.key === "username" ? "merchant@example.com" : ""} />
             )}
@@ -220,7 +270,7 @@ export default function CourierSetupPage() {
 
         <div className="flex items-start gap-2 p-4 rounded-lg border border-sky-200 bg-sky-50 text-sm text-sky-800">
           <Info size={16} className="mt-0.5 shrink-0" />
-          <p>Keys and passwords are stored encrypted and never shown again. To change one, type the new value; leave it empty to keep the saved one. Every save is tested with the courier right away.</p>
+          <p>Keys and passwords are stored encrypted. Click the eye to see a saved key, or the copy icon to copy it. To change one, type over it. Every save is tested with the courier right away.</p>
         </div>
 
         {error && <p className="p-4 rounded-lg border border-rose-200 bg-rose-50 text-sm text-rose-700">{error}</p>}

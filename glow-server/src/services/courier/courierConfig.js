@@ -157,6 +157,16 @@ async function list() {
     });
 }
 
+/** A saved secret, decrypted, so an admin can see or copy it (Courier Setup → eye / copy) */
+async function reveal(courier, key) {
+    const def = COURIERS[courier];
+    if (!def) throw httpError('Unknown courier', 404);
+    const f = def.fields.find((x) => x.key === key);
+    if (!f || !f.secret) throw httpError('Unknown field', 404);
+    await load();
+    return state[courier]?.source ? state[courier].values[key] || '' : '';
+}
+
 /** Test the settings with a harmless read-only call */
 async function testValues(courier, v) {
     try {
@@ -275,4 +285,4 @@ async function remove(courier) {
     await load();
 }
 
-module.exports = { COURIERS, PATHAO_LIVE, PATHAO_SANDBOX, STEADFAST_URL, load, get, isConfigured, version, startAutoReload, list, status, save, test, remove };
+module.exports = { COURIERS, PATHAO_LIVE, PATHAO_SANDBOX, STEADFAST_URL, load, get, isConfigured, version, startAutoReload, list, status, save, test, remove, reveal };

@@ -14,6 +14,7 @@ const {
     getFraudSettings,
     getCourierStatus,
     getCourierSettings,
+    revealCourierSecret,
     saveCourierSetting,
     testCourierSetting,
     deleteCourierSetting,
@@ -49,6 +50,7 @@ router.get('/fraud-settings', authMiddleware, getFraudSettings);
 router.get('/courier-status', authMiddleware, getCourierStatus);
 router.get('/courier-settings', authMiddleware, requireAdminUser, getCourierSettings);
 router.put('/courier-settings/:courier', authMiddleware, requireAdminUser, saveCourierSetting);
+router.get('/courier-settings/:courier/reveal/:field', authMiddleware, requireAdminUser, revealCourierSecret);
 router.post('/courier-settings/:courier/test', authMiddleware, requireAdminUser, testCourierSetting);
 router.delete('/courier-settings/:courier', authMiddleware, requireAdminUser, deleteCourierSetting);
 router.get('/', authMiddleware, getAllShipments);

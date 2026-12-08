@@ -1491,7 +1491,7 @@ const Order = () => {
                                                 <Tag size={16} className="text-amber-600 shrink-0" />
                                                 <div>
                                                     <p className="font-semibold text-gray-900 text-xs">Shipping Labels</p>
-                                                    <p className="text-[10px] text-gray-500">105×148mm labels with COD & QR</p>
+                                                    <p className="text-[10px] text-gray-500">3×4 inch labels with items, COD & QR</p>
                                                 </div>
                                             </button>
                                             <button
