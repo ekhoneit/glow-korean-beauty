@@ -1254,5 +1254,5 @@ module.exports = {
     listAdjustments, createAdjustment, deleteAdjustment, getLossReport,
     ADJ_REASONS,
     // shared with other stock-moving modules (Employee Sales)
-    helpers: { resolveLines, applyStock, nextNo, range, round2, num, int, fail, handle, TX },
+    helpers: { resolveLines, applyStock, nextNo, range, round2, num, int, fail, handle, TX, docDate, bdStart, bdEnd, bdToday },
 };

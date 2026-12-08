@@ -220,6 +220,7 @@ const NAVIGATION_ITEMS = [
     subItems: [
       { name: "Accounting Dashboard", href: "/accounting", icon: LayoutDashboard, permission: "accounting.view" },
       { name: "Income & Expense", href: "/accounting/transactions", icon: Receipt, permission: "accounting.view" },
+      { name: "Investment & Withdrawal", href: "/accounting/investment", icon: Landmark, permission: "accounting.fund_view" },
       { name: "Account Heads", href: "/accounting/heads", icon: ListTree, permission: "accounting.view" },
       { name: "Profit & Loss (P&L)", href: "/accounting/profit-and-loss", icon: Scale, permission: "accounting.view" },
       { name: "Sales & Collection", href: "/accounting/sales-collection", icon: FileSpreadsheet, permission: "accounting.view" },

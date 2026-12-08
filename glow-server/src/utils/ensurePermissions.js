@@ -19,6 +19,9 @@ const INHERIT_FROM = {
     'stock_adjustment.update_stock': 'manage_stock.update',
     // agents see their own follow-up numbers; seeing every agent is granted by an admin
     'follow_up.performance_own': 'follow_up.view',
+    // accounting staff see and enter investments / withdrawals; cancelling one is granted by an admin
+    'accounting.fund_view': 'accounting.view',
+    'accounting.fund_create': 'accounting.view',
 };
 
 const ROLE_PERMISSIONS = {

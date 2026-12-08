@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const accountingController = require('../controllers/accountingController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
+const { hasPermission } = require('../middlewares/permissionMiddleware');
+const funds = require('../controllers/fundController');
 const prisma = require('../utils/db');
 
 // Financial data: only signed-in admin-panel users (never public, never customers)
@@ -44,5 +46,11 @@ router.get('/reports/profit-and-loss', accountingController.getProfitAndLossRepo
 router.get('/reports/product-wise-sales', accountingController.getProductWiseSalesReport);
 router.get('/reports/date-wise', accountingController.getDateWiseReport);
 router.get('/reports/courier-wise', accountingController.getCourierWiseSalesReport);
+
+// Investment & Withdrawal (owner capital, money taken out) + cash statement
+router.get('/funds', hasPermission('accounting.fund_view'), funds.listFunds);
+router.get('/funds/statement', hasPermission('accounting.fund_view'), funds.getCashStatement);
+router.post('/funds', hasPermission('accounting.fund_create'), funds.createFund);
+router.post('/funds/:id/cancel', hasPermission('accounting.fund_cancel'), funds.cancelFund);
 
 module.exports = router;
