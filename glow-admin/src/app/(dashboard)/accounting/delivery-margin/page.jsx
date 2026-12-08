@@ -1,5 +1,6 @@
 "use client";
 
+import PartialPendingAlert from "@/components/shared/PartialPendingAlert";
 import { useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
@@ -66,6 +67,8 @@ export default function DeliveryMarginPage() {
                 <PageHeader icon={Truck} title="Delivery Charge Profit" subtitle="What customers paid for delivery against what the courier billed — the difference is yours">
                     <ExportButtons data={exportRows} fileName="delivery-charge-profit" sheetName="Delivery Profit" showPrint={false} />
                 </PageHeader>
+
+                <PartialPendingAlert className="mb-6" />
 
                 <Card className="mb-6" bodyClass="p-5">
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

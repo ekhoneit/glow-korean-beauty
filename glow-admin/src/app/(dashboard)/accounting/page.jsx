@@ -1,5 +1,6 @@
 "use client";
 
+import PartialPendingAlert from "@/components/shared/PartialPendingAlert";
 import React, { useState } from "react";
 import {
     DollarSign,
@@ -74,6 +75,7 @@ export default function AccountingDashboardPage() {
         <div className="space-y-6 text-gray-800 pb-12">
             {/* Navigation Tabs */}
             <AccountingNavTabs />
+            <PartialPendingAlert />
 
             {/* Page Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

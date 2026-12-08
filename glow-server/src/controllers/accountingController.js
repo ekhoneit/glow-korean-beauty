@@ -792,6 +792,7 @@ exports.getDashboardKPIs = async (req, res) => {
           orderItems: {
             select: {
               quantity: true,
+              returnedQty: true,
               unitPrice: true,
               lineTotal: true,
               product: {
@@ -893,7 +894,8 @@ exports.getDashboardKPIs = async (req, res) => {
             maxProductShipping = unitCharge;
           }
 
-          const qty = parseInt(item.quantity || 1);
+          // units sent back in a partial delivery were not sold
+          const qty = Math.max(0, parseInt(item.quantity || 1) - parseInt(item.returnedQty || 0));
           const variantCost = parseFloat(item.productVariant?.costPrice || 0);
           const prodCost = parseFloat(item.product?.costPrice || 0);
           const cost = variantCost > 0 ? variantCost : prodCost;
@@ -1299,6 +1301,7 @@ exports.getProfitAndLossReport = async (req, res) => {
           orderItems: {
             select: {
               quantity: true,
+              returnedQty: true,
               unitPrice: true,
               product: {
                 select: {
@@ -1442,7 +1445,8 @@ exports.getProfitAndLossReport = async (req, res) => {
             maxProductShipping = unitCharge;
           }
 
-          const qty = parseInt(item.quantity || 1);
+          // units sent back in a partial delivery were not sold
+          const qty = Math.max(0, parseInt(item.quantity || 1) - parseInt(item.returnedQty || 0));
           const variantCost = parseFloat(item.productVariant?.costPrice || 0);
           const prodCost = parseFloat(item.product?.costPrice || 0);
           const cost = variantCost > 0 ? variantCost : prodCost;
@@ -1630,6 +1634,7 @@ exports.getProductWiseSalesReport = async (req, res) => {
         productId: true,
         productVariantId: true,
         quantity: true,
+        returnedQty: true,
         unitPrice: true,
         lineTotal: true,
         productVariant: {
@@ -1678,10 +1683,13 @@ exports.getProductWiseSalesReport = async (req, res) => {
         };
       }
 
-      const qty = parseInt(item.quantity || 1);
-      const lineRev = parseFloat(
-        item.lineTotal || parseFloat(item.unitPrice || 0) * qty,
-      );
+      // units sent back in a partial delivery were not sold
+      const orderedQty = parseInt(item.quantity || 1);
+      const qty = Math.max(0, orderedQty - parseInt(item.returnedQty || 0));
+      const lineRev =
+        orderedQty > 0
+          ? (parseFloat(item.lineTotal || parseFloat(item.unitPrice || 0) * orderedQty) * qty) / orderedQty
+          : 0;
 
       // Priority: Variant costPrice -> Base product costPrice
       const variantCost = parseFloat(item.productVariant?.costPrice || 0);

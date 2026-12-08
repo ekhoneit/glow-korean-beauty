@@ -20,7 +20,9 @@ const {
     handleWebhook,
     markProductDelivered,
     markReturnReceived,
-    updateShipmentSettlement
+    updateShipmentSettlement,
+    saveReturnedItems,
+    getPartialPending
 } = require('../controllers/shipmentController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
 const { requireAdminUser } = require('../middlewares/requireAdminUser');
@@ -35,6 +37,8 @@ router.post('/bulk-sync', authMiddleware, bulkSyncStatus);
 router.post('/deliver/:id', authMiddleware, markProductDelivered);
 router.post('/return-received/:id', authMiddleware, markReturnReceived);
 router.post('/settlement/:id', authMiddleware, updateShipmentSettlement);
+router.post('/settlement/:id/returned-items', authMiddleware, saveReturnedItems);
+router.get('/partial-pending', authMiddleware, getPartialPending);
 router.get('/orders', authMiddleware, getShipmentOrders);
 router.get('/balance', authMiddleware, getCourierBalance);
 router.post('/fraud-check/cached', authMiddleware, getCachedFraudChecks);

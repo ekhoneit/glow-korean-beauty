@@ -1,5 +1,6 @@
 "use client";
 
+import ReturnedItemsPanel from "./ReturnedItemsPanel";
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import BaseModal from "../BaseModal";
@@ -152,6 +153,9 @@ const OrderManageModal = ({ isOpen, onClose, order, onSuccess }) => {
 
                 {/* What the courier paid (returns with / without delivery fee) */}
                 <CourierSettlementPanel order={order} onSaved={() => { onSuccess(); onClose(); }} />
+
+                {/* Partial delivery: which items the customer sent back */}
+                <ReturnedItemsPanel order={order} onSaved={() => { onSuccess(); onClose(); }} />
 
                 {/* Status Selection */}
                 <div>

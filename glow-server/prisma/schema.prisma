@@ -412,6 +412,8 @@ model OrderItem {
   discount         Decimal?        @db.Decimal(10, 2)
   tax              Decimal?        @db.Decimal(10, 2)
   lineTotal        Decimal         @db.Decimal(10, 2)
+  // units the customer sent back in a partial delivery (entered by hand); not sold, so not in cost of goods
+  returnedQty      Int             @default(0)
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   invoiceItems     InvoiceItem[]

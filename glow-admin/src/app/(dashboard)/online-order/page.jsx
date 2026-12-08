@@ -1,5 +1,6 @@
 "use client";
 
+import PartialPendingAlert from "@/components/shared/PartialPendingAlert";
 import { AdvanceBadge } from "@/components/shared/AdvancePayment";
 import { Lock } from "lucide-react";
 import PageSkeleton from "@/components/shared/PageSkeleton";
@@ -1389,6 +1390,7 @@ const Order = () => {
     return (
         <ProtectedRoute>
             <div className="space-y-6 text-gray-900 w-full max-w-full min-w-0">
+                <PartialPendingAlert />
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4">
                     <div>
                         <h1 className="text-xl sm:text-2xl font-bold font-philosopher">

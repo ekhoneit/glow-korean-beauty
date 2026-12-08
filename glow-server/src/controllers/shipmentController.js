@@ -318,7 +318,8 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
             data: {
                 ...(rank !== undefined && rank < 4 ? { status: 'Delivered' } : {}),
                 paidAmount: advance + collected,
-                dueAmount: Math.max(0, grand - advance - collected),
+                // the customer kept part and sent the rest back: nothing more is owed
+                dueAmount: 0,
                 paymentStatus: advance + collected >= grand ? 'Paid' : 'Partial',
             },
         });
@@ -357,6 +358,101 @@ const applyCourierSettlement = async (tx, shipment, { rawStatus, normalizedStatu
         },
     };
     return out;
+};
+
+/**
+ * Partial deliveries whose returned items nobody has entered yet, so none is forgotten.
+ * GET /api/shipments/partial-pending
+ */
+const getPartialPending = async (req, res) => {
+    try {
+        const rows = await prisma.shipment.findMany({
+            where: { OR: [{ status: 'PartialDelivered' }, { metadata: { path: ['settlement', 'outcome'], equals: 'PARTIAL' } }] },
+            select: {
+                id: true, courier: true, consignmentId: true, status: true, updatedAt: true, codAmount: true, metadata: true,
+                order: { select: { id: true, orderNumber: true, grandTotal: true, paidAmount: true, customer: { select: { fullName: true, phone: true } } } },
+            },
+            orderBy: { updatedAt: 'desc' },
+            take: 500,
+        });
+        const pending = rows
+            .filter((s) => !s.metadata?.returnedItems)
+            .map((s) => ({
+                shipmentId: s.id,
+                courier: s.courier,
+                consignmentId: s.consignmentId,
+                orderId: s.order?.id,
+                orderNumber: s.order?.orderNumber,
+                customerName: s.order?.customer?.fullName || '',
+                customerPhone: s.order?.customer?.phone || '',
+                grandTotal: toAmount(s.order?.grandTotal) || 0,
+                collected: toAmount(s.metadata?.settlement?.collectedAmount),
+                since: s.updatedAt,
+            }));
+        return successResponse(res, 'Partial deliveries waiting for returned items', { count: pending.length, items: pending });
+    } catch (error) {
+        console.error('getPartialPending error:', error);
+        return errorResponse(res, error.message || 'Failed to load partial deliveries', 500);
+    }
+};
+
+/**
+ * Partial delivery: which units the customer sent back, entered by hand.
+ * POST /api/shipments/settlement/:id/returned-items  { items: [{ orderItemId, returnedQty }] }
+ * They stop counting as sold (cost of goods, product sales). Stock is NOT changed here;
+ * the team adjusts it in Inventory when the parcel is back on the shelf.
+ */
+const saveReturnedItems = async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        const items = Array.isArray(req.body?.items) ? req.body.items : null;
+        if (!items) return errorResponse(res, 'items is required', 400);
+
+        const shipment = await prisma.shipment.findUnique({
+            where: { id },
+            select: { id: true, orderId: true, status: true, metadata: true, order: { select: { orderItems: { select: { id: true, quantity: true } } } } },
+        });
+        if (!shipment) return errorResponse(res, 'Shipment not found', 404);
+        const outcome = shipment.metadata?.settlement?.outcome;
+        if (!(outcome === 'PARTIAL' || shipment.status === 'PartialDelivered')) {
+            return errorResponse(res, 'Returned items are entered only for a partially delivered parcel', 409);
+        }
+
+        const lines = new Map(shipment.order.orderItems.map((i) => [i.id, i]));
+        const updates = [];
+        for (const it of items) {
+            const line = lines.get(parseInt(it.orderItemId, 10));
+            if (!line) return errorResponse(res, 'An item does not belong to this order', 400);
+            const qty = parseInt(it.returnedQty, 10);
+            if (!Number.isFinite(qty) || qty < 0) return errorResponse(res, 'Returned quantity must be 0 or more', 400);
+            if (qty > line.quantity) return errorResponse(res, `Returned quantity can not be more than ordered (${line.quantity})`, 400);
+            updates.push({ id: line.id, qty });
+        }
+
+        const by = req.user?.name || req.user?.email || 'Admin';
+        const prevMeta = shipment.metadata && typeof shipment.metadata === 'object' ? shipment.metadata : {};
+        await prisma.$transaction([
+            ...updates.map((u) => prisma.orderItem.update({ where: { id: u.id }, data: { returnedQty: u.qty } })),
+            prisma.shipment.update({
+                where: { id },
+                data: {
+                    metadata: {
+                        ...prevMeta,
+                        returnedItems: {
+                            items: updates.map((u) => ({ orderItemId: u.id, returnedQty: u.qty })),
+                            units: updates.reduce((t, u) => t + u.qty, 0),
+                            by,
+                            at: new Date().toISOString(),
+                        },
+                    },
+                },
+            }),
+        ]);
+        return successResponse(res, 'Returned items saved', { units: updates.reduce((t, u) => t + u.qty, 0) });
+    } catch (error) {
+        console.error('saveReturnedItems error:', error);
+        return errorResponse(res, error.message || 'Failed to save returned items', 500);
+    }
 };
 
 /**
@@ -1611,6 +1707,8 @@ module.exports = {
     markProductDelivered,
     markReturnReceived,
     updateShipmentSettlement,
+    saveReturnedItems,
+    getPartialPending,
     classifyCourierOutcome
 };
 
