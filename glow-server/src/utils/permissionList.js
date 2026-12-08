@@ -135,6 +135,8 @@ const ALL_PERMISSIONS = [
     { module: "follow_up", action: "convert", slug: "follow_up.convert" },
     { module: "follow_up", action: "cancel", slug: "follow_up.cancel" },
     { module: "follow_up", action: "export_excel", slug: "follow_up.export_excel" },
+    { module: "follow_up", action: "performance_own", slug: "follow_up.performance_own" },
+    { module: "follow_up", action: "performance_all", slug: "follow_up.performance_all" },
 ];
 
 module.exports = { ALL_PERMISSIONS };

@@ -5,8 +5,6 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Eye, EyeOff } from "lucide-react";
 import Swal from "sweetalert2";
-import toast from "react-hot-toast";
-import { signUp } from "@/lib/auth-helpers";
 import { apiClient } from "@/lib/apiClient";
 import { useRouter } from "next/navigation";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
@@ -29,99 +27,36 @@ const SignUp = () => {
     return roles.filter((role) => role.name?.toLowerCase() !== "system_admin");
   }, [roles]);
 
-  // Function to create customer in database
-  const createAdminUserInDatabase = async (userData, authId) => {
-    try {
-      const customerData = {
-        name: userData.name,
-        email: userData.email,
-        authId: authId,
-        roleId: userData.roleId,
-        status: "Active",
-      };
-
-      const response = await apiClient("/api/admin-user", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(customerData),
-      });
-
-      if (response.success) {
-        toast.success(response.message || "user added successfully!");
-        reset();
-      } else {
-        throw new Error(response.message || "Failed to add user");
-      }
-    } catch (error) {
-      console.error("Error adding user:", error);
-      toast.error(error.message || "Failed to add user");
-    }
-  };
-
-  // Main onSubmit function
+  // One request creates the login and the admin profile; no email verification needed
   const onSubmit = async (data) => {
     setIsLoading(true);
     try {
-      // Step 1: Create auth account in Supabase
-      const authResult = await signUp(data.email, data.password, data.name);
+      const response = await apiClient("/api/admin-user/create-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: data.name,
+          email: data.email,
+          password: data.password,
+          roleId: data.roleId,
+        }),
+      });
+      if (!response?.success) throw new Error(response?.message || "Failed to create admin");
 
-      if (authResult.success) {
-        // Step 2: Create admin in database
-        try {
-          await createAdminUserInDatabase(data, authResult.data?.user?.id);
-
-          // Store email for verification
-          sessionStorage.setItem("verificationEmail", data.email);
-          sessionStorage.setItem("isPasswordReset", "false");
-
-          // Success message
-          await Swal.fire({
-            icon: "success",
-            title: "Success!",
-            text: "Account created! Please check email for verification code.",
-            confirmButtonColor: "#14b8a6",
-            showConfirmButton: true,
-          });
-
-          // Redirect to OTP verification
-          router.push("/verify-otp");
-        } catch (dbError) {
-          // If database fails but auth succeeded, show specific error
-          await Swal.fire({
-            icon: "warning",
-            title: "Partial Success",
-            html: `
-                            <div class="text-left">
-                                <p>Authentication successful but profile creation failed.</p>
-                                <p class="text-sm mt-2">Please verify your email first, then contact support to complete your profile.</p>
-                            </div>
-                        `,
-            confirmButtonColor: "#14b8a6",
-          });
-
-          // Still allow verification
-          sessionStorage.setItem("verificationEmail", data.email);
-          sessionStorage.setItem("isPasswordReset", "false");
-          router.push("/verify-otp");
-        }
-      }
+      reset();
+      await Swal.fire({
+        icon: "success",
+        title: "Admin created",
+        text: `${data.email} can log in now with this password.`,
+        confirmButtonColor: "#14b8a6",
+      });
+      router.push("/admin-management");
     } catch (error) {
-      // Handle auth errors
-      let errorMessage = error.message || "Failed to create account";
-
-      if (errorMessage.includes("already registered")) {
-        errorMessage =
-          "This email is already registered. Please login instead.";
-      }
-
       await Swal.fire({
         icon: "error",
-        title: "Oops...",
-        text: errorMessage,
+        title: "Could not create admin",
+        text: error.message || "Failed to create admin",
         confirmButtonColor: "#14b8a6",
-        footer: errorMessage.includes("already registered")
-          ? '<a href="/" style="color: #14b8a6">Go to Login</a>'
-          : "",
       });
     } finally {
       setIsLoading(false);
@@ -277,7 +212,7 @@ const SignUp = () => {
                       <span>Creating Account...</span>
                     </>
                   ) : (
-                    "Sign Up Admin"
+                    "Create Admin"
                   )}
                 </button>
               </form>

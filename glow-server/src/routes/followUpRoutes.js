@@ -10,9 +10,11 @@ const {
   convertFollowUpToOrder,
   cancelFollowUpOrder,
   updateFollowUpStatus,
+  getAgentPerformance,
 } = require("../controllers/followUpController");
 
 router.get("/", authMiddleware, getFollowUps);
+router.get("/performance", authMiddleware, getAgentPerformance);
 router.post("/sync", authMiddleware, syncFollowUps);
 router.post("/:id/claim", authMiddleware, claimFollowUpTask);
 router.post("/:id/log", authMiddleware, logFollowUpCall);

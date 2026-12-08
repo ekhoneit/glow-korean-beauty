@@ -1492,9 +1492,14 @@ model FollowUpLog {
   agentId        String?
   agentName      String
   disposition    String       // Phone Switched Off | Busy - Call Back | Price Issue | Delivery Charge Issue | No Answer | Confirmed | Not Interested | Other
+  sourceBucket   String?      // the task's tab when the agent acted (REPEAT_REFILL, PENDING_CONFIRMATION, ...)
+  amount         Float?       // order value on a confirmation
   note           String?
   nextFollowUpAt DateTime?
   createdAt      DateTime     @default(now())
+
+  @@index([agentId, createdAt])
+  @@index([createdAt])
 }
 
 // Courier fraud check: latest delivery history of a phone number across couriers

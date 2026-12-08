@@ -89,6 +89,7 @@ const NAVIGATION_ITEMS = [
       { name: "Online Orders", href: "/online-order", icon: ShoppingCart, permission: "order.view" },
       { name: "Packaging", href: "/packaging", icon: Boxes, permission: "packaging.view" },
       { name: "Follow-up", href: "/follow-up", icon: PhoneCall, permission: "follow_up.view" },
+      { name: "Agent Performance", href: "/agent-performance", icon: BarChart3, permission: ["follow_up.performance_own", "follow_up.performance_all"] },
       { name: "Invoices", href: "/invoice", icon: FileSpreadsheet, permission: "invoice.view" },
     ]
   },

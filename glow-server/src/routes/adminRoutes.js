@@ -1,6 +1,7 @@
 const express = require('express');
 const {
     createAdmin,
+    createAdminAccount,
     getAllAdmin,
     getAdminByEmail,
     updateAdminUserRole,
@@ -8,10 +9,12 @@ const {
     getAdminProfile, 
     updateAdminStatus} = require("../controllers/adminController");
 const { authMiddleware } = require("../middlewares/authMiddleware");
+const { hasPermission } = require("../middlewares/permissionMiddleware");
 const router = express.Router();
 
 
 router.post('/', authMiddleware, createAdmin);
+router.post('/create-account', authMiddleware, hasPermission("role_management.create"), createAdminAccount);
 router.get('/', authMiddleware, getAllAdmin);
 router.get('/email/:email', authMiddleware, getAdminByEmail);
 router.patch("/users/:userId/role", authMiddleware, updateAdminUserRole);

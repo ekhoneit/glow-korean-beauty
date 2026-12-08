@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
 const prisma = require('../utils/db.js');
 const { errorResponse, successResponse } = require("../utils/responseHandler.js");
 
@@ -55,6 +56,72 @@ const createAdmin = async (req, res) => {
     } catch (error) {
         console.error("Create admin error:", error);
         return errorResponse(res, error.message, 400);
+    }
+};
+
+// ************ Create admin with login (no email verification) ******************
+// POST /api/admin-user/create-account  { name, email, password, roleId }
+// An admin creating another admin vouches for the address, so the login works at once.
+const createAdminAccount = async (req, res) => {
+    try {
+        const name = String(req.body?.name || "").trim();
+        const email = String(req.body?.email || "").toLowerCase().trim();
+        const password = String(req.body?.password || "");
+        const roleId = req.body?.roleId;
+
+        if (name.length < 2) return errorResponse(res, "Full name is required", 400);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return errorResponse(res, "A valid email is required", 400);
+        if (password.length < 6 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+            return errorResponse(res, "Password must be at least 6 characters with letters and numbers", 400);
+        }
+        if (!roleId) return errorResponse(res, "Role is required", 400);
+
+        const role = await prisma.adminRole.findUnique({ where: { id: roleId } });
+        if (!role) return errorResponse(res, "Invalid role", 400);
+        if (role.name === "system_admin") return errorResponse(res, "The system admin role cannot be assigned here", 403);
+
+        const existingAdmin = await prisma.adminUser.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
+        if (existingAdmin) return errorResponse(res, "An admin with this email already exists", 409);
+
+        // A verified account with this email belongs to someone else (e.g. a customer): never take it over
+        const existingUser = await prisma.user.findUnique({ where: { email } });
+        if (existingUser?.emailVerified) {
+            return errorResponse(res, "This email is already used by another account. Use a different email.", 409);
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        const admin = await prisma.$transaction(async (tx) => {
+            let user;
+            if (existingUser) {
+                // left over from the old sign-up flow that was never verified
+                user = await tx.user.update({
+                    where: { id: existingUser.id },
+                    data: { name, role: "admin", emailVerified: true },
+                });
+                await tx.account.deleteMany({ where: { userId: user.id, providerId: "credential" } });
+                await tx.account.create({ data: { userId: user.id, accountId: user.id, providerId: "credential", password: hashedPassword } });
+            } else {
+                user = await tx.user.create({
+                    data: {
+                        email,
+                        name,
+                        role: "admin",
+                        emailVerified: true,
+                        accounts: { create: { accountId: email, providerId: "credential", password: hashedPassword } },
+                    },
+                });
+            }
+            return tx.adminUser.create({
+                data: { name, email, authId: user.id, status: "Active", roleId },
+                include: { role: true },
+            });
+        });
+
+        return successResponse(res, "Admin created. They can log in now.", admin, 201);
+    } catch (error) {
+        console.error("Create admin account error:", error);
+        return errorResponse(res, error.message || "Failed to create admin", 500);
     }
 };
 
@@ -293,6 +360,7 @@ const updateAdminStatus = async (req, res) => {
 
 module.exports = {
     createAdmin,
+    createAdminAccount,
     getAllAdmin,
     getAdminByEmail,
     updateAdminUserRole,

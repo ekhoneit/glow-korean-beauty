@@ -6,6 +6,8 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useFollowUps } from "@/hooks/useFollowUps";
 import { usePermission } from "@/context/PermissionProvider";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
+import { FOLLOW_UP_BUCKETS } from "@/lib/followUp";
+import Link from "next/link";
 import { useStoreSetting } from "@/hooks/useStoreSetting";
 import OrderUpsellPanel from "@/components/modal/OrderModal/OrderUpsellPanel";
 import { FraudBadge, FraudCheckModal, useFraudSummaries, localPhone } from "@/components/shared/FraudCheck";
@@ -24,17 +26,10 @@ import {
   Calendar,
   TrendingUp,
   FileSpreadsheet,
+  BarChart3,
 } from "lucide-react";
 
-const BUCKETS = [
-  { id: "ALL", label: "All Follow-ups", badgeClass: "bg-slate-100 text-slate-700 border border-slate-200" },
-  { id: "FAILED_ORDER", label: "Failed Order", badgeClass: "bg-orange-100 text-orange-700 border border-orange-200" },
-  { id: "PENDING_CONFIRMATION", label: "Pending / Unconfirmed", badgeClass: "bg-amber-100 text-amber-800 border border-amber-200" },
-  { id: "CONFIRMED", label: "Confirmed", badgeClass: "bg-emerald-100 text-emerald-700 border border-emerald-200" },
-  { id: "CANCELLED", label: "Cancelled", badgeClass: "bg-red-100 text-red-700 border border-red-200" },
-  { id: "REPEAT_REFILL", label: "Repeat Purchase (30d+)", badgeClass: "bg-indigo-100 text-indigo-700 border border-indigo-200" },
-  { id: "VIP_HIGH_VALUE", label: "VIP / High-Value", badgeClass: "bg-purple-100 text-purple-700 border border-purple-200" },
-];
+const BUCKETS = FOLLOW_UP_BUCKETS;
 
 const EXCEL_BUCKET_COLORS = {
   FAILED_ORDER: { fill: "FFFFEDD5", font: "FF9A3412", label: "Failed Order" },
@@ -95,6 +90,7 @@ function FollowUpContent() {
   const canCancel =
     hasPermission("follow_up.cancel") || hasPermission("follow_up.manage");
   const canExport = hasPermission("follow_up.export_excel");
+  const canViewPerformance = hasPermission("follow_up.performance_own") || hasPermission("follow_up.performance_all");
   const canSync =
     hasPermission("follow_up.create") || hasPermission("follow_up.manage");
 
@@ -515,6 +511,15 @@ function FollowUpContent() {
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             Live Sync
           </span>
+          {canViewPerformance && (
+            <Link
+              href="/agent-performance"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold shadow-2xs transition"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-primary" />
+              <span>Agent Performance</span>
+            </Link>
+          )}
           {canExport && (
             <button
               onClick={handleExportExcel}

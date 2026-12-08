@@ -17,6 +17,8 @@ const INHERIT_FROM = {
     'supplier.manage': 'manage_stock.update',
     'purchase.manage': 'manage_stock.update',
     'stock_adjustment.update_stock': 'manage_stock.update',
+    // agents see their own follow-up numbers; seeing every agent is granted by an admin
+    'follow_up.performance_own': 'follow_up.view',
 };
 
 const ROLE_PERMISSIONS = {

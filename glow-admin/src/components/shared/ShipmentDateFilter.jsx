@@ -8,6 +8,7 @@ import { DATE_PRESETS, presetRange, rangeLabel } from "@/lib/inventory";
 const ACCENTS = {
     emerald: { ring: "focus:ring-emerald-500", button: "bg-emerald-600 hover:bg-emerald-700" },
     rose: { ring: "focus:ring-rose-500", button: "bg-rose-600 hover:bg-rose-700" },
+    primary: { ring: "focus:ring-primary/25 focus:border-primary", button: "bg-primary hover:bg-primary-hover" },
 };
 
 const field = "text-xs py-2 border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2";

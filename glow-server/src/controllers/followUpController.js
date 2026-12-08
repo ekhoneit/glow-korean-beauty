@@ -519,6 +519,8 @@ exports.logFollowUpCall = async (req, res) => {
         agentId,
         agentName,
         disposition: disposition || "Other",
+        sourceBucket: existing.bucket,
+        amount: disposition === "Confirmed" ? Number(existing.totalAmount || 0) : null,
         note: note || "",
         nextFollowUpAt: parsedNextDate,
       },
@@ -718,6 +720,8 @@ exports.convertFollowUpToOrder = async (req, res) => {
         agentId,
         agentName,
         disposition: "Confirmed",
+        sourceBucket: task.bucket,
+        amount: Number(recoveredAmount || 0),
         note: `Order confirmed (Discount: ৳${specialDiscount}, Free Delivery: ${
           freeDelivery ? "Yes" : "No"
         }). ${note}`,
@@ -794,6 +798,7 @@ exports.cancelFollowUpOrder = async (req, res) => {
         agentId,
         agentName,
         disposition: "Cancelled",
+        sourceBucket: task.bucket,
         note: note || "Cancelled by agent during follow-up",
       },
     });
@@ -835,6 +840,220 @@ exports.updateFollowUpStatus = async (req, res) => {
     });
     return res.json({ success: true, task: updated });
   } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ---------------------------------------------------------------- agent performance
+// What each agent did in Follow-up: calls logged, orders confirmed (and from which tab),
+// cancellations, revenue. follow_up.performance_all sees every agent;
+// follow_up.performance_own sees only the signed-in agent.
+
+const PERF_ALL = "follow_up.performance_all";
+const PERF_OWN = "follow_up.performance_own";
+const OPEN_STATUSES = ["Pending", "No Answer", "Call Back Later"];
+const NO_ANSWER = ["No Answer", "Phone Switched Off"];
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+async function permissionsOf(user) {
+  if (!user?.id) return { admin: null, slugs: new Set() };
+  const email = String(user.email || "").toLowerCase();
+  const admin = await prisma.adminUser.findFirst({
+    where: { OR: [{ authId: user.id }, ...(email ? [{ email: { equals: email, mode: "insensitive" } }] : [])] },
+    include: { role: { include: { permissions: { include: { permission: true } } } } },
+  });
+  const slugs = new Set((admin?.role?.permissions || []).map((p) => p.permission.slug));
+  return { admin, slugs };
+}
+
+// Tab the task was in when the agent acted. Older logs did not record it: the task's
+// current tab still tells, unless the action itself moved it to Confirmed / Cancelled.
+const sourceOf = (log) =>
+  log.sourceBucket ||
+  (log.followUpTask && !["CONFIRMED", "CANCELLED"].includes(log.followUpTask.bucket) ? log.followUpTask.bucket : "UNKNOWN");
+
+const outcomeOf = (d) => {
+  if (d === "Confirmed") return "confirmed";
+  if (d === "Cancelled") return "cancelled";
+  if (d === "Not Interested") return "notInterested";
+  if (NO_ANSWER.includes(d)) return "noAnswer";
+  if (d === "Busy - Call Back") return "callBack";
+  return "other";
+};
+
+const emptyStats = (agentId, agentName) => ({
+  agentId, agentName,
+  actions: 0, tasks: 0, confirmed: 0, cancelled: 0, notInterested: 0, noAnswer: 0, callBack: 0, other: 0,
+  revenue: 0, conversionRate: 0, confirmedBySource: {}, openTasks: 0, overdueTasks: 0, lastActivityAt: null,
+});
+
+// GET /api/follow-ups/performance?start=YYYY-MM-DD&end=YYYY-MM-DD&agentId=&outcome=&page=&limit=
+exports.getAgentPerformance = async (req, res) => {
+  try {
+    const { admin, slugs } = await permissionsOf(req.user);
+    const canAll = slugs.has(PERF_ALL);
+    if (!canAll && !slugs.has(PERF_OWN)) {
+      return res.status(403).json({ success: false, message: "You do not have permission to view agent performance" });
+    }
+
+    const { start = "", end = "", outcome = "all" } = req.query;
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 20));
+    // own scope is always the signed-in agent, whatever is asked for
+    const agentId = canAll ? (req.query.agentId && req.query.agentId !== "ALL" ? String(req.query.agentId) : null) : req.user.id;
+
+    const createdAt = {};
+    if (DAY.test(String(start))) createdAt.gte = new Date(`${start}T00:00:00.000+06:00`);
+    if (DAY.test(String(end))) createdAt.lte = new Date(`${end}T23:59:59.999+06:00`);
+    const inRange = createdAt.gte || createdAt.lte ? { createdAt } : {};
+
+    const logWhere = { ...inRange, ...(agentId ? { agentId } : { agentId: { not: null } }) };
+
+    const [logs, openTasks, admins] = await Promise.all([
+      prisma.followUpLog.findMany({
+        where: logWhere,
+        select: {
+          id: true, agentId: true, agentName: true, disposition: true, sourceBucket: true, amount: true,
+          followUpTaskId: true, createdAt: true,
+          followUpTask: { select: { bucket: true, recoveredRevenue: true, totalAmount: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      }),
+      prisma.followUpTask.findMany({
+        where: { status: { in: OPEN_STATUSES }, ...(agentId ? { assignedAgentId: agentId } : { assignedAgentId: { not: null } }) },
+        select: { assignedAgentId: true, assignedAgentName: true, nextFollowUpAt: true },
+      }),
+      canAll
+        ? prisma.adminUser.findMany({
+            where: { status: "Active", authId: { not: null }, role: { permissions: { some: { permission: { slug: "follow_up.view" } } } } },
+            select: { authId: true, name: true },
+          })
+        : Promise.resolve(admin?.authId ? [{ authId: admin.authId, name: admin.name }] : []),
+    ]);
+
+    // ---- per agent
+    const byAgent = new Map();
+    const agentRow = (id, name) => {
+      if (!byAgent.has(id)) byAgent.set(id, { ...emptyStats(id, name), _tasks: new Set(), _confirmed: new Map(), _cancelled: new Set() });
+      const row = byAgent.get(id);
+      if (name && (!row.agentName || row.agentName === "Agent")) row.agentName = name;
+      return row;
+    };
+    for (const a of admins) if (!agentId || a.authId === agentId) agentRow(a.authId, a.name);
+    if (!canAll && req.user?.id) agentRow(req.user.id, admin?.name || req.user.name || req.user.email);
+
+    for (const log of logs) {
+      const row = agentRow(log.agentId, log.agentName);
+      row.actions++;
+      row._tasks.add(log.followUpTaskId);
+      row.lastActivityAt = log.createdAt;
+      const kind = outcomeOf(log.disposition);
+      if (kind === "confirmed") {
+        // a task counts once, at its last confirmation in the range
+        const amount = log.amount ?? Number(log.followUpTask?.recoveredRevenue || log.followUpTask?.totalAmount || 0);
+        row._confirmed.set(log.followUpTaskId, { amount, source: sourceOf(log) });
+      } else if (kind === "cancelled") {
+        row._cancelled.add(log.followUpTaskId);
+      } else {
+        row[kind]++;
+      }
+    }
+    for (const t of openTasks) {
+      const row = agentRow(t.assignedAgentId, t.assignedAgentName);
+      row.openTasks++;
+      if (t.nextFollowUpAt && new Date(t.nextFollowUpAt) < new Date()) row.overdueTasks++;
+    }
+
+    const agents = [...byAgent.values()].map((row) => {
+      const confirmedBySource = {};
+      let revenue = 0;
+      for (const c of row._confirmed.values()) {
+        confirmedBySource[c.source] = (confirmedBySource[c.source] || 0) + 1;
+        revenue += Number(c.amount) || 0;
+      }
+      const { _tasks, _confirmed, _cancelled, ...rest } = row;
+      return {
+        ...rest,
+        agentName: rest.agentName || "Agent",
+        tasks: _tasks.size,
+        confirmed: _confirmed.size,
+        cancelled: _cancelled.size,
+        confirmedBySource,
+        revenue: Math.round(revenue * 100) / 100,
+        conversionRate: _tasks.size ? Math.round((_confirmed.size / _tasks.size) * 1000) / 10 : 0,
+      };
+    }).sort((a, b) => b.confirmed - a.confirmed || b.revenue - a.revenue || b.actions - a.actions || a.agentName.localeCompare(b.agentName));
+
+    const sum = (k) => agents.reduce((s, a) => s + (Number(a[k]) || 0), 0);
+    const confirmedBySource = {};
+    for (const a of agents) for (const [k, v] of Object.entries(a.confirmedBySource)) confirmedBySource[k] = (confirmedBySource[k] || 0) + v;
+    const totals = {
+      agents: agents.filter((a) => a.actions > 0).length,
+      actions: sum("actions"), tasks: sum("tasks"), confirmed: sum("confirmed"), cancelled: sum("cancelled"),
+      notInterested: sum("notInterested"), noAnswer: sum("noAnswer"), callBack: sum("callBack"), other: sum("other"),
+      revenue: Math.round(sum("revenue") * 100) / 100, openTasks: sum("openTasks"), overdueTasks: sum("overdueTasks"),
+      confirmedBySource,
+    };
+    totals.conversionRate = totals.tasks ? Math.round((totals.confirmed / totals.tasks) * 1000) / 10 : 0;
+
+    // ---- activity list (what exactly was done), newest first
+    const dispositionFilter = {
+      confirmed: { disposition: "Confirmed" },
+      cancelled: { disposition: "Cancelled" },
+      notInterested: { disposition: "Not Interested" },
+      noAnswer: { disposition: { in: NO_ANSWER } },
+      callBack: { disposition: "Busy - Call Back" },
+      other: { disposition: { notIn: ["Confirmed", "Cancelled", "Not Interested", "Busy - Call Back", ...NO_ANSWER] } },
+    }[outcome] || {};
+    const activityWhere = { ...logWhere, ...dispositionFilter };
+    const [activityTotal, activity] = await Promise.all([
+      prisma.followUpLog.count({ where: activityWhere }),
+      prisma.followUpLog.findMany({
+        where: activityWhere,
+        include: {
+          followUpTask: {
+            select: { id: true, taskCode: true, bucket: true, customerName: true, customerPhone: true, orderNumber: true, totalAmount: true, recoveredRevenue: true, status: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
+
+    // everyone who can be picked in the agent filter (not narrowed by the current pick)
+    let agentOptions = agents.map((a) => ({ agentId: a.agentId, agentName: a.agentName }));
+    if (canAll) {
+      const seen = await prisma.followUpLog.groupBy({ by: ["agentId", "agentName"], where: { agentId: { not: null } } });
+      const opts = new Map(admins.map((a) => [a.authId, a.name]));
+      for (const g of seen) if (!opts.has(g.agentId)) opts.set(g.agentId, g.agentName);
+      agentOptions = [...opts].map(([id, name]) => ({ agentId: id, agentName: name || "Agent" })).sort((x, y) => x.agentName.localeCompare(y.agentName));
+    }
+
+    return res.json({
+      success: true,
+      scope: canAll ? "all" : "own",
+      agentOptions,
+      agentId,
+      range: { start: createdAt.gte ? start : "", end: createdAt.lte ? end : "" },
+      totals,
+      agents,
+      activity: activity.map((log) => ({
+        id: log.id,
+        createdAt: log.createdAt,
+        agentId: log.agentId,
+        agentName: log.agentName,
+        disposition: log.disposition,
+        outcome: outcomeOf(log.disposition),
+        source: sourceOf(log),
+        amount: log.disposition === "Confirmed" ? (log.amount ?? Number(log.followUpTask?.recoveredRevenue || log.followUpTask?.totalAmount || 0)) : null,
+        note: log.note,
+        task: log.followUpTask,
+      })),
+      pagination: { page, limit, total: activityTotal, totalPages: Math.max(1, Math.ceil(activityTotal / limit)) },
+    });
+  } catch (error) {
+    console.error("getAgentPerformance error:", error);
     return res.status(500).json({ success: false, message: error.message });
   }
 };
