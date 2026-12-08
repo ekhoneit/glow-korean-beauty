@@ -1019,20 +1019,52 @@ exports.getAgentPerformance = async (req, res) => {
       other: { disposition: { notIn: ["Claimed", "Confirmed", "Cancelled", "Not Interested", "Busy - Call Back", ...NO_ANSWER] } },
     }[outcome] || {};
     const activityWhere = { ...logWhere, ...dispositionFilter };
-    const [activityTotal, activity] = await Promise.all([
-      prisma.followUpLog.count({ where: activityWhere }),
-      prisma.followUpLog.findMany({
-        where: activityWhere,
-        include: {
-          followUpTask: {
-            select: { id: true, taskCode: true, bucket: true, customerName: true, customerPhone: true, orderNumber: true, totalAmount: true, recoveredRevenue: true, status: true },
-          },
+    // One row per order per agent: the order details once, each action on its own line
+    const activityLogs = await prisma.followUpLog.findMany({
+      where: activityWhere,
+      include: {
+        followUpTask: {
+          select: { id: true, taskCode: true, bucket: true, customerName: true, customerPhone: true, orderNumber: true, totalAmount: true, recoveredRevenue: true, status: true },
         },
-        orderBy: { createdAt: "desc" },
-        skip: (page - 1) * limit,
-        take: limit,
-      }),
-    ]);
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    const groups = new Map();
+    for (const log of activityLogs) {
+      const key = `${log.followUpTaskId}|${log.agentId}`;
+      if (!groups.has(key)) {
+        groups.set(key, { key, lastAt: log.createdAt, agentId: log.agentId, agentName: log.agentName, task: log.followUpTask, entries: [] });
+      }
+      const g = groups.get(key);
+      g.entries.push({
+        id: log.id,
+        createdAt: log.createdAt,
+        disposition: log.disposition,
+        outcome: outcomeOf(log.disposition),
+        amount:
+          log.disposition === "Confirmed"
+            ? log.amount ?? Number(log.followUpTask?.recoveredRevenue || log.followUpTask?.totalAmount || 0)
+            : log.amount ?? null,
+        note: log.note,
+        _source: sourceOf(log),
+      });
+    }
+    const groupList = [...groups.values()];
+    const activityTotal = groupList.length;
+    const activity = groupList.slice((page - 1) * limit, page * limit).map((g) => {
+      const entries = g.entries.reverse(); // oldest first inside the row
+      // the tab the order was in when this agent first worked on it
+      const source = entries.map((e) => e._source).find((x) => x !== "UNKNOWN") || "UNKNOWN";
+      return {
+        id: g.key,
+        createdAt: g.lastAt,
+        agentId: g.agentId,
+        agentName: g.agentName,
+        source,
+        task: g.task,
+        entries: entries.map(({ _source, ...e }) => e),
+      };
+    });
 
     // everyone who can be picked in the agent filter (not narrowed by the current pick)
     let agentOptions = agents.map((a) => ({ agentId: a.agentId, agentName: a.agentName }));
@@ -1051,18 +1083,7 @@ exports.getAgentPerformance = async (req, res) => {
       range: { start: createdAt.gte ? start : "", end: createdAt.lte ? end : "" },
       totals,
       agents,
-      activity: activity.map((log) => ({
-        id: log.id,
-        createdAt: log.createdAt,
-        agentId: log.agentId,
-        agentName: log.agentName,
-        disposition: log.disposition,
-        outcome: outcomeOf(log.disposition),
-        source: sourceOf(log),
-        amount: log.disposition === "Confirmed" ? (log.amount ?? Number(log.followUpTask?.recoveredRevenue || log.followUpTask?.totalAmount || 0)) : null,
-        note: log.note,
-        task: log.followUpTask,
-      })),
+      activity,
       pagination: { page, limit, total: activityTotal, totalPages: Math.max(1, Math.ceil(activityTotal / limit)) },
     });
   } catch (error) {

@@ -112,7 +112,8 @@ function FollowUpContent() {
 
   // Filters (tab persisted in URL ?tab=... so browser reload keeps the active tab)
   const urlTab = searchParams.get("tab");
-  const validInitialTab = BUCKETS.some((b) => b.id === urlTab) ? urlTab : "ALL";
+  // agents start on the orders that still need a call
+  const validInitialTab = BUCKETS.some((b) => b.id === urlTab) ? urlTab : "PENDING_CONFIRMATION";
   const [activeBucket, setActiveBucket] = useState(validInitialTab);
 
   useEffect(() => {
@@ -1031,7 +1032,18 @@ function FollowUpContent() {
                   compact
                   onAdded={(order) => {
                     if (order?.grandTotal !== undefined) {
-                      setSelectedTask((cur) => (cur ? { ...cur, totalAmount: Number(order.grandTotal) } : cur));
+                      setSelectedTask((cur) => {
+                        if (!cur) return cur;
+                        // show the order's lines right away, upsold products included
+                        const before = new Map((Array.isArray(cur.cartItems) ? cur.cartItems : []).map((i) => [`${i.productId}:${i.productVariantId || ""}`, i]));
+                        const cartItems = Array.isArray(order.orderItems)
+                          ? order.orderItems.map((it) => {
+                              const old = before.get(`${it.productId}:${it.productVariantId || ""}`) || {};
+                              return { ...old, productId: it.productId, productVariantId: it.productVariantId || null, productName: it.product?.productName || old.productName || "Product", quantity: it.quantity, price: Number(it.unitPrice) || 0 };
+                            })
+                          : cur.cartItems;
+                        return { ...cur, totalAmount: Number(order.grandTotal), cartItems };
+                      });
                     }
                     mutateFollowUps?.();
                   }}

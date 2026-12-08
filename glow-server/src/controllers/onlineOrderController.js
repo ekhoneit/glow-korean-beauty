@@ -1752,28 +1752,20 @@ const addOrderItems = async (req, res) => {
 
         // after the response: keep the follow-up task in step (amount, items, activity log)
         try {
-            const tasks = await prisma.followUpTask.findMany({ where: { orderId }, select: { id: true, cartItems: true, status: true } });
+            const tasks = await prisma.followUpTask.findMany({ where: { orderId }, select: { id: true, cartItems: true, status: true, bucket: true } });
+            const addedIds = new Set(lines.map((l) => l.productId));
             await Promise.all(tasks.flatMap((task) => [
                 prisma.followUpTask.update({
                     where: { id: task.id },
                     data: {
                         totalAmount: newGrandTotal,
-                        cartItems: [
-                            ...(Array.isArray(task.cartItems) ? task.cartItems : []),
-                            ...lines.map((l) => ({
-                                productId: l.productId,
-                                productVariantId: l.productVariantId,
-                                productName: l.product.productName,
-                                quantity: l.quantity,
-                                price: l.unitPrice,
-                                upsell: true,
-                            })),
-                        ],
+                        // the order's own lines are the truth (an upsell of an item already in the order adds to its line)
+                        cartItems: followUpItemsFromOrder(updated.orderItems, task.cartItems, addedIds),
                         ...(task.status === 'Converted' ? { recoveredRevenue: newGrandTotal } : {}),
                     },
                 }),
                 prisma.followUpLog.create({
-                    data: { followUpTaskId: task.id, agentId, agentName, disposition: 'Upsell Added', note: noteLine },
+                    data: { followUpTaskId: task.id, agentId, agentName, disposition: 'Upsell Added', sourceBucket: task.bucket, amount: Number(addedTotal) || 0, note: noteLine },
                 }),
             ]));
         } catch (fuErr) {
@@ -1784,6 +1776,24 @@ const addOrderItems = async (req, res) => {
         if (!res.headersSent) return errorResponse(res, error.message || 'Failed to add products', 500);
     }
 };
+
+// Follow-up task items from the order's lines; keeps image / sku the task already had
+function followUpItemsFromOrder(orderItems, previous, upsellIds = new Set()) {
+    const old = new Map((Array.isArray(previous) ? previous : []).map((i) => [`${i.productId}:${i.productVariantId || ''}`, i]));
+    return (orderItems || []).map((it) => {
+        const before = old.get(`${it.productId}:${it.productVariantId || ''}`) || {};
+        return {
+            ...before,
+            productId: it.productId,
+            productVariantId: it.productVariantId || null,
+            productName: it.product?.productName || before.productName || 'Product',
+            sku: it.product?.sku || before.sku,
+            quantity: it.quantity,
+            price: Number(it.unitPrice) || 0,
+            ...(before.upsell || upsellIds.has(it.productId) ? { upsell: true } : {}),
+        };
+    });
+}
 
 module.exports = {
     createOrder,

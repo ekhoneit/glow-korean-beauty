@@ -299,47 +299,65 @@ function AgentPerformance() {
                 <th className="py-3 px-4">Note</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
-              {activity.length === 0 ? (
+            {activity.length === 0 ? (
+              <tbody>
                 <tr>
                   <td colSpan={scopeAll ? 8 : 7} className="py-10 text-center text-gray-400">
                     {loading ? "Loading…" : "No activity in this period"}
                   </td>
                 </tr>
-              ) : (
-                activity.map((a) => {
-                  const src = bucketInfo(a.source);
-                  const out = outcomeInfo(a.outcome);
-                  return (
-                    <tr key={a.id} className="hover:bg-gray-50 align-top">
-                      <td className="py-3 px-4 text-gray-600 whitespace-nowrap">{when(a.createdAt)}</td>
-                      {scopeAll && <td className="py-3 px-4 font-semibold text-gray-800 whitespace-nowrap">{a.agentName}</td>}
-                      <td className="py-3 px-4">
-                        <p className="font-semibold text-gray-900">{a.task?.customerName || "—"}</p>
-                        <p className="text-gray-500 font-mono text-[11px]">{a.task?.customerPhone || ""}</p>
-                      </td>
-                      <td className="py-3 px-4 font-mono text-gray-700 whitespace-nowrap">{a.task?.orderNumber || "—"}</td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${src.badgeClass}`}>{src.label}</span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${out.badgeClass}`}>{a.disposition}</span>
-                      </td>
-                      <td className="py-3 px-4 text-right font-semibold text-gray-900 whitespace-nowrap">{a.amount != null ? money(a.amount) : "—"}</td>
-                      <td className="py-3 px-4 text-gray-600 max-w-[280px]">
-                        <p className="line-clamp-2" title={a.note || ""}>{a.note || "—"}</p>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
+              </tbody>
+            ) : (
+              // one block per order per agent: order details once, every action on its own line
+              activity.map((a) => {
+                const src = bucketInfo(a.source);
+                const entries = a.entries || [];
+                const span = entries.length || 1;
+                const shared = "py-3 px-4 align-top";
+                return (
+                  <tbody key={a.id} className="border-t border-gray-200 hover:bg-gray-50/70">
+                    {entries.map((e, i) => {
+                      const out = outcomeInfo(e.outcome);
+                      const line = `px-4 align-top ${i === 0 ? "pt-3" : "pt-2 border-t border-dashed border-gray-100"} ${i === span - 1 ? "pb-3" : "pb-2"}`;
+                      return (
+                        <tr key={e.id}>
+                          {i === 0 && (
+                            <>
+                              <td rowSpan={span} className={`${shared} text-gray-600 whitespace-nowrap`}>{when(a.createdAt)}</td>
+                              {scopeAll && <td rowSpan={span} className={`${shared} font-semibold text-gray-800 whitespace-nowrap`}>{a.agentName}</td>}
+                              <td rowSpan={span} className={shared}>
+                                <p className="font-semibold text-gray-900">{a.task?.customerName || "—"}</p>
+                                <p className="text-gray-500 font-mono text-[11px]">{a.task?.customerPhone || ""}</p>
+                              </td>
+                              <td rowSpan={span} className={`${shared} font-mono text-gray-700 whitespace-nowrap`}>{a.task?.orderNumber || "—"}</td>
+                              <td rowSpan={span} className={shared}>
+                                <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${src.badgeClass}`}>{src.label}</span>
+                              </td>
+                            </>
+                          )}
+                          <td className={line}>
+                            <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${out.badgeClass}`}>{e.disposition}</span>
+                            <p className="text-[10px] text-gray-400 mt-0.5 whitespace-nowrap">{when(e.createdAt)}</p>
+                          </td>
+                          <td className={`${line} text-right font-semibold text-gray-900 whitespace-nowrap`}>
+                            {e.amount != null ? `${e.outcome === "confirmed" ? "" : "+"}${money(e.amount)}` : "—"}
+                          </td>
+                          <td className={`${line} text-gray-600 max-w-[320px]`}>
+                            <p className="line-clamp-2" title={e.note || ""}>{e.note || "—"}</p>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                );
+              })
+            )}
           </table>
         </div>
         {pagination.totalPages > 1 && (
           <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between text-xs text-gray-600">
             <span>
-              Page {pagination.page} of {pagination.totalPages} · {pagination.total} entries
+              Page {pagination.page} of {pagination.totalPages} · {pagination.total} orders
             </span>
             <div className="flex gap-1.5">
               <button
