@@ -3,7 +3,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import QRCode from "qrcode";
-import JsBarcode from "jsbarcode";
 
 // Shipping label: 3 x 4 inch thermal label
 const LABEL_W = 76.2;
@@ -26,17 +25,8 @@ export const courierOf = (data) => {
   };
 };
 
-// CODE128 barcode as a PNG data URL (browser only)
-const barcodeDataURL = (value) => {
-  if (!value || typeof document === "undefined") return null;
-  try {
-    const canvas = document.createElement("canvas");
-    JsBarcode(canvas, String(value), { format: "CODE128", displayValue: false, height: 60, margin: 0, width: 2 });
-    return canvas.toDataURL("image/png");
-  } catch {
-    return null;
-  }
-};
+/** The one ID to show for a booked parcel: "Steadfast: 56898569869" */
+export const courierIdOf = (courier) => (courier ? courier.consignmentId || courier.trackingCode || "" : "");
 
 export const getInvoiceNumber = (data) => {
   if (!data) return "INV-N/A";
@@ -381,28 +371,14 @@ class ClientPDFGenerator {
       doc.setFontSize(7.5);
       doc.setFont(undefined, "bold");
       doc.setTextColor(...primary);
-      doc.text(`COURIER: ${courier.name.toUpperCase()}`, mx, leftY);
+      doc.text("COURIER", mx, leftY);
       leftY += 4.5;
+      doc.setFontSize(9);
+      doc.text(`${courier.name}: ${courierIdOf(courier)}`, mx, leftY);
+      doc.setFontSize(7.5);
       doc.setFont(undefined, "normal");
       doc.setTextColor(...secondary);
-      if (courier.consignmentId) {
-        doc.text("Consignment ID:", mx, leftY);
-        doc.setFont(undefined, "bold");
-        doc.setTextColor(...primary);
-        doc.text(courier.consignmentId, mx + 22, leftY);
-        doc.setFont(undefined, "normal");
-        doc.setTextColor(...secondary);
-        leftY += 4;
-      }
-      if (courier.trackingCode && courier.trackingCode !== courier.consignmentId) {
-        doc.text("Tracking Code:", mx, leftY);
-        doc.setFont(undefined, "bold");
-        doc.setTextColor(...primary);
-        doc.text(courier.trackingCode, mx + 22, leftY);
-        doc.setFont(undefined, "normal");
-        doc.setTextColor(...secondary);
-        leftY += 4;
-      }
+      leftY += 4;
     }
 
     // SHIP TO
@@ -1122,7 +1098,7 @@ class ClientPDFGenerator {
     doc.setLineWidth(0.25);
     doc.line(mx, y, right, y);
 
-    // ---- courier: name, barcode, consignment ID (filled once the parcel is booked)
+    // ---- courier: name and its parcel ID (filled once the parcel is booked)
     const courier = invoiceData.courier;
     const qrSize = 15;
     const blockTop = y + 1.2;
@@ -1134,24 +1110,18 @@ class ClientPDFGenerator {
     y = blockTop + 3;
     if (courier) {
       doc.setFont("Helvetica", "bold");
-      doc.setFontSize(7.5);
-      doc.text(courier.name.toUpperCase(), mx, y);
-      const bar = barcodeDataURL(courier.consignmentId || courier.trackingCode);
-      if (bar) doc.addImage(bar, "PNG", mx, y + 1, leftW, 7.5);
+      doc.setFontSize(5.8);
+      doc.text("COURIER", mx, y);
+      doc.setFontSize(9.5);
+      doc.text(fit(`${courier.name}: ${courierIdOf(courier)}`, leftW), mx, y + 5);
       y += 11.3;
-      doc.setFontSize(6.8);
-      const ids = [
-        courier.consignmentId ? `CID: ${courier.consignmentId}` : "",
-        courier.trackingCode && courier.trackingCode !== courier.consignmentId ? `Trk: ${courier.trackingCode}` : "",
-      ].filter(Boolean).join("  ");
-      doc.text(fit(ids, leftW), mx, y);
     } else {
       doc.setFont("Helvetica", "bold");
       doc.setFontSize(7);
       doc.text("COURIER: not booked yet", mx, y);
       doc.setFont("Helvetica", "normal");
       doc.setFontSize(5.8);
-      doc.text(doc.splitTextToSize("The courier ID and barcode print here after the parcel is sent to Steadfast / Pathao.", leftW), mx, y + 3.5);
+      doc.text(doc.splitTextToSize("The courier ID prints here after the parcel is sent to Steadfast / Pathao.", leftW), mx, y + 3.5);
       y += 11.3;
     }
     y = Math.max(y + 1.6, blockTop + qrSize + 1);
