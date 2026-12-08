@@ -169,17 +169,8 @@ const createBundle = async (req, res) => {
             return errorResponse(res, 'Some products not found', 404);
         }
 
-        // Check stock availability
-        for (const item of items) {
-            const product = products.find(p => p.id === parseInt(item.productId));
-            if (product.quantity < (item.quantity || 1)) {
-                return errorResponse(
-                    res,
-                    `Insufficient stock for ${product.productName}. Available: ${product.quantity}`,
-                    400
-                );
-            }
-        }
+        // No stock check: a bundle is only a set of products and a price. Stock is counted when
+        // it sells and may go below zero, the same as any order.
 
         // ========== CALCULATE PRICING ==========
         const pricing = calculateBundlePricing(
@@ -530,17 +521,7 @@ const updateBundle = async (req, res) => {
                     }
                 });
 
-                // Check stock
-                for (const item of finalItems) {
-                    const product = products.find(p => p.id === parseInt(item.productId));
-                    if (product.quantity < (item.quantity || 1)) {
-                        return errorResponse(
-                            res,
-                            `Insufficient stock for ${product.productName}`,
-                            400
-                        );
-                    }
-                }
+                // No stock check here either (see createBundle)
 
                 // Recalculate pricing
                 const pricing = calculateBundlePricing(

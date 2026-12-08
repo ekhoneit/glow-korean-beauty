@@ -376,7 +376,7 @@ const createOrder = async (req, res) => {
                 include: {
                     bundleItems: {
                         include: {
-                            product: true
+                            product: { include: { comboItems: { select: { productId: true, quantity: true } } } }
                         }
                     }
                 }
@@ -651,9 +651,12 @@ const createOrder = async (req, res) => {
 
             // ============================================
             // 5. CREATE BUNDLE ORDER ITEMS & PRODUCT ORDER ITEMS
-            //    ✅ NO STOCK VALIDATION OR STOCK UPDATE FOR BUNDLES
+            //    No stock check (like every order), but the bundle's products ARE counted:
+            //    cancel / return / status changes restore every order item, so the sale
+            //    must take them out too or stock would grow on every returned bundle.
             // ============================================
             if (validatedBundles.length > 0) {
+                await setStockContext(tx, { type: 'SALE', refType: 'order', refId: newOrder.id, refLabel: `Order #${newOrder.orderNumber}`, by: actorOf(req) });
                 for (const bundleItem of validatedBundles) {
                     const bundle = bundleItem.bundleData;
                     const bundleQuantity = parseInt(bundleItem.quantity || 1);
@@ -713,11 +716,22 @@ const createOrder = async (req, res) => {
                                     productVariantId: bi.productVariantId || null,
                                 }
                             });
+
+                            // Take it out of stock the same way the restore code puts it back
+                            if (bi.productVariantId) {
+                                await tx.productVariant.update({ where: { id: bi.productVariantId }, data: { quantity: { decrement: itemQuantity } } });
+                            } else if (product.productType === 'combo' && product.comboItems?.length > 0) {
+                                for (const cItem of product.comboItems) {
+                                    if (cItem.productId) {
+                                        await tx.product.update({ where: { id: cItem.productId }, data: { quantity: { decrement: parseInt(cItem.quantity || 1) * itemQuantity } } });
+                                    }
+                                }
+                            } else if (product.productType !== 'variant') {
+                                await tx.product.update({ where: { id: bi.productId }, data: { quantity: { decrement: itemQuantity } } });
+                            }
                         }
                     }
 
-                    // ✅ NO STOCK UPDATE FOR BUNDLES OR BUNDLE PRODUCTS
-                    // Bundle stock and product stock are managed separately
                 }
             }
 

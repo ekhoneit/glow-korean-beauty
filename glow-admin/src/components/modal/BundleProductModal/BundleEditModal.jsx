@@ -252,11 +252,6 @@ const BundleEditModal = ({ isOpen, onClose, bundle, onSuccess }) => {
             return;
         }
 
-        if (product.quantity <= 0) {
-            toast.error(`${product.productName} is out of stock`);
-            return;
-        }
-
         const newItem = {
             productId: product.id,
             productName: product.productName,
@@ -285,10 +280,6 @@ const BundleEditModal = ({ isOpen, onClose, bundle, onSuccess }) => {
         const item = bundleItems.find(i => i.productId === productId);
         if (!item) return;
 
-        if (newQuantity > item.stock) {
-            toast.error(`Only ${item.stock} available in stock`);
-            return;
-        }
 
         setBundleItems(prev =>
             prev.map(item =>
@@ -317,11 +308,6 @@ const BundleEditModal = ({ isOpen, onClose, bundle, onSuccess }) => {
             return false;
         }
 
-        const insufficientStock = bundleItems.find(item => item.quantity > item.stock);
-        if (insufficientStock) {
-            toast.error(`${insufficientStock.productName} exceeds available stock`);
-            return false;
-        }
 
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
@@ -603,9 +589,9 @@ const BundleEditModal = ({ isOpen, onClose, bundle, onSuccess }) => {
                                                     </div>
 
                                                     {item.quantity > item.stock && (
-                                                        <div className="mt-3 flex items-center gap-2 text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">
+                                                        <div className="mt-3 flex items-center gap-2 text-sm text-violet-700 bg-violet-50 px-3 py-2 rounded-lg">
                                                             <AlertCircle className="w-4 h-4" />
-                                                            Quantity exceeds available stock ({item.stock} available)
+                                                            Only {item.stock} in stock. The bundle still sells; stock can go below zero.
                                                         </div>
                                                     )}
                                                 </div>
