@@ -3,6 +3,36 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import QRCode from "qrcode";
+import JsBarcode from "jsbarcode";
+
+const COURIER_NAMES = { STEADFAST: "Steadfast", PATHAO: "Pathao", REDX: "RedX", PAPERFLY: "Paperfly", CARRYBEE: "Carrybee" };
+
+/** Courier booking on the order: { name, consignmentId, trackingCode, note } or null */
+export const courierOf = (data) => {
+  const sh = data?.shipment || data?.order?.shipment || null;
+  const consignmentId = String(sh?.consignmentId || data?.consignmentId || "").trim();
+  const trackingCode = String(sh?.trackingCode || data?.trackingCode || "").trim();
+  if (!consignmentId && !trackingCode) return null;
+  const key = String(sh?.courier || data?.courier || "").toUpperCase();
+  return {
+    name: COURIER_NAMES[key] || (key ? key.charAt(0) + key.slice(1).toLowerCase() : "Courier"),
+    consignmentId,
+    trackingCode,
+    note: String(sh?.note || "").trim(),
+  };
+};
+
+// CODE128 barcode as a PNG data URL (browser only)
+const barcodeDataURL = (value) => {
+  if (!value || typeof document === "undefined") return null;
+  try {
+    const canvas = document.createElement("canvas");
+    JsBarcode(canvas, String(value), { format: "CODE128", displayValue: false, height: 60, margin: 0, width: 2 });
+    return canvas.toDataURL("image/png");
+  } catch {
+    return null;
+  }
+};
 
 export const getInvoiceNumber = (data) => {
   if (!data) return "INV-N/A";
@@ -164,7 +194,10 @@ class ClientPDFGenerator {
       grandTotal,
       paidAmount,
       dueAmount,
-      note: data.note || data.orderNote || data.order?.orderNote || "",
+      // An order's own note is internal (landing page, IP, device, upsell history) and is
+      // never printed; only an Invoice record's note (or an explicit orderNote) is.
+      note: (Array.isArray(data.invoiceItems) ? data.note : "") || data.orderNote || data.order?.orderNote || "",
+      courier: courierOf(data),
       remarks: data.remarks || data.order?.remarks || "",
     };
   }
@@ -332,6 +365,37 @@ class ClientPDFGenerator {
     if (customer.phone) {
       doc.text(String(customer.phone), mx, leftY);
       leftY += 4;
+    }
+
+    // COURIER (once the parcel is booked)
+    const courier = invoiceData.courier;
+    if (courier) {
+      leftY += 3;
+      doc.setFontSize(7.5);
+      doc.setFont(undefined, "bold");
+      doc.setTextColor(...primary);
+      doc.text(`COURIER: ${courier.name.toUpperCase()}`, mx, leftY);
+      leftY += 4.5;
+      doc.setFont(undefined, "normal");
+      doc.setTextColor(...secondary);
+      if (courier.consignmentId) {
+        doc.text("Consignment ID:", mx, leftY);
+        doc.setFont(undefined, "bold");
+        doc.setTextColor(...primary);
+        doc.text(courier.consignmentId, mx + 22, leftY);
+        doc.setFont(undefined, "normal");
+        doc.setTextColor(...secondary);
+        leftY += 4;
+      }
+      if (courier.trackingCode && courier.trackingCode !== courier.consignmentId) {
+        doc.text("Tracking Code:", mx, leftY);
+        doc.setFont(undefined, "bold");
+        doc.setTextColor(...primary);
+        doc.text(courier.trackingCode, mx + 22, leftY);
+        doc.setFont(undefined, "normal");
+        doc.setTextColor(...secondary);
+        leftY += 4;
+      }
     }
 
     // SHIP TO
@@ -989,12 +1053,12 @@ class ClientPDFGenerator {
     return this.generatePOSReceipt(rawInvoiceData);
   }
 
-  async generateShippingLabel(rawInvoiceData) {
+  /** Draws one 105 x 148 mm shipping label on the current page of doc */
+  async drawShippingLabel(doc, rawInvoiceData) {
     const invoiceData = this.normalizeInvoiceData(rawInvoiceData);
-    const doc = new jsPDF({ unit: "mm", format: [105, 148] });
+    let y = 12;
     const mx = 8;
     const w = 89;
-    let y = 12;
 
     doc.setLineWidth(0.5);
     doc.setDrawColor(60, 60, 60);
@@ -1097,6 +1161,31 @@ class ClientPDFGenerator {
     doc.text(`ORDER NO: ${orderNumber}`, mx, y);
     y += 5;
 
+    // Courier booking: name, barcode and IDs for the rider / hub scan
+    const courier = invoiceData.courier;
+    if (courier) {
+      doc.setFontSize(9);
+      doc.setFont("Helvetica", "bold");
+      doc.text(`COURIER: ${courier.name.toUpperCase()}`, mx, y);
+      y += 2;
+      const code = courier.consignmentId || courier.trackingCode;
+      const bar = barcodeDataURL(code);
+      if (bar) {
+        doc.addImage(bar, "PNG", mx, y, 62, 11);
+        y += 14;
+      } else {
+        y += 3;
+      }
+      doc.setFontSize(8);
+      doc.setFont("Helvetica", "bold");
+      const ids = [
+        courier.consignmentId ? `CID: ${courier.consignmentId}` : "",
+        courier.trackingCode && courier.trackingCode !== courier.consignmentId ? `Tracking: ${courier.trackingCode}` : "",
+      ].filter(Boolean).join("   ");
+      doc.text(ids, mx, y);
+      y += 6;
+    }
+
     // Payment and COD calculation
     const paymentMethod = (
       order.paymentMethod ||
@@ -1172,12 +1261,11 @@ class ClientPDFGenerator {
       y,
     );
 
-    if (order.note || invoiceData.note) {
+    // only the instruction typed for the courier; the order's own note is internal
+    const courierNote = invoiceData.courier?.note;
+    if (courierNote) {
       y += 4;
-      const noteText = doc.splitTextToSize(
-        `Note: ${order.note || invoiceData.note}`,
-        w,
-      );
+      const noteText = doc.splitTextToSize(`Note: ${courierNote}`, w);
       doc.text(noteText, mx, y);
     }
 
@@ -1188,6 +1276,11 @@ class ClientPDFGenerator {
       }
     } catch (e) {}
 
+  }
+
+  async generateShippingLabel(rawInvoiceData) {
+    const doc = new jsPDF({ unit: "mm", format: [105, 148] });
+    await this.drawShippingLabel(doc, rawInvoiceData);
     return doc.output("blob");
   }
 
@@ -1196,212 +1289,10 @@ class ClientPDFGenerator {
       throw new Error("No orders found to generate shipping labels.");
     }
     const doc = new jsPDF({ unit: "mm", format: [105, 148] });
-    const mx = 8;
-    const w = 89;
-
     for (let i = 0; i < invoicesOrOrdersList.length; i++) {
-      if (i > 0) {
-        doc.addPage([105, 148], "portrait");
-      }
-      const rawInvoiceData = invoicesOrOrdersList[i];
-      const invoiceData = this.normalizeInvoiceData(rawInvoiceData);
-      let y = 12;
-
-      doc.setLineWidth(0.5);
-      doc.setDrawColor(60, 60, 60);
-      doc.rect(4, 4, 97, 140);
-
-      doc.setFont("Helvetica", "bold");
-      doc.setFontSize(13);
-      doc.text("SHIPPING LABEL", 52.5, y, { align: "center" });
-      y += 6;
-
-      doc.setLineWidth(0.3);
-      doc.line(mx, y, mx + w, y);
-      y += 5;
-
-      doc.setFontSize(8);
-      doc.setFont("Helvetica", "bold");
-      doc.text("SENDER:", mx, y);
-      y += 4;
-      doc.setFont("Helvetica", "normal");
-      doc.text("Glow Korean Beauty E-Commerce", mx, y);
-      y += 4;
-      doc.text("Jigatola, Dhaka | Hotline: +880 1700000000", mx, y);
-      y += 5;
-
-      doc.line(mx, y, mx + w, y);
-      y += 5;
-
-      const order =
-        invoiceData.order || rawInvoiceData?.order || rawInvoiceData || {};
-      const customer =
-        order.customer ||
-        invoiceData.customer ||
-        rawInvoiceData?.customer ||
-        {};
-      const address =
-        order.shippingAddress ||
-        invoiceData.shippingAddress ||
-        rawInvoiceData?.shippingAddress ||
-        {};
-
-      let addrStr = "—";
-      if (address) {
-        if (typeof address === "string") {
-          addrStr = address;
-        } else {
-          const parts = [
-            address.address || address.addressLine1,
-            address.addressLine2,
-            address.upazila,
-            address.city,
-            address.district,
-            address.division || address.state,
-            address.postalCode,
-            address.country,
-          ].filter(Boolean);
-          addrStr =
-            parts.length > 0 ? parts.join(", ") : address.address || "—";
-        }
-      }
-
-      const recipientName =
-        address.recipientName ||
-        customer.fullName ||
-        customer.name ||
-        order.customerName ||
-        "Guest Customer";
-      const recipientPhone =
-        address.phoneNumber ||
-        customer.phone ||
-        customer.phoneNumber ||
-        order.customerPhone ||
-        "—";
-
-      doc.setFont("Helvetica", "bold");
-      doc.setFontSize(8);
-      doc.text("RECIPIENT / SHIP TO:", mx, y);
-      y += 5;
-      doc.setFontSize(11);
-      doc.text(recipientName, mx, y);
-      y += 5;
-
-      doc.setFontSize(10);
-      doc.text(`Phone: ${recipientPhone}`, mx, y);
-      y += 5;
-
-      doc.setFontSize(8);
-      doc.setFont("Helvetica", "normal");
-      const splitAddress = doc.splitTextToSize(`Address: ${addrStr}`, w);
-      doc.text(splitAddress, mx, y);
-      y += splitAddress.length * 4 + 4;
-
-      doc.line(mx, y, mx + w, y);
-      y += 5;
-
-      const orderNumber =
-        order.orderNumber ||
-        invoiceData.orderNumber ||
-        rawInvoiceData.orderNumber ||
-        invoiceData.invoiceNumber ||
-        order.id ||
-        "—";
-      doc.setFontSize(9);
-      doc.setFont("Helvetica", "bold");
-      doc.text(`ORDER NO: ${orderNumber}`, mx, y);
-      y += 5;
-
-      const paymentMethod = (
-        order.paymentMethod ||
-        invoiceData.paymentMethod ||
-        rawInvoiceData.paymentMethod ||
-        "COD"
-      ).toString();
-      const paymentStatus = (
-        order.paymentStatus ||
-        invoiceData.paymentStatus ||
-        rawInvoiceData.paymentStatus ||
-        ""
-      ).toString();
-
-      const grandTotal = Number(
-        invoiceData.grandTotal ??
-          order.grandTotal ??
-          rawInvoiceData.grandTotal ??
-          0,
-      );
-      const paidAmount = Number(
-        invoiceData.paidAmount ??
-          order.paidAmount ??
-          rawInvoiceData.paidAmount ??
-          0,
-      );
-      const dueAmount = Number(
-        invoiceData.dueAmount ??
-          order.dueAmount ??
-          rawInvoiceData.dueAmount ??
-          grandTotal - paidAmount,
-      );
-
-      let codAmt = 0;
-      if (paymentStatus && String(paymentStatus).toLowerCase() === "paid") {
-        codAmt = 0;
-      } else if (
-        rawInvoiceData?.codAmount !== undefined &&
-        rawInvoiceData?.codAmount !== null
-      ) {
-        codAmt = Number(rawInvoiceData.codAmount);
-      } else if (
-        order.dueAmount !== undefined &&
-        order.dueAmount !== null &&
-        Number(order.dueAmount) > 0
-      ) {
-        codAmt = Number(order.dueAmount);
-      } else if (dueAmount > 0) {
-        codAmt = dueAmount;
-      } else if (/cod|cash/i.test(paymentMethod)) {
-        codAmt = grandTotal > 0 ? grandTotal - paidAmount : 0;
-      } else {
-        codAmt = 0;
-      }
-
-      doc.setFontSize(12);
-      doc.text(`COD AMOUNT: TK ${codAmt.toLocaleString()}`, mx, y);
-      y += 6;
-
-      doc.setFontSize(8);
-      doc.setFont("Helvetica", "normal");
-      const payStatusDisplay = paymentStatus
-        ? ` (${paymentStatus})`
-        : codAmt > 0
-          ? " (Unpaid)"
-          : " (Paid)";
-      doc.text(`Payment: ${paymentMethod}${payStatusDisplay}`, mx, y);
-      y += 4;
-      doc.text(
-        `Date: ${invoiceData.createdAt ? new Date(invoiceData.createdAt).toLocaleDateString() : new Date().toLocaleDateString()}`,
-        mx,
-        y,
-      );
-
-      if (order.note || invoiceData.note) {
-        y += 4;
-        const noteText = doc.splitTextToSize(
-          `Note: ${order.note || invoiceData.note}`,
-          w,
-        );
-        doc.text(noteText, mx, y);
-      }
-
-      try {
-        const qrDataURL = await this.buildQRDataURL(invoiceData);
-        if (qrDataURL) {
-          doc.addImage(qrDataURL, "JPEG", mx + w - 24, y - 16, 24, 24);
-        }
-      } catch (e) {}
+      if (i > 0) doc.addPage([105, 148], "portrait");
+      await this.drawShippingLabel(doc, invoicesOrOrdersList[i]);
     }
-
     return doc.output("blob");
   }
 
