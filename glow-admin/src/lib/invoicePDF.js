@@ -1271,26 +1271,13 @@ class ClientPDFGenerator {
     doc.text(`COD AMOUNT: TK ${codAmt.toLocaleString()}`, mx, y);
     y += 6;
 
-    const advancePaid = Number(order.advanceAmount ?? invoiceData.advanceAmount ?? rawInvoiceData.advanceAmount ?? 0) || 0;
-    if (advancePaid > 0) {
-      doc.setFontSize(8);
-      doc.setFont("Helvetica", "bold");
-      doc.text(
-        `ADVANCE PAID: TK ${advancePaid.toLocaleString()}${codAmt <= 0 ? " (FULL PAID)" : ""}`,
-        mx,
-        y,
-      );
-      y += 4.5;
-    }
+    // No advance on the label: the courier must see only the amount to collect.
+    // The advance is printed on the invoice.
 
     doc.setFontSize(8);
     doc.setFont("Helvetica", "normal");
-    const payStatusDisplay = paymentStatus
-      ? ` (${paymentStatus})`
-      : codAmt > 0
-        ? " (Unpaid)"
-        : " (Paid)";
-    doc.text(`Payment: ${paymentMethod}${payStatusDisplay}`, mx, y);
+    // only "collect" or "paid" — no Partial / advance hint for the courier
+    doc.text(`Payment: ${codAmt > 0 ? "COD" : "Paid"}`, mx, y);
     y += 4;
     doc.text(
       `Date: ${invoiceData.createdAt ? new Date(invoiceData.createdAt).toLocaleDateString() : new Date().toLocaleDateString()}`,
