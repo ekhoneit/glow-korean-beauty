@@ -62,7 +62,7 @@ export default function DispatchModal({
             setCodAmount(defaultCod);
             setDeliveryType(selectedCourier === "PATHAO" ? 48 : 0);
             setItemWeight(0.5);
-            setNote(order.note || "");
+            setNote(""); // the order note is internal; type a courier instruction only if needed
         }
     }, [order, selectedCourier]);
 

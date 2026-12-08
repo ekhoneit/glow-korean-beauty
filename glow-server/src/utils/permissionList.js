@@ -137,6 +137,9 @@ const ALL_PERMISSIONS = [
     { module: "follow_up", action: "export_excel", slug: "follow_up.export_excel" },
     { module: "follow_up", action: "performance_own", slug: "follow_up.performance_own" },
     { module: "follow_up", action: "performance_all", slug: "follow_up.performance_all" },
+    { module: "employee_sale", action: "view", slug: "employee_sale.view" },
+    { module: "employee_sale", action: "create", slug: "employee_sale.create" },
+    { module: "employee_sale", action: "cancel", slug: "employee_sale.cancel" },
 ];
 
 module.exports = { ALL_PERMISSIONS };

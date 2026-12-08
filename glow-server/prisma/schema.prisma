@@ -1752,3 +1752,48 @@ model CourierSetting {
 
   @@map("CourierSettings")
 }
+
+// Staff purchases entered by hand (Sales -> Employee Sales): the price is whatever the
+// store charges the employee. Stock leaves like a sale (ledger type SALE, refType employee_sale).
+model EmployeeSale {
+  id            Int                @id @default(autoincrement())
+  saleNo        String             @unique // EMP-00001
+  employeeName  String
+  employeeId    String?
+  status        String             @default("COMPLETED") // COMPLETED | CANCELLED
+  totalQty      Int                @default(0)
+  totalAmount   Decimal            @default(0) @db.Decimal(12, 2) // what the employee pays
+  regularAmount Decimal            @default(0) @db.Decimal(12, 2) // same items at the website price
+  costAmount    Decimal            @default(0) @db.Decimal(12, 2) // same items at cost when sold
+  createdBy     String?
+  cancelledAt   DateTime?
+  cancelledBy   String?
+  cancelReason  String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  items         EmployeeSaleItem[]
+
+  @@index([createdAt])
+  @@index([employeeName])
+  @@map("EmployeeSales")
+}
+
+model EmployeeSaleItem {
+  id               Int          @id @default(autoincrement())
+  employeeSaleId   Int
+  employeeSale     EmployeeSale @relation(fields: [employeeSaleId], references: [id], onDelete: Cascade)
+  productId        Int
+  productVariantId Int?
+  productName      String
+  variantLabel     String?
+  sku              String?
+  quantity         Int
+  unitPrice        Decimal      @db.Decimal(12, 2) // price charged to the employee
+  regularPrice     Decimal      @default(0) @db.Decimal(12, 2) // website price at the time
+  costPrice        Decimal      @default(0) @db.Decimal(12, 2)
+  lineTotal        Decimal      @db.Decimal(12, 2)
+
+  @@index([employeeSaleId])
+  @@index([productId, productVariantId])
+  @@map("EmployeeSaleItems")
+}

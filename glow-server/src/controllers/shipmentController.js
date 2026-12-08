@@ -457,7 +457,9 @@ const createShipment = async (req, res) => {
         const courierService = getCourierService(courier);
 
         // Call courier API
-        const deliveryNote = note || order.note || '';
+        // only what the team typed for the courier; the order's own note is internal
+        // (landing page, IP, device, upsell history) and never goes to the courier
+        const deliveryNote = String(note || '').trim();
         const courierResult = await courierService.createShipment({
             invoice: order.orderNumber,
             recipientName,

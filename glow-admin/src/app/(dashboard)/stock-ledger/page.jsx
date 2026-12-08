@@ -18,6 +18,7 @@ const refLink = (m) => {
     if (m.refType === "purchase") return `/purchases?open=${m.refId}`;
     if (m.refType === "purchase_return") return "/purchase-returns";
     if (m.refType === "adjustment") return "/stock-adjustment";
+    if (m.refType === "employee_sale") return "/employee-sales";
     return null;
 };
 
