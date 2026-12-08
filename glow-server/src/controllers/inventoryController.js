@@ -379,7 +379,7 @@ const getLedger = async (req, res) => {
 
         if (!productId) {
             const page = Math.max(1, int(req.query.page) || 1);
-            const limit = Math.min(200, Math.max(1, int(req.query.limit) || 50));
+            const limit = Math.min(1000, Math.max(1, int(req.query.limit) || 50));
             const w = { createdAt: where, ...(type ? { type } : {}) };
             const [total, list, agg] = await Promise.all([
                 prisma.stockMovement.count({ where: w }),
@@ -685,7 +685,7 @@ const listPurchases = async (req, res) => {
     try {
         const { where } = range(req.query);
         const page = Math.max(1, int(req.query.page) || 1);
-        const limit = Math.min(100, Math.max(1, int(req.query.limit) || 20));
+        const limit = Math.min(1000, Math.max(1, int(req.query.limit) || 20));
         const search = String(req.query.search || "").trim();
         const productId = int(req.query.productId);
         const w = {

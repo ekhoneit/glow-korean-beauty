@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import {
     Truck,
     Search,
@@ -75,6 +77,7 @@ export default function CourierReportPage() {
         { key: "status", label: "Status" },
     ];
 
+    const tablePg = usePagination(shipments || []);
     return (
         <div className="space-y-6 pb-12">
             {/* Navigation Tabs */}
@@ -346,7 +349,7 @@ export default function CourierReportPage() {
                                     </td>
                                 </tr>
                             ) : (
-                                shipments.map((s) => (
+                                tablePg.currentRecords.map((s) => (
                                     <tr key={s.id} className="hover:bg-gray-50/60 transition-colors">
                                         <td className="py-3 px-4 font-mono font-bold text-secound">
                                             {s.trackingCode || "N/A"}
@@ -386,6 +389,18 @@ export default function CourierReportPage() {
                         </tbody>
                     </table>
                 </div>
+                <Pagination
+                    currentPage={tablePg.currentPage}
+                    totalPages={tablePg.totalPages}
+                    onPageChange={tablePg.setCurrentPage}
+                    totalRecords={tablePg.totalRecords}
+                    indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                    indexOfLastRecord={tablePg.indexOfLastRecord}
+                    pageSize={tablePg.pageSize}
+                    onPageSizeChange={tablePg.setPageSize}
+                    label="shipments"
+                    className="border-t border-gray-100 px-4 py-3"
+                />
             </div>
         </div>
     );

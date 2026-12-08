@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import {
     BarChart3,
     Loader2,
@@ -49,6 +51,7 @@ export default function HeadWiseExpensesPage() {
         { key: "percentage", label: "Share (%)", accessor: (row) => `${row.percentage}%` },
     ];
 
+    const tablePg = usePagination(breakdown || []);
     return (
         <div className="space-y-6 text-gray-800 pb-12">
             {/* Navigation Tabs */}
@@ -229,7 +232,7 @@ export default function HeadWiseExpensesPage() {
                                     </td>
                                 </tr>
                             ) : (
-                                breakdown.map((item, idx) => (
+                                tablePg.currentRecords.map((item, idx) => (
                                     <tr key={item.headId || idx} className="hover:bg-gray-50/60 transition-colors">
                                         <td className="py-3 px-4 font-mono font-bold text-gray-500 text-xs">
                                             {item.code}
@@ -266,6 +269,18 @@ export default function HeadWiseExpensesPage() {
                         </tbody>
                     </table>
                 </div>
+                <Pagination
+                    currentPage={tablePg.currentPage}
+                    totalPages={tablePg.totalPages}
+                    onPageChange={tablePg.setCurrentPage}
+                    totalRecords={tablePg.totalRecords}
+                    indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                    indexOfLastRecord={tablePg.indexOfLastRecord}
+                    pageSize={tablePg.pageSize}
+                    onPageSizeChange={tablePg.setPageSize}
+                    label="heads"
+                    className="border-t border-gray-100 px-4 py-3"
+                />
             </div>
         </div>
     );

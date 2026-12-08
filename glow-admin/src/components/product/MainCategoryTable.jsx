@@ -57,6 +57,8 @@ export default function MainCategoryTable() {
 
     /** Pagination Hook */
     const {
+        pageSize,
+        setPageSize,
         currentRecords,
         currentPage,
         setCurrentPage,
@@ -394,8 +396,10 @@ export default function MainCategoryTable() {
                     </table>
                 </div>
 
-                {totalPages > 1 && (
+                {totalRecords > 0 && (
                     <Pagination
+                            pageSize={pageSize}
+                            onPageSizeChange={setPageSize}
                         currentPage={currentPage}
                         totalPages={totalPages}
                         onPageChange={setCurrentPage}

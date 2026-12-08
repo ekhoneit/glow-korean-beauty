@@ -48,6 +48,8 @@ const DiscountCampaignsPage = () => {
     }, [discountData, searchTerm, statusFilter, typeFilter]);
 
     const {
+        pageSize,
+        setPageSize,
         currentRecords,
         currentPage,
         setCurrentPage,
@@ -354,8 +356,10 @@ const DiscountCampaignsPage = () => {
                     </div>
 
                     {/* Pagination */}
-                    {totalPages > 1 && (
+                    {totalRecords > 0 && (
                         <Pagination
+                            pageSize={pageSize}
+                            onPageSizeChange={setPageSize}
                             currentPage={currentPage}
                             totalPages={totalPages}
                             onPageChange={setCurrentPage}

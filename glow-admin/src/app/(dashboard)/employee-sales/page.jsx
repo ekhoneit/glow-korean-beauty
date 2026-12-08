@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import Swal from "sweetalert2";
@@ -240,6 +242,7 @@ export default function EmployeeSalesPage() {
 
     const t = totals || {};
 
+    const tablePg = usePagination(sales || []);
     return (
         <ProtectedRoute requiredPermission="employee_sale.view">
             <div className="pb-12 text-gray-800">
@@ -299,6 +302,7 @@ export default function EmployeeSalesPage() {
                             action={canCreate && <button type="button" onClick={() => setCreateOpen(true)} className={btn.primary}><Plus size={15} /> New Employee Sale</button>}
                         />
                     ) : (
+                        <>
                         <div className="overflow-x-auto">
                             <table className="w-full">
                                 <thead className="bg-gray-50 border-b border-gray-100">
@@ -314,7 +318,7 @@ export default function EmployeeSalesPage() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
-                                    {sales.map((s) => {
+                                    {tablePg.currentRecords.map((s) => {
                                         const cancelled = s.status === "CANCELLED";
                                         return (
                                             <tr key={s.id} className={`align-top hover:bg-gray-50/70 ${cancelled ? "opacity-60" : ""}`}>
@@ -368,6 +372,19 @@ export default function EmployeeSalesPage() {
                                 </tbody>
                             </table>
                         </div>
+                        <Pagination
+                            currentPage={tablePg.currentPage}
+                            totalPages={tablePg.totalPages}
+                            onPageChange={tablePg.setCurrentPage}
+                            totalRecords={tablePg.totalRecords}
+                            indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                            indexOfLastRecord={tablePg.indexOfLastRecord}
+                            pageSize={tablePg.pageSize}
+                            onPageSizeChange={tablePg.setPageSize}
+                            label="sales"
+                            className="border-t border-gray-100 px-4 py-3"
+                        />
+                        </>
                     )}
                 </Card>
 

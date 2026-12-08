@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { PageSizeSelect } from "@/components/shared/pagination";
 import { Edit, Trash2, Plus, FileText, RotateCcw, Search } from "lucide-react";
 
 
@@ -164,21 +165,7 @@ const SalesReturn = () => {
                 {/* Pagination */}
                 <div className="flex items-center justify-between mt-8 text-sm ">
                     <div className="flex items-center gap-2 text-gray-500">
-                        <span>Rows per page:</span>
-                        <select
-                            className="border rounded px-2 py-1"
-                            value={rowsPerPage}
-                            onChange={(e) => {
-                                setRowsPerPage(Number(e.target.value));
-                                setCurrentPage(1);
-                            }}
-                        >
-
-                            <option value="10">10</option>
-                            <option value="20">20</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                        </select>
+                        <PageSizeSelect value={rowsPerPage} onChange={(n) => { setRowsPerPage(n); setCurrentPage(1); }} />
                         <span>
                             Showing {indexOfFirstItem + 1} -{" "}
                             {Math.min(indexOfLastItem, stocks.length)} of {stocks.length}

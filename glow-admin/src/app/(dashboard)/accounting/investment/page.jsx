@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import Swal from "sweetalert2";
@@ -205,6 +207,7 @@ function EntriesTab({ type, range, canCreate, canCancel }) {
         "Entered At": fmtDateTime(e.createdAt),
     }));
 
+    const tablePg = usePagination(rows);
     return (
         <>
             <Card className="mb-6" bodyClass="p-5">
@@ -297,6 +300,7 @@ function EntriesTab({ type, range, canCreate, canCancel }) {
                         text={isInv ? "Record the money the owner or a partner puts into the business." : "Record every taka taken out of the account, with who took it and why."}
                     />
                 ) : (
+                    <>
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead className="bg-gray-50 border-b border-gray-100">
@@ -312,7 +316,7 @@ function EntriesTab({ type, range, canCreate, canCancel }) {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
-                                {rows.map((e) => {
+                                {tablePg.currentRecords.map((e) => {
                                     const cancelled = e.status === "CANCELLED";
                                     return (
                                         <tr key={e.id} className={`align-top hover:bg-gray-50/70 ${cancelled ? "opacity-60" : ""}`}>
@@ -366,6 +370,19 @@ function EntriesTab({ type, range, canCreate, canCancel }) {
                             </tbody>
                         </table>
                     </div>
+                    <Pagination
+                        currentPage={tablePg.currentPage}
+                        totalPages={tablePg.totalPages}
+                        onPageChange={tablePg.setCurrentPage}
+                        totalRecords={tablePg.totalRecords}
+                        indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                        indexOfLastRecord={tablePg.indexOfLastRecord}
+                        pageSize={tablePg.pageSize}
+                        onPageSizeChange={tablePg.setPageSize}
+                        label="entries"
+                        className="border-t border-gray-100 px-4 py-3"
+                    />
+                    </>
                 )}
             </Card>
 

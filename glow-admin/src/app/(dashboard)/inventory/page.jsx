@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import {
@@ -66,6 +68,7 @@ export default function InventoryDashboardPage() {
     const val = data?.value;
     const listTitle = statusFilter === "attention" ? "Products Needing Attention" : `${STATUS_CARDS.find((c) => c.key === statusFilter)?.title || ""} — List`;
 
+    const tablePg = usePagination(list);
     return (
         <ProtectedRoute requiredPermission={["inventory.view", "manage_stock.view"]}>
             <div className="pb-12 text-gray-800">
@@ -213,7 +216,7 @@ export default function InventoryDashboardPage() {
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-gray-100">
-                                                {list.slice(0, 200).map((r) => (
+                                                {tablePg.currentRecords.map((r) => (
                                                     <tr key={`${r.productId}-${r.productVariantId || 0}`} className="hover:bg-gray-50/70">
                                                         <td className={td}>
                                                             <div className="flex items-center gap-3">
@@ -242,7 +245,18 @@ export default function InventoryDashboardPage() {
                                                 ))}
                                             </tbody>
                                         </table>
-                                        {list.length > 200 && <p className="px-4 py-3 text-xs text-gray-500 border-t border-gray-100">Showing the first 200 — search to narrow down.</p>}
+                                        <Pagination
+                                            currentPage={tablePg.currentPage}
+                                            totalPages={tablePg.totalPages}
+                                            onPageChange={tablePg.setCurrentPage}
+                                            totalRecords={tablePg.totalRecords}
+                                            indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                                            indexOfLastRecord={tablePg.indexOfLastRecord}
+                                            pageSize={tablePg.pageSize}
+                                            onPageSizeChange={tablePg.setPageSize}
+                                            label="products"
+                                            className="border-t border-gray-100 px-4 py-3"
+                                        />
                                     </div>
                                 )}
                             </Card>

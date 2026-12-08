@@ -60,6 +60,8 @@ const EnquiryUsPage = () => {
 
     /** Pagination Hook */
     const {
+        pageSize,
+        setPageSize,
         currentRecords,
         currentPage,
         setCurrentPage,
@@ -350,8 +352,10 @@ const EnquiryUsPage = () => {
                         </table>
                     </div>
 
-                    {totalPages > 1 && (
+                    {totalRecords > 0 && (
                         <Pagination
+                            pageSize={pageSize}
+                            onPageSizeChange={setPageSize}
                             currentPage={currentPage}
                             totalPages={totalPages}
                             onPageChange={setCurrentPage}

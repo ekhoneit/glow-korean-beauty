@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ServerPagination, DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import {
@@ -91,6 +92,7 @@ function AgentPerformance() {
   const [agentId, setAgentId] = useState("ALL");
   const [outcome, setOutcome] = useState("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const latest = useRef(0);
@@ -105,7 +107,7 @@ function AgentPerformance() {
         agentId,
         outcome,
         page: String(page),
-        limit: "20",
+        limit: String(pageSize),
       });
       const res = await apiClient(`/api/follow-ups/performance?${params.toString()}`);
       if (id !== latest.current) return;
@@ -115,7 +117,7 @@ function AgentPerformance() {
     } finally {
       if (id === latest.current) setLoading(false);
     }
-  }, [range.start, range.end, agentId, outcome, page]);
+  }, [range.start, range.end, agentId, outcome, page, pageSize]);
 
   useEffect(() => {
     load();
@@ -409,30 +411,8 @@ function AgentPerformance() {
             )}
           </table>
         </div>
-        {pagination.totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between text-xs text-gray-600">
-            <span>
-              Page {pagination.page} of {pagination.totalPages} · {pagination.total} orders
-            </span>
-            <div className="flex gap-1.5">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-                className="p-1.5 rounded border border-gray-300 hover:bg-gray-50 disabled:opacity-40 cursor-pointer disabled:cursor-default"
-                aria-label="Previous page"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-                disabled={page >= pagination.totalPages}
-                className="p-1.5 rounded border border-gray-300 hover:bg-gray-50 disabled:opacity-40 cursor-pointer disabled:cursor-default"
-                aria-label="Next page"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+        {pagination.total > 0 && (
+          <ServerPagination page={page} pageSize={pageSize} total={pagination.total} label="orders" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-200 px-4 py-3" />
         )}
       </div>
     </div>

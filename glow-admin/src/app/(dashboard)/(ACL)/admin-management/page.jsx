@@ -1,6 +1,8 @@
 'use client'
 
 import LoadingSpinner from "@/components/LoadingSpinner/LoadingSpinner";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import { usePermission } from "@/context/PermissionProvider";
 import { useAdminUsers, useRoles, useUpdateAdminStatus } from "@/hooks/useRBAC";
 import { useDeleteUser, useUpdateUserRole } from "@/hooks/useRBAC";
@@ -120,6 +122,7 @@ const AdminUserTable = () => {
     }, []);
 
     // Loading state
+    const tablePg = usePagination(filteredUsers);
     if (isLoading) return <LoadingSpinner />
 
 
@@ -181,7 +184,7 @@ const AdminUserTable = () => {
 
                             <tbody className="bg-white divide-y divide-gray-200">
                                 {filteredUsers.length > 0 ? (
-                                    filteredUsers.map((user) => {
+                                    tablePg.currentRecords.map((user) => {
                                         const isDevAdmin = isDeveloperAdmin(user);
                                         const isActive = isActiveStatus(user.status);
 
@@ -323,6 +326,18 @@ const AdminUserTable = () => {
                             </tbody>
                         </table>
                     </div>
+                    <Pagination
+                        currentPage={tablePg.currentPage}
+                        totalPages={tablePg.totalPages}
+                        onPageChange={tablePg.setCurrentPage}
+                        totalRecords={tablePg.totalRecords}
+                        indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                        indexOfLastRecord={tablePg.indexOfLastRecord}
+                        pageSize={tablePg.pageSize}
+                        onPageSizeChange={tablePg.setPageSize}
+                        label="users"
+                        className="border-t border-gray-100 px-4 py-3"
+                    />
                 </div>
             </div>
         </ProtectedRoute>

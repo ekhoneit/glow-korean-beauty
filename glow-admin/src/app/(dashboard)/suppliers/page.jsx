@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { Truck, Plus, Search, Phone, MessageCircle, Copy, Wallet, FileText, Pencil, Trash2, Users, ShoppingBag, CheckCircle2, AlertCircle } from "lucide-react";
@@ -55,6 +57,7 @@ export default function SuppliersPage() {
         "Total Paid": s.totalPaid, "Total Return": s.totalReturn, "Payable (+) / Advance (-)": s.balance, Status: s.status ? "Active" : "Inactive",
     }));
 
+    const tablePg = usePagination(list);
     return (
         <ProtectedRoute requiredPermission={["supplier.view", "manage_stock.view"]}>
             <div className="pb-12 text-gray-800">
@@ -97,6 +100,7 @@ export default function SuppliersPage() {
                     ) : list.length === 0 ? (
                         <EmptyState icon={Truck} title={suppliers.length ? "No supplier matches" : "No suppliers yet"} text="Add the suppliers you buy products from to track purchases and dues." action={canManage && !suppliers.length && <button type="button" onClick={() => { setEditing(null); setFormOpen(true); }} className={btn.primary}><Plus size={15} /> Add Supplier</button>} />
                     ) : (
+                        <>
                         <div className="overflow-x-auto">
                             <table className="w-full">
                                 <thead className="bg-gray-50 border-b border-gray-100">
@@ -113,9 +117,9 @@ export default function SuppliersPage() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
-                                    {list.map((s, i) => (
+                                    {tablePg.currentRecords.map((s, i) => (
                                         <tr key={s.id} className="hover:bg-gray-50/70">
-                                            <td className={`${td} text-gray-400`}>{i + 1}</td>
+                                            <td className={`${td} text-gray-400`}>{tablePg.indexOfFirstRecord + i}</td>
                                             <td className={td}>
                                                 <Link href={`/suppliers/${s.id}`} className="font-semibold text-secound hover:underline">{s.name}</Link>
                                                 <div className="flex items-center gap-1.5 mt-0.5">
@@ -163,6 +167,19 @@ export default function SuppliersPage() {
                                 </tfoot>
                             </table>
                         </div>
+                        <Pagination
+                            currentPage={tablePg.currentPage}
+                            totalPages={tablePg.totalPages}
+                            onPageChange={tablePg.setCurrentPage}
+                            totalRecords={tablePg.totalRecords}
+                            indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                            indexOfLastRecord={tablePg.indexOfLastRecord}
+                            pageSize={tablePg.pageSize}
+                            onPageSizeChange={tablePg.setPageSize}
+                            label="suppliers"
+                            className="border-t border-gray-100 px-4 py-3"
+                        />
+                        </>
                     )}
                 </Card>
 

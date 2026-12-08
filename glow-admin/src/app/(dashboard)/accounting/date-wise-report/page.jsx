@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import {
     Calendar,
     Loader2,
@@ -49,6 +51,7 @@ export default function DateWiseReportPage() {
         { key: "netFlow", label: "Net Cashflow (৳)" },
     ];
 
+    const tablePg = usePagination(records || []);
     return (
         <div className="space-y-6 text-gray-800 pb-12">
             {/* Nav Tabs */}
@@ -242,7 +245,7 @@ export default function DateWiseReportPage() {
                                     </td>
                                 </tr>
                             ) : (
-                                records.map((r) => (
+                                tablePg.currentRecords.map((r) => (
                                     <tr key={r.date} className="hover:bg-gray-50/60 transition-colors">
                                         <td className="py-3 px-4 font-mono font-bold text-gray-900">
                                             {r.date}
@@ -272,6 +275,18 @@ export default function DateWiseReportPage() {
                         </tbody>
                     </table>
                 </div>
+                <Pagination
+                    currentPage={tablePg.currentPage}
+                    totalPages={tablePg.totalPages}
+                    onPageChange={tablePg.setCurrentPage}
+                    totalRecords={tablePg.totalRecords}
+                    indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                    indexOfLastRecord={tablePg.indexOfLastRecord}
+                    pageSize={tablePg.pageSize}
+                    onPageSizeChange={tablePg.setPageSize}
+                    label="days"
+                    className="border-t border-gray-100 px-4 py-3"
+                />
             </div>
         </div>
     );

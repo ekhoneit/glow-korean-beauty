@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
+import { ServerPagination, DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import { useSearchParams } from "next/navigation";
 import { apiClient } from "@/lib/apiClient";
 import toast from "react-hot-toast";
@@ -57,6 +58,7 @@ function PathaoManagementContent() {
     // only the newest request may update the table (a slow older one must not overwrite a filter)
     const latestRequest = useRef(0);
     const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const [pagination, setPagination] = useState({ totalPages: 1, totalItems: 0, limit: 20 });
 
     // Pathao set up in Courier Setup? null = checking
@@ -89,7 +91,7 @@ function PathaoManagementContent() {
             const params = new URLSearchParams({
                 courier: "PATHAO",
                 page: currentPage.toString(),
-                limit: "20",
+                limit: String(pageSize),
                 search: searchQuery,
                 status: statusFilter,
                 courierStatus: courierStatusFilter,
@@ -118,7 +120,7 @@ function PathaoManagementContent() {
         } finally {
             setLoadingShipments(false);
         }
-    }, [currentPage, searchQuery, statusFilter, courierStatusFilter, dateRange.start, dateRange.end]);
+    }, [currentPage, pageSize, searchQuery, statusFilter, courierStatusFilter, dateRange.start, dateRange.end]);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -708,28 +710,8 @@ function PathaoManagementContent() {
                     </div>
 
                     {/* Pagination Footer */}
-                    {pagination.totalPages > 1 && (
-                        <div className="p-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
-                            <span>
-                                Page {pagination.currentPage} of {pagination.totalPages} ({pagination.totalItems} total Pathao parcels)
-                            </span>
-                            <div className="flex items-center gap-2">
-                                <button
-                                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                                    disabled={currentPage <= 1}
-                                    className="p-1.5 border border-slate-200 rounded hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
-                                >
-                                    <ChevronLeft className="w-4 h-4" />
-                                </button>
-                                <button
-                                    onClick={() => setCurrentPage((p) => Math.min(pagination.totalPages, p + 1))}
-                                    disabled={currentPage >= pagination.totalPages}
-                                    className="p-1.5 border border-slate-200 rounded hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
-                                >
-                                    <ChevronRight className="w-4 h-4" />
-                                </button>
-                            </div>
-                        </div>
+                    {pagination.totalItems > 0 && (
+                        <ServerPagination page={currentPage} pageSize={pageSize} total={pagination.totalItems} label="Pathao parcels" onPageChange={setCurrentPage} onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }} className="border-t border-slate-200 px-4 py-3" />
                     )}
                 </div>
             </div>

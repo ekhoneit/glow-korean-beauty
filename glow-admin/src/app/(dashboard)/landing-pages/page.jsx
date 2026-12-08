@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import Link from "next/link";
 import Image from "next/image";
 import { 
@@ -148,6 +150,7 @@ export default function LandingPagesListPage() {
         return null;
     };
 
+    const tablePg = usePagination(filteredPages);
     return (
         <ProtectedRoute>
             <div className="space-y-6 text-gray-800">
@@ -236,7 +239,7 @@ export default function LandingPagesListPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
-                                {filteredPages.map((lp) => {
+                                {tablePg.currentRecords.map((lp) => {
                                     const product = lp.product;
                                     const pImg = getProductImage(product, lp);
 
@@ -357,6 +360,18 @@ export default function LandingPagesListPage() {
                             </tbody>
                         </table>
                     </div>
+                    <Pagination
+                        currentPage={tablePg.currentPage}
+                        totalPages={tablePg.totalPages}
+                        onPageChange={tablePg.setCurrentPage}
+                        totalRecords={tablePg.totalRecords}
+                        indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                        indexOfLastRecord={tablePg.indexOfLastRecord}
+                        pageSize={tablePg.pageSize}
+                        onPageSizeChange={tablePg.setPageSize}
+                        label="pages"
+                        className="border-t border-gray-100 px-4 py-3"
+                    />
                 </div>
             )}
         </div>

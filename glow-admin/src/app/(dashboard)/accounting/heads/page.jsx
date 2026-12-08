@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import {
     ListTree,
     Plus,
@@ -108,6 +110,7 @@ export default function AccountHeadsPage() {
         { key: "status", label: "Status", accessor: (row) => (row.status ? "Active" : "Inactive") },
     ];
 
+    const tablePg = usePagination(heads || []);
     return (
         <div className="space-y-6 text-gray-800 pb-12">
             {/* Navigation Tabs */}
@@ -226,7 +229,7 @@ export default function AccountHeadsPage() {
                                     </td>
                                 </tr>
                             ) : (
-                                heads.map((h) => (
+                                tablePg.currentRecords.map((h) => (
                                     <tr key={h.id} className="hover:bg-gray-50/60 transition-colors">
                                         <td className="py-3 px-4 font-mono font-bold text-gray-500 text-xs">
                                             {h.code || `AH-${h.id}`}
@@ -303,6 +306,18 @@ export default function AccountHeadsPage() {
                         </tbody>
                     </table>
                 </div>
+                <Pagination
+                    currentPage={tablePg.currentPage}
+                    totalPages={tablePg.totalPages}
+                    onPageChange={tablePg.setCurrentPage}
+                    totalRecords={tablePg.totalRecords}
+                    indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                    indexOfLastRecord={tablePg.indexOfLastRecord}
+                    pageSize={tablePg.pageSize}
+                    onPageSizeChange={tablePg.setPageSize}
+                    label="heads"
+                    className="border-t border-gray-100 px-4 py-3"
+                />
             </div>
 
             {/* Modal */}

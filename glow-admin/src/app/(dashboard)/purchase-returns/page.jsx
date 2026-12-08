@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { Undo2, Plus, Trash2, Boxes, Receipt, ChevronDown, ChevronRight } from "lucide-react";
@@ -78,6 +80,7 @@ export default function PurchaseReturnsPage() {
         Product: `${i.productName}${i.variantLabel ? ` (${i.variantLabel})` : ""}`, Qty: i.quantity, "Unit Cost": i.unitCost, Amount: i.lineTotal,
     })));
 
+    const tablePg = usePagination(returns || []);
     return (
         <ProtectedRoute requiredPermission={["purchase.view", "manage_stock.view"]}>
             <div className="pb-12 text-gray-800">
@@ -115,6 +118,7 @@ export default function PurchaseReturnsPage() {
                     {isLoading ? <LoadingBlock /> : returns.length === 0 ? (
                         <EmptyState icon={Undo2} title="No purchase returns" text="Return damaged, expired or wrong items to the supplier from a received purchase." />
                     ) : (
+                        <>
                         <div className="overflow-x-auto">
                             <table className="w-full">
                                 <thead className="bg-gray-50 border-b border-gray-100">
@@ -131,7 +135,7 @@ export default function PurchaseReturnsPage() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
-                                    {returns.map((r) => (
+                                    {tablePg.currentRecords.map((r) => (
                                         <Fragment key={r.id}>
                                             <tr className="hover:bg-gray-50/70 cursor-pointer" onClick={() => setExpanded((e) => ({ ...e, [r.id]: !e[r.id] }))}>
                                                 <td className={`${td} w-8 text-gray-400`}>{expanded[r.id] ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</td>
@@ -177,6 +181,19 @@ export default function PurchaseReturnsPage() {
                                 </tfoot>
                             </table>
                         </div>
+                        <Pagination
+                            currentPage={tablePg.currentPage}
+                            totalPages={tablePg.totalPages}
+                            onPageChange={tablePg.setCurrentPage}
+                            totalRecords={tablePg.totalRecords}
+                            indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                            indexOfLastRecord={tablePg.indexOfLastRecord}
+                            pageSize={tablePg.pageSize}
+                            onPageSizeChange={tablePg.setPageSize}
+                            label="returns"
+                            className="border-t border-gray-100 px-4 py-3"
+                        />
+                        </>
                     )}
                 </Card>
 

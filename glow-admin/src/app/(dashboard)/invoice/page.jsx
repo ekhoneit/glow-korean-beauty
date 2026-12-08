@@ -5,7 +5,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { Search, Loader2, FileText, Eye, Download, ShoppingCart, TrendingUp, Clock } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useModal } from "@/hooks/useModal";
-import Pagination from "@/components/shared/pagination";
+import Pagination, { DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import { useOrders } from "@/lib/dataFetch";
 import InvoiceDetailsModal from "@/components/modal/InvoiceModal/InvoiceDetailsModal";
 import { clientPDFGenerator, getInvoiceNumber } from "@/lib/invoicePDF";
@@ -18,6 +18,7 @@ const InvoicePage = () => {
     const [searchTerm, setSearchTerm] = useState("");
     const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
     const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const [selectedInvoice, setSelectedInvoice] = useState(null);
     const [downloadingInvoiceId, setDownloadingInvoiceId] = useState(null);
     const [downloadingFormat, setDownloadingFormat] = useState(null);
@@ -36,7 +37,7 @@ const InvoicePage = () => {
         mutate: mutateOrders
     } = useOrders(
         currentPage,
-        RECORDS_PER_PAGE,
+        pageSize,
         searchTerm,
         "",
         paymentStatusFilter
@@ -515,9 +516,11 @@ const InvoicePage = () => {
                     </div>
 
                     {/* Pagination */}
-                    {ordersPagination?.totalPages > 1 && (
+                    {ordersPagination?.totalItems > 0 && (
                         <div className="mt-4">
                             <Pagination
+                                pageSize={pageSize}
+                                onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }}
                                 currentPage={currentPage}
                                 totalPages={ordersPagination.totalPages}
                                 onPageChange={setCurrentPage}

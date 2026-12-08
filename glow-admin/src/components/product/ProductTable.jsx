@@ -4,7 +4,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { Search, Edit, Trash2, Plus, RotateCcw, Eye, Package, Loader2, TrendingUp, Sparkles, X, Barcode } from "lucide-react";
 import { toast } from "react-hot-toast";
 import Swal from "sweetalert2";
-import Pagination from "../shared/pagination";
+import Pagination, { DEFAULT_PAGE_SIZE } from "../shared/pagination";
 import { useModal } from "@/hooks/useModal";
 import { apiClient } from "@/lib/apiClient";
 import { useProducts, useDashboardSummary, useCollections } from "@/lib/dataFetch";
@@ -32,6 +32,7 @@ const ProductTable = () => {
     const [visibilityFilter, setVisibilityFilter] = useState("all");
     const [isTogglingVisibility, setIsTogglingVisibility] = useState(null);
     const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const [selectedItem, setSelectedItem] = useState(null);
     const [selectedBarcodeProduct, setSelectedBarcodeProduct] = useState(null);
     const [selectedDetailProduct, setSelectedDetailProduct] = useState(null);
@@ -67,7 +68,7 @@ const ProductTable = () => {
         mutate
     } = useProducts(
         currentPage,
-        RECORDS_PER_PAGE,
+        pageSize,
         searchTerm,
         filters
     );
@@ -1301,8 +1302,10 @@ const ProductTable = () => {
                 </div>
 
                 {/* Pagination */}
-                {pagination?.totalPages > 1 && (
+                {pagination?.totalItems > 0 && (
                     <Pagination
+                        pageSize={pageSize}
+                        onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }}
                         currentPage={pagination.currentPage}
                         totalPages={pagination.totalPages}
                         onPageChange={setCurrentPage}

@@ -1,47 +1,49 @@
 "use client";
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
+import { DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 
 /**
- * Universal reusable pagination hook
- * @param {Array} allRecords - Array of all items
- * @param {number} recordsPerPage - Items per page
+ * Client-side pagination for a list already in memory.
+ * Rows per page starts at 10 and is changed from the table's rows-per-page dropdown.
+ * @param {Array} allRecords - every row
+ * (the second argument is ignored: every table starts at 10)
  */
-
-export const usePagination = (allRecords = [], recordsPerPage = 1) => {
+export const usePagination = (allRecords = []) => {
     const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSizeState] = useState(DEFAULT_PAGE_SIZE);
 
     const paginationData = useMemo(() => {
         const totalRecords = allRecords.length;
-        const totalPages = Math.ceil(totalRecords / recordsPerPage) || 1;
-
-        // Keep page within valid range
+        const totalPages = Math.ceil(totalRecords / pageSize) || 1;
         const validCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
 
-        if (validCurrentPage !== currentPage && totalPages > 0) {
-            setTimeout(() => setCurrentPage(validCurrentPage), 0);
-        };
-
-        const indexOfLastRecord = validCurrentPage * recordsPerPage;
-        const indexOfFirstRecord = indexOfLastRecord - recordsPerPage;
+        const indexOfLastRecord = validCurrentPage * pageSize;
+        const indexOfFirstRecord = indexOfLastRecord - pageSize;
         const currentRecords = allRecords.slice(indexOfFirstRecord, indexOfLastRecord);
-
-        // Fix: Correct index calculations for display
-        const displayFirstRecord = totalRecords > 0 ? indexOfFirstRecord + 1 : 0;
-        const displayLastRecord = Math.min(indexOfLastRecord, totalRecords);
 
         return {
             totalRecords,
             totalPages,
             currentRecords,
-            indexOfFirstRecord: displayFirstRecord,
-            indexOfLastRecord: displayLastRecord,
-            validCurrentPage
+            indexOfFirstRecord: totalRecords > 0 ? indexOfFirstRecord + 1 : 0,
+            indexOfLastRecord: Math.min(indexOfLastRecord, totalRecords),
+            validCurrentPage,
         };
-    }, [allRecords, currentPage, recordsPerPage]);
+    }, [allRecords, currentPage, pageSize]);
+
+    // keep the page inside range when the list shrinks
+    useEffect(() => {
+        if (paginationData.validCurrentPage !== currentPage) setCurrentPage(paginationData.validCurrentPage);
+    }, [paginationData.validCurrentPage, currentPage]);
 
     const handlePageChange = useCallback((page) => {
-        setCurrentPage(Math.max(1, Math.min(page, Math.ceil(allRecords.length / recordsPerPage) || 1)));
-    }, [allRecords.length, recordsPerPage]);
+        setCurrentPage(Math.max(1, Math.min(page, Math.ceil(allRecords.length / pageSize) || 1)));
+    }, [allRecords.length, pageSize]);
+
+    const setPageSize = useCallback((size) => {
+        setPageSizeState(Math.max(1, Number(size) || DEFAULT_PAGE_SIZE));
+        setCurrentPage(1);
+    }, []);
 
     const resetToFirstPage = useCallback(() => setCurrentPage(1), []);
 
@@ -49,7 +51,8 @@ export const usePagination = (allRecords = [], recordsPerPage = 1) => {
         ...paginationData,
         currentPage: paginationData.validCurrentPage,
         setCurrentPage: handlePageChange,
-        resetToFirstPage
+        resetToFirstPage,
+        pageSize,
+        setPageSize,
     };
 };
-

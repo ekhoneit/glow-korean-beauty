@@ -6,7 +6,7 @@ import { toast } from "react-hot-toast";
 import Swal from "sweetalert2";
 import { useCustomers, useOrders } from "@/lib/dataFetch";
 import { useModal } from "@/hooks/useModal";
-import Pagination from "@/components/shared/pagination";
+import Pagination, { DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import { apiClient } from "@/lib/apiClient";
 import CustomerAddModal from "@/components/modal/CustomerModal/CustomerAddModal";
 import CustomerDetailDrawer from "@/components/modal/CustomerModal/CustomerDetailDrawer";
@@ -25,6 +25,7 @@ const Customers = () => {
     const [signupStartDate, setSignupStartDate] = useState("");
     const [signupEndDate, setSignupEndDate] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const [isTogglingStatus, setIsTogglingStatus] = useState(null);
     const [isDeleting, setIsDeleting] = useState(null);
     const [isExporting, setIsExporting] = useState(false);
@@ -50,7 +51,7 @@ const Customers = () => {
         mutate
     } = useCustomers(
         currentPage,
-        RECORDS_PER_PAGE,
+        pageSize,
         searchTerm,
         statusFilter
     );
@@ -980,8 +981,10 @@ const Customers = () => {
                         </table>
                     </div>
 
-                    {pagination.totalPages > 1 && (
+                    {pagination.totalItems > 0 && (
                         <Pagination
+                            pageSize={pageSize}
+                            onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }}
                             currentPage={pagination.currentPage}
                             totalPages={pagination.totalPages}
                             onPageChange={setCurrentPage}

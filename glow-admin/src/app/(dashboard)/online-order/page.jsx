@@ -998,6 +998,8 @@ const Order = () => {
 
     /** Pagination hook client-side */
     const {
+        pageSize,
+        setPageSize,
         currentRecords,
         currentPage: paginatedPage,
         setCurrentPage: setPaginatedPage,
@@ -1847,7 +1849,7 @@ const Order = () => {
                                     {/* Order Count & Reset Action - 3 cols */}
                                     <div className="lg:col-span-3 flex items-center justify-between sm:justify-end gap-3 min-h-[38px] pt-1 sm:pt-0">
                                         <div className="text-xs text-gray-500 font-medium whitespace-nowrap">
-                                            Showing <strong className="text-gray-800">{displayTotalItems > 0 ? displayIndexOfFirstRecord + 1 : 0}-{Math.min(displayIndexOfLastRecord, displayTotalItems)}</strong> of <strong className="text-gray-800">{displayTotalItems}</strong>
+                                            Showing <strong className="text-gray-800">{displayTotalItems > 0 ? displayIndexOfFirstRecord : 0}-{displayIndexOfLastRecord}</strong> of <strong className="text-gray-800">{displayTotalItems}</strong>
                                         </div>
                                         <button
                                             onClick={resetFilters}
@@ -2676,8 +2678,10 @@ const Order = () => {
                     </div>
 
                     {/* Pagination */}
-                    {displayTotalPages > 1 && (
+                    {displayTotalItems > 0 && (
                         <Pagination
+                            pageSize={pageSize}
+                            onPageSizeChange={(n) => { setPageSize(n); setCurrentPage(1); }}
                             currentPage={currentPage}
                             totalPages={displayTotalPages}
                             onPageChange={setCurrentPage}

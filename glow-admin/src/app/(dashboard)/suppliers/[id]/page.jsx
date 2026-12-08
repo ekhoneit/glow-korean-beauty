@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
@@ -47,6 +49,7 @@ export default function SupplierStatementPage() {
         "Purchase (+)": e.credit || "", "Paid / Returned (-)": e.debit || "", Balance: e.balance,
     }));
 
+    const tablePg = usePagination(data?.entries || []);
     return (
         <ProtectedRoute requiredPermission={["supplier.view", "manage_stock.view"]}>
             <div className="pb-12 text-gray-800">
@@ -110,7 +113,7 @@ export default function SupplierStatementPage() {
                                         {data.entries.length === 0 && (
                                             <tr><td colSpan={8}><EmptyState title="No purchases or payments in this period" /></td></tr>
                                         )}
-                                        {data.entries.map((e) => {
+                                        {tablePg.currentRecords.map((e) => {
                                             const k = KIND[e.kind];
                                             return (
                                                 <tr key={`${e.kind}-${e.id}`} className="hover:bg-gray-50/70">
@@ -143,6 +146,18 @@ export default function SupplierStatementPage() {
                                     </tfoot>
                                 </table>
                             </div>
+                            <Pagination
+                                currentPage={tablePg.currentPage}
+                                totalPages={tablePg.totalPages}
+                                onPageChange={tablePg.setCurrentPage}
+                                totalRecords={tablePg.totalRecords}
+                                indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                                indexOfLastRecord={tablePg.indexOfLastRecord}
+                                pageSize={tablePg.pageSize}
+                                onPageSizeChange={tablePg.setPageSize}
+                                label="entries"
+                                className="border-t border-gray-100 px-4 py-3"
+                            />
                         </Card>
 
                         <SupplierPaymentModal open={payOpen} onClose={() => setPayOpen(false)} suppliers={[s]} supplierId={s.id} onSaved={() => mutate()} />

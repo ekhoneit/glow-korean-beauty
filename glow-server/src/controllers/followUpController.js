@@ -1002,7 +1002,7 @@ exports.getAgentPerformance = async (req, res) => {
 
     const { start = "", end = "", outcome = "all" } = req.query;
     const page = Math.max(1, parseInt(req.query.page) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 20));
+    const limit = Math.min(1000, Math.max(1, parseInt(req.query.limit) || 20));
     // own scope is always the signed-in agent, whatever is asked for
     const agentId = canAll ? (req.query.agentId && req.query.agentId !== "ALL" ? String(req.query.agentId) : null) : req.user.id;
 

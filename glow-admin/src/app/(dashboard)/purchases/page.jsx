@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import { ServerPagination, DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ShoppingBag, Plus, ChevronDown, Eye, Wallet, Undo2, Search, ChevronLeft, ChevronRight, Receipt, AlertCircle, CheckCircle2, Boxes } from "lucide-react";
@@ -25,6 +26,7 @@ function PurchasesInner() {
     const [product, setProduct] = useState(null);
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const [summaryOpen, setSummaryOpen] = useState(false);
     const [detailId, setDetailId] = useState(openId ? Number(openId) : null);
     const [paying, setPaying] = useState(null);
@@ -33,7 +35,7 @@ function PurchasesInner() {
     const canManage = hasPermission(["purchase.manage", "manage_stock.update"]);
 
     const filters = { start: range.start, end: range.end, supplierId, status, productId: product?.productId, search: search.trim() };
-    const { purchases, totals, itemSummary, pagination, isLoading, mutate } = usePurchases({ ...filters, page, limit: 20 });
+    const { purchases, totals, itemSummary, pagination, isLoading, mutate } = usePurchases({ ...filters, page, limit: pageSize });
     const { suppliers, mutate: mutateSuppliers } = useSuppliers();
     const { payments, total: paymentTotal, mutate: mutatePayments } = useSupplierPayments({ start: range.start, end: range.end, supplierId });
 
@@ -210,14 +212,8 @@ function PurchasesInner() {
                         </table>
                     </div>
                 )}
-                {pagination && pagination.pages > 1 && (
-                    <div className="flex items-center justify-between px-5 py-3 border-t border-gray-100 text-xs text-gray-500">
-                        <span>Page {pagination.page} of {pagination.pages} · {pagination.total} purchases</span>
-                        <div className="flex gap-1.5">
-                            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-1.5 border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 cursor-pointer"><ChevronLeft size={15} /></button>
-                            <button type="button" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} className="p-1.5 border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 cursor-pointer"><ChevronRight size={15} /></button>
-                        </div>
-                    </div>
+                {pagination?.total > 0 && (
+                    <ServerPagination page={page} pageSize={pageSize} total={pagination.total} label="purchases" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-100 px-5 py-3" />
                 )}
             </Card>
 

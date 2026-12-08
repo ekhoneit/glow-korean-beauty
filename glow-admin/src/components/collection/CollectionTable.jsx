@@ -66,6 +66,8 @@ const CollectionTable = () => {
 
     /** Pagination Hook */
     const {
+        pageSize,
+        setPageSize,
         currentRecords,
         currentPage,
         setCurrentPage,
@@ -413,9 +415,11 @@ const CollectionTable = () => {
                 </div>
 
                 {/* Pagination */}
-                {totalPages > 1 && (
+                {totalRecords > 0 && (
                     <div className="p-4 border-t border-slate-100">
                         <Pagination
+                            pageSize={pageSize}
+                            onPageSizeChange={setPageSize}
                             currentPage={currentPage}
                             totalPages={totalPages}
                             onPageChange={setCurrentPage}

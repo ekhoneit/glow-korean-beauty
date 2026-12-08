@@ -1,6 +1,8 @@
 "use client";
 
 import PartialPendingAlert from "@/components/shared/PartialPendingAlert";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import { useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
@@ -61,6 +63,7 @@ export default function DeliveryMarginPage() {
         Profit: r.margin ?? "",
     }));
 
+    const tablePg = usePagination(rows);
     return (
         <ProtectedRoute requiredPermission="accounting.view">
             <div className="pb-12 text-gray-800">
@@ -149,6 +152,7 @@ export default function DeliveryMarginPage() {
                     ) : rows.length === 0 ? (
                         <EmptyState icon={Truck} title="No parcels in this period" text="Parcels show here once they are sent to Steadfast or Pathao." />
                     ) : (
+                        <>
                         <div className="overflow-x-auto">
                             <table className="w-full">
                                 <thead className="bg-gray-50 border-b border-gray-100">
@@ -163,7 +167,7 @@ export default function DeliveryMarginPage() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
-                                    {rows.map((r) => {
+                                    {tablePg.currentRecords.map((r) => {
                                         const src = SOURCES[r.chargeSource] || SOURCES.pending;
                                         return (
                                             <tr key={r.id} className="hover:bg-gray-50/70">
@@ -194,6 +198,19 @@ export default function DeliveryMarginPage() {
                                 </tbody>
                             </table>
                         </div>
+                        <Pagination
+                            currentPage={tablePg.currentPage}
+                            totalPages={tablePg.totalPages}
+                            onPageChange={tablePg.setCurrentPage}
+                            totalRecords={tablePg.totalRecords}
+                            indexOfFirstRecord={tablePg.indexOfFirstRecord}
+                            indexOfLastRecord={tablePg.indexOfLastRecord}
+                            pageSize={tablePg.pageSize}
+                            onPageSizeChange={tablePg.setPageSize}
+                            label="parcels"
+                            className="border-t border-gray-100 px-4 py-3"
+                        />
+                        </>
                     )}
                 </Card>
 

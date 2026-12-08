@@ -1,6 +1,8 @@
 "use client";
 
 import { FaWhatsapp } from "react-icons/fa";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import React, { useState, useMemo, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useFollowUps } from "@/hooks/useFollowUps";
@@ -536,6 +538,7 @@ function FollowUpContent() {
     );
   }, [tasks]);
 
+  const tablePg = usePagination(tasks || []);
   return (
     <div className="space-y-5 pb-12">
       {/* Header matching Online Orders style */}
@@ -792,7 +795,7 @@ function FollowUpContent() {
                   </td>
                 </tr>
               ) : (
-                tasks.map((task) => {
+                tablePg.currentRecords.map((task) => {
                   const items = Array.isArray(task.cartItems) ? task.cartItems : [];
                   const isOverdue =
                     task.nextFollowUpAt &&
@@ -947,6 +950,18 @@ function FollowUpContent() {
             </tbody>
           </table>
         </div>
+        <Pagination
+            currentPage={tablePg.currentPage}
+            totalPages={tablePg.totalPages}
+            onPageChange={tablePg.setCurrentPage}
+            totalRecords={tablePg.totalRecords}
+            indexOfFirstRecord={tablePg.indexOfFirstRecord}
+            indexOfLastRecord={tablePg.indexOfLastRecord}
+            pageSize={tablePg.pageSize}
+            onPageSizeChange={tablePg.setPageSize}
+            label="tasks"
+            className="border-t border-gray-100 px-4 py-3"
+        />
       </div>
 
       {/* Agent Workflow Side Drawer */}

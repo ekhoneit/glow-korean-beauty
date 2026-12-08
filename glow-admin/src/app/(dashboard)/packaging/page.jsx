@@ -6,7 +6,11 @@ import toast from "react-hot-toast";
 import {
   Boxes, PackageCheck, PackageOpen, Truck, Send, Search, Printer, FileText,
   Lock, RotateCcw, Phone, MapPin, Clock, CheckSquare, Square, Loader2, Undo2,
+  ChevronDown, Download, Tag, Package,
 } from "lucide-react";
+import Swal from "sweetalert2";
+import Pagination from "@/components/shared/pagination";
+import { usePagination } from "@/hooks/usePagination";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import { usePermission } from "@/context/PermissionProvider";
 import { useOrders } from "@/lib/dataFetch";
@@ -67,6 +71,23 @@ const timeAgo = (d) => {
   return `${Math.floor(h / 24)}d ago`;
 };
 
+// Bulk documents: what each format is called and how its file is named
+const DOC_FORMATS = {
+  standard: { title: "Invoices", file: "Invoices" },
+  label: { title: "Shipping Labels", file: "Shipping-Labels" },
+  pos: { title: "POS Receipts", file: "POS-Receipts" },
+};
+
+// COD the courier collects: what the customer still owes (same as the single dispatch form)
+const codOf = (o) => {
+  if (o.paymentMethod === "COD") {
+    return o.dueAmount !== null && o.dueAmount !== undefined ? Number(o.dueAmount) : Number(o.grandTotal || 0);
+  }
+  return o.dueAmount ? Number(o.dueAmount) : 0;
+};
+
+const COURIER_LABEL = { STEADFAST: "Steadfast", PATHAO: "Pathao" };
+
 const variantLabel = (item) => {
   const v = item.productVariant;
   if (!v) return "";
@@ -92,6 +113,17 @@ function PackagingContent() {
   const [busy, setBusy] = useState(() => new Set());
   const [dispatchOrder, setDispatchOrder] = useState(null);
   const [dispatchCourier, setDispatchCourier] = useState("STEADFAST");
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkWorking, setBulkWorking] = useState(false);
+  const [sending, setSending] = useState(null); // { courier, done, total } while a bulk courier send runs
+  const bulkMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!bulkOpen) return;
+    const close = (e) => { if (bulkMenuRef.current && !bulkMenuRef.current.contains(e.target)) setBulkOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [bulkOpen]);
 
   const { data: serverOrders, isLoading, mutate } = useOrders(1, 10000);
 
@@ -131,6 +163,21 @@ function PackagingContent() {
       // Oldest first for the packing queue (first in, first out)
       .sort((a, b) => new Date(a.orderDate || a.createdAt) - new Date(b.orderDate || b.createdAt));
   }, [orders, activeTab, search]);
+
+  const {
+    currentRecords: pageOrders,
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    totalRecords,
+    indexOfFirstRecord,
+    indexOfLastRecord,
+    pageSize,
+    setPageSize,
+    resetToFirstPage,
+  } = usePagination(tabOrders);
+
+  useEffect(() => { resetToFirstPage(); }, [activeTab, search, resetToFirstPage]);
 
   const switchTab = (value) => {
     setSelected(new Set());
@@ -195,6 +242,116 @@ function PackagingContent() {
       toast.success("Ready to print", { id: t });
     } catch (e) {
       toast.error(e?.message || "Could not generate PDF", { id: t });
+    }
+  };
+
+  // ---------- bulk documents (selected rows, or every row in this tab) ----------
+  const runBulkDocs = async (format, action) => {
+    setBulkOpen(false);
+    const list = selected.size ? tabOrders.filter((o) => selected.has(o.id)) : tabOrders;
+    if (!list.length) {
+      toast.error("No orders in this tab");
+      return;
+    }
+    const f = DOC_FORMATS[format];
+    setBulkWorking(true);
+    const t = toast.loading(`${action === "print" ? "Preparing" : "Generating"} ${list.length} ${f.title}…`);
+    try {
+      const blob = format === "pos"
+        ? await clientPDFGenerator.generateAllPOSReceipts(list)
+        : format === "label"
+          ? await clientPDFGenerator.generateAllShippingLabels(list)
+          : await clientPDFGenerator.generateAllInvoices(list);
+      if (action === "print") {
+        printPDFBlob(blob);
+        toast.success(`Print dialog opened for ${list.length} ${f.title}`, { id: t });
+      } else {
+        const d = new Date();
+        const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        const tab = (STATUS_LABEL[activeTab] || activeTab).replace(/\s+/g, "-");
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${tab}-${f.file}-${list.length}-Orders-${date}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        toast.success(`Downloaded ${list.length} ${f.title} in one PDF`, { id: t });
+      }
+    } catch (e) {
+      toast.error(e?.message || "Could not generate PDF", { id: t });
+    } finally {
+      setBulkWorking(false);
+    }
+  };
+
+  // ---------- bulk send to courier (Ready to Ship only) ----------
+  const sendToCourier = async (courier) => {
+    const name = COURIER_LABEL[courier];
+    const list = tabOrders.filter((o) => selected.has(o.id) && tabOf(o) === "ReadyToShip" && !o.shipment);
+    if (!list.length) {
+      toast.error("Select Ready to Ship orders first");
+      return;
+    }
+    const codTotal = list.reduce((t, o) => t + codOf(o), 0);
+    const ok = await Swal.fire({
+      title: `Send ${list.length} order(s) to ${name}?`,
+      html: `Each parcel is booked with the customer's due amount as COD (৳${codTotal.toLocaleString()} in total).<br/>Orders are sent one by one; any that fail stay in Ready to Ship.`,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: `Send to ${name}`,
+      cancelButtonText: "Cancel",
+    });
+    if (!ok.isConfirmed) return;
+
+    const ids = new Set(list.map((o) => o.id));
+    setBusy((b) => new Set([...b, ...ids]));
+    setSending({ courier, done: 0, total: list.length });
+    const failed = [];
+    let sent = 0;
+    for (const o of list) {
+      const phone = o.shippingAddress?.phoneNumber || o.customer?.phone || "";
+      const address = [o.shippingAddress?.address, o.shippingAddress?.upazila, o.shippingAddress?.district].filter(Boolean).join(", ");
+      if (String(phone).trim().length < 11) {
+        failed.push({ o, reason: "No valid 11-digit mobile number" });
+      } else if (address.trim().length < 5) {
+        failed.push({ o, reason: "Delivery address is incomplete" });
+      } else {
+        try {
+          await apiClient("/api/shipments/create", {
+            method: "POST",
+            body: JSON.stringify({
+              orderId: o.id,
+              courier,
+              deliveryType: courier === "PATHAO" ? 48 : 0,
+              note: "", // the order note is internal and never goes to the courier
+              codAmountOverride: codOf(o),
+              ...(courier === "PATHAO" ? { itemWeight: 0.5 } : {}),
+            }),
+          });
+          sent += 1;
+        } catch (e) {
+          failed.push({ o, reason: e?.message || "Courier rejected the order" });
+        }
+      }
+      setSending((cur) => (cur ? { ...cur, done: cur.done + 1 } : cur));
+    }
+    setSending(null);
+    setBusy((b) => { const n = new Set(b); ids.forEach((id) => n.delete(id)); return n; });
+    setSelected((cur) => { const n = new Set(cur); list.forEach((o) => { if (!failed.some((f) => f.o.id === o.id)) n.delete(o.id); }); return n; });
+    await mutate();
+
+    if (sent) toast.success(`${sent} order(s) sent to ${name} — status will now update automatically`);
+    if (failed.length) {
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      Swal.fire({
+        title: `${failed.length} order(s) not sent`,
+        icon: "warning",
+        html: `<div style="text-align:left;font-size:13px;max-height:260px;overflow:auto">${failed
+          .map((f) => `<div style="padding:4px 0;border-bottom:1px solid #eee"><b>#${esc(f.o.orderNumber)}</b> — ${esc(f.reason)}</div>`)
+          .join("")}</div>`,
+      });
     }
   };
 
@@ -288,6 +445,60 @@ function PackagingContent() {
             />
           </div>
           <p className="text-xs text-slate-500 lg:max-w-xs">{tabInfo?.hint}</p>
+          {canPrint && (
+            <div className="relative shrink-0" ref={bulkMenuRef}>
+              <button
+                type="button"
+                onClick={() => setBulkOpen((v) => !v)}
+                disabled={bulkWorking || tabOrders.length === 0}
+                className={`w-full lg:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-md text-xs font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${selectedOrders.length ? "bg-amber-600 hover:bg-amber-700" : "bg-secound hover:bg-secound-hover"}`}
+              >
+                {bulkWorking ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                {bulkWorking ? "Processing…" : selectedOrders.length ? `Bulk (${selectedOrders.length})` : `Bulk Invoices (${tabOrders.length})`}
+                {!bulkWorking && <ChevronDown className={`w-3.5 h-3.5 transition-transform ${bulkOpen ? "rotate-180" : ""}`} />}
+              </button>
+              {bulkOpen && (
+                <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-2xl border border-slate-200 z-50 py-2 text-xs divide-y divide-slate-100">
+                  <div className="px-3.5 py-2 bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10px] flex items-center justify-between gap-2">
+                    <span>{selectedOrders.length ? `${selectedOrders.length} selected order(s)` : `All ${tabOrders.length} in ${tabInfo?.label}`}</span>
+                    {selectedOrders.length > 0 && (
+                      <button type="button" onClick={() => { setSelected(new Set()); setBulkOpen(false); }} className="text-[10px] text-rose-600 hover:underline cursor-pointer normal-case">
+                        Clear selection
+                      </button>
+                    )}
+                  </div>
+                  {[
+                    { action: "download", head: "Download (combined PDF)", headIcon: Download, headCls: "text-slate-400", rowCls: "hover:bg-slate-100" },
+                    { action: "print", head: "Direct print", headIcon: Printer, headCls: "text-emerald-700", rowCls: "hover:bg-emerald-50" },
+                  ].map(({ action, head, headIcon: HeadIcon, headCls, rowCls }) => (
+                    <div key={action} className={`py-1.5 ${action === "print" ? "bg-emerald-50/20" : ""}`}>
+                      <div className={`px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${headCls}`}>
+                        <HeadIcon className="w-3 h-3" /> {head}
+                      </div>
+                      {[
+                        { format: "standard", icon: FileText, cls: "text-secound", title: "Standard Invoices (A4)", sub: "Full invoice pages with items & totals" },
+                        { format: "label", icon: Tag, cls: "text-amber-600", title: "Shipping Labels", sub: "105×148mm labels with COD & QR" },
+                        { format: "pos", icon: Package, cls: "text-indigo-600", title: "POS Receipts", sub: "80mm thermal receipt slips" },
+                      ].map(({ format, icon: Icon, cls, title, sub }) => (
+                        <button
+                          key={format}
+                          type="button"
+                          onClick={() => runBulkDocs(format, action)}
+                          className={`w-full text-left px-4 py-2 text-slate-700 flex items-center gap-2.5 cursor-pointer ${rowCls}`}
+                        >
+                          {action === "print" ? <Printer className={`w-4 h-4 shrink-0 ${cls}`} /> : <Icon className={`w-4 h-4 shrink-0 ${cls}`} />}
+                          <div>
+                            <p className="font-semibold text-slate-900 text-xs">{action === "print" ? `Print ${title}` : title}</p>
+                            <p className="text-[10px] text-slate-500">{sub}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Bulk bar */}
@@ -304,17 +515,25 @@ function PackagingContent() {
                 <PackageCheck className="w-3.5 h-3.5" /> Mark Ready to Ship
               </button>
             )}
-            {canPrint && (
-              <>
-                <button onClick={() => printDocs(selectedOrders, "invoice")} className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50">
-                  <FileText className="w-3.5 h-3.5" /> Print Invoices
-                </button>
-                <button onClick={() => printDocs(selectedOrders, "label")} className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50">
-                  <Printer className="w-3.5 h-3.5" /> Print Labels
-                </button>
-              </>
+            {canDispatch && activeTab === "ReadyToShip" && (
+              sending ? (
+                <span className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md bg-white border border-slate-300 text-xs font-semibold text-slate-700">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                  Sending to {COURIER_LABEL[sending.courier]} {sending.done}/{sending.total}
+                </span>
+              ) : (
+                <>
+                  <button onClick={() => sendToCourier("STEADFAST")} className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">
+                    <Truck className="w-3.5 h-3.5" /> Send {selectedOrders.length} to Steadfast
+                  </button>
+                  <button onClick={() => sendToCourier("PATHAO")} className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700">
+                    <Send className="w-3.5 h-3.5" /> Send {selectedOrders.length} to Pathao
+                  </button>
+                </>
+              )
             )}
-            <button onClick={() => setSelected(new Set())} className="ml-auto text-xs text-slate-500 hover:text-slate-800">Clear</button>
+            <span className="text-xs text-slate-500">Use Bulk ▾ above for invoices, labels and receipts</span>
+            <button onClick={() => setSelected(new Set())} disabled={Boolean(sending)} className="ml-auto text-xs text-slate-500 hover:text-slate-800 disabled:opacity-40">Clear</button>
           </div>
         )}
 
@@ -333,7 +552,7 @@ function PackagingContent() {
           <div>
             <div className="hidden md:flex items-center gap-3 px-4 py-2 bg-slate-50 border-b border-slate-200 text-[11.5px] font-semibold uppercase tracking-wide text-slate-500">
               {(manualTab || canPrint) && (
-                <button onClick={toggleAll} className="text-slate-500 hover:text-primary" aria-label="Select all">
+                <button onClick={toggleAll} className="text-slate-500 hover:text-primary" aria-label={`Select all ${tabOrders.length} in this tab`} title={`Select all ${tabOrders.length} in this tab`}>
                   {allSelected ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4" />}
                 </button>
               )}
@@ -343,7 +562,7 @@ function PackagingContent() {
               <span className="w-60 text-right">Action</span>
             </div>
             <ul className="divide-y divide-slate-100">
-              {tabOrders.map((o) => {
+              {pageOrders.map((o) => {
                 const st = tabOf(o);
                 const isBusy = busy.has(o.id);
                 const items = o.orderItems || [];
@@ -485,6 +704,18 @@ function PackagingContent() {
                 );
               })}
             </ul>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+              totalRecords={totalRecords}
+              indexOfFirstRecord={indexOfFirstRecord}
+              indexOfLastRecord={indexOfLastRecord}
+              pageSize={pageSize}
+              onPageSizeChange={setPageSize}
+              label="orders"
+              className="border-t border-slate-100 px-4 py-3"
+            />
           </div>
         )}
       </div>

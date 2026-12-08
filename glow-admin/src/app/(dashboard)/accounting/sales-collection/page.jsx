@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { ServerPagination, DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import {
     FileSpreadsheet,
     Search,
@@ -24,6 +25,7 @@ export default function SalesCollectionPage() {
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
     const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
     const {
         orders,
@@ -32,7 +34,7 @@ export default function SalesCollectionPage() {
         isLoading: loading
     } = useSalesCollectionReport({
         page,
-        limit: 20,
+        limit: pageSize,
         search,
         paymentStatus,
         orderStatus,
@@ -365,30 +367,8 @@ export default function SalesCollectionPage() {
                 </div>
 
                 {/* Pagination */}
-                {pagination.totalPages > 1 && (
-                    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 text-xs text-gray-500 bg-gray-50/50">
-                        <span>
-                            Page {pagination.currentPage} of {pagination.totalPages} ({pagination.totalItems} orders)
-                        </span>
-                        <div className="flex items-center gap-1">
-                            <button
-                                type="button"
-                                disabled={pagination.currentPage <= 1}
-                                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                                className="p-1.5 rounded border border-gray-300 hover:bg-white disabled:opacity-40 transition-colors cursor-pointer"
-                            >
-                                <ChevronLeft size={16} />
-                            </button>
-                            <button
-                                type="button"
-                                disabled={pagination.currentPage >= pagination.totalPages}
-                                onClick={() => setPage((p) => p + 1)}
-                                className="p-1.5 rounded border border-gray-300 hover:bg-white disabled:opacity-40 transition-colors cursor-pointer"
-                            >
-                                <ChevronRight size={16} />
-                            </button>
-                        </div>
-                    </div>
+                {pagination.totalItems > 0 && (
+                    <ServerPagination page={page} pageSize={pageSize} total={pagination.totalItems} label="orders" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-200 px-4 py-3" />
                 )}
             </div>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
+import { ServerPagination, DEFAULT_PAGE_SIZE } from "@/components/shared/pagination";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { BookOpenText, ArrowDownRight, ArrowUpRight, Scale, Layers, ChevronLeft, ChevronRight, ShieldCheck, ShieldAlert } from "lucide-react";
@@ -51,6 +52,7 @@ function LedgerInner() {
     const [range, setRange] = useState(initialRange(sp.get("productId") ? "all" : "last_30"));
     const [type, setType] = useState("all");
     const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
     const params = {
         productId: unit?.productId,
@@ -59,7 +61,7 @@ function LedgerInner() {
         end: range.end,
         type,
         page: unit ? undefined : page,
-        limit: unit ? undefined : 50,
+        limit: unit ? undefined : pageSize,
     };
     const { data, isLoading } = useLedger(params);
     const isProduct = data?.mode === "product";
@@ -238,14 +240,8 @@ function LedgerInner() {
                                 </table>
                             </div>
                         )}
-                        {data.pagination.pages > 1 && (
-                            <div className="flex items-center justify-between px-5 py-3 border-t border-gray-100 text-xs text-gray-500">
-                                <span>Page {data.pagination.page} of {data.pagination.pages} · {qty(data.pagination.total)} movements</span>
-                                <div className="flex gap-1.5">
-                                    <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-1.5 border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 cursor-pointer"><ChevronLeft size={15} /></button>
-                                    <button type="button" disabled={page >= data.pagination.pages} onClick={() => setPage((p) => p + 1)} className="p-1.5 border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 cursor-pointer"><ChevronRight size={15} /></button>
-                                </div>
-                            </div>
+                        {data.pagination?.total > 0 && (
+                            <ServerPagination page={page} pageSize={pageSize} total={data.pagination.total} label="movements" onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} className="border-t border-gray-100 px-5 py-3" />
                         )}
                     </Card>
                 </>

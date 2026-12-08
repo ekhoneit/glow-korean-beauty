@@ -43,6 +43,8 @@ const BrandPage = () => {
 
     /** Pagination Hook */
     const {
+        pageSize,
+        setPageSize,
         currentRecords,
         currentPage,
         setCurrentPage,
@@ -398,8 +400,10 @@ const BrandPage = () => {
                         </div>
                     )}
 
-                    {totalPages > 1 && (
+                    {totalRecords > 0 && (
                         <Pagination
+                            pageSize={pageSize}
+                            onPageSizeChange={setPageSize}
                             currentPage={currentPage}
                             totalPages={totalPages}
                             onPageChange={setCurrentPage}
