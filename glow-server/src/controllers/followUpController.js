@@ -893,6 +893,50 @@ const outcomeOf = (d) => {
   return "other";
 };
 
+// What became of a confirmed order: the courier's status when it was booked, else the order's
+const DELIVERY_KEYS = ["delivered", "partial", "returned", "cancelled", "inCourier", "notShipped"];
+function deliveryOf(order) {
+  if (!order) return "notShipped";
+  const sh = order.shipment?.status;
+  if (sh) {
+    if (sh === "Delivered") return "delivered";
+    if (sh === "PartialDelivered") return "partial";
+    if (sh === "Returned") return "returned";
+    if (sh === "Cancelled") return "cancelled";
+    return "inCourier"; // Pending, InReview, Dispatched, InTransit, Hold
+  }
+  const st = order.status;
+  if (st === "Delivered") return "delivered";
+  if (st === "Returned") return "returned";
+  if (["Cancelled", "Lost", "Missing"].includes(st)) return "cancelled";
+  if (["InCourier", "Shipped"].includes(st)) return "inCourier";
+  return "notShipped";
+}
+const emptyDelivery = () => ({ ...Object.fromEntries(DELIVERY_KEYS.map((k) => [k, 0])), deliveredAmount: 0, successRate: null });
+const finishDelivery = (d) => {
+  const finished = d.delivered + d.partial + d.returned;
+  d.successRate = finished ? Math.round(((d.delivered + d.partial) / finished) * 1000) / 10 : null;
+  d.deliveredAmount = Math.round(d.deliveredAmount * 100) / 100;
+  return d;
+};
+
+// taskId -> { status key, order status, courier status, amount } for confirmed tasks
+async function deliveryByTask(taskIds) {
+  const map = new Map();
+  if (!taskIds.length) return map;
+  const tasks = await prisma.followUpTask.findMany({ where: { id: { in: taskIds } }, select: { id: true, orderId: true, convertedOrderId: true } });
+  const orderIds = [...new Set(tasks.map((t) => t.convertedOrderId || t.orderId).filter(Boolean))];
+  const orders = orderIds.length
+    ? await prisma.onlineOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, status: true, grandTotal: true, shipment: { select: { status: true } } } })
+    : [];
+  const byId = new Map(orders.map((o) => [o.id, o]));
+  for (const t of tasks) {
+    const o = byId.get(t.convertedOrderId || t.orderId);
+    map.set(t.id, { key: deliveryOf(o), orderStatus: o?.status || null, courierStatus: o?.shipment?.status || null, amount: Number(o?.grandTotal || 0) });
+  }
+  return map;
+}
+
 const emptyStats = (agentId, agentName) => ({
   agentId, agentName,
   actions: 0, tasks: 0, confirmed: 0, cancelled: 0, notInterested: 0, noAnswer: 0, callBack: 0, other: 0,
@@ -977,7 +1021,18 @@ exports.getAgentPerformance = async (req, res) => {
       if (t.nextFollowUpAt && new Date(t.nextFollowUpAt) < new Date()) row.overdueTasks++;
     }
 
+    const confirmedTaskIds = [...new Set([...byAgent.values()].flatMap((r) => [...r._confirmed.keys()]))];
+    const delivery = await deliveryByTask(confirmedTaskIds);
+
     const agents = [...byAgent.values()].map((row) => {
+      const del = emptyDelivery();
+      for (const taskId of row._confirmed.keys()) {
+        const d = delivery.get(taskId);
+        if (!d) continue;
+        del[d.key]++;
+        if (d.key === "delivered") del.deliveredAmount += d.amount;
+      }
+      finishDelivery(del);
       const confirmedBySource = {};
       let revenue = 0;
       for (const c of row._confirmed.values()) {
@@ -992,6 +1047,7 @@ exports.getAgentPerformance = async (req, res) => {
         confirmed: _confirmed.size,
         cancelled: _cancelled.size,
         confirmedBySource,
+        delivery: del,
         revenue: Math.round(revenue * 100) / 100,
         conversionRate: _tasks.size ? Math.round((_confirmed.size / _tasks.size) * 1000) / 10 : 0,
       };
@@ -1008,6 +1064,12 @@ exports.getAgentPerformance = async (req, res) => {
       confirmedBySource,
     };
     totals.conversionRate = totals.tasks ? Math.round((totals.confirmed / totals.tasks) * 1000) / 10 : 0;
+    const totalDelivery = emptyDelivery();
+    for (const a of agents) {
+      for (const k of DELIVERY_KEYS) totalDelivery[k] += a.delivery[k];
+      totalDelivery.deliveredAmount += a.delivery.deliveredAmount;
+    }
+    totals.delivery = finishDelivery(totalDelivery);
 
     // ---- activity list (what exactly was done), newest first
     const dispositionFilter = {
@@ -1047,11 +1109,14 @@ exports.getAgentPerformance = async (req, res) => {
             : log.amount ?? null,
         note: log.note,
         _source: sourceOf(log),
+        _taskId: log.followUpTaskId,
       });
     }
     const groupList = [...groups.values()];
     const activityTotal = groupList.length;
-    const activity = groupList.slice((page - 1) * limit, page * limit).map((g) => {
+    const pageGroups = groupList.slice((page - 1) * limit, page * limit);
+    const pageDelivery = await deliveryByTask([...new Set(pageGroups.flatMap((g) => g.entries.filter((e) => e.outcome === "confirmed").map((e) => e._taskId)))]);
+    const activity = pageGroups.map((g) => {
       const entries = g.entries.reverse(); // oldest first inside the row
       // the tab the order was in when this agent first worked on it
       const source = entries.map((e) => e._source).find((x) => x !== "UNKNOWN") || "UNKNOWN";
@@ -1062,7 +1127,7 @@ exports.getAgentPerformance = async (req, res) => {
         agentName: g.agentName,
         source,
         task: g.task,
-        entries: entries.map(({ _source, ...e }) => e),
+        entries: entries.map(({ _source, _taskId, ...e }) => (e.outcome === "confirmed" ? { ...e, delivery: pageDelivery.get(_taskId) || null } : e)),
       };
     });
 

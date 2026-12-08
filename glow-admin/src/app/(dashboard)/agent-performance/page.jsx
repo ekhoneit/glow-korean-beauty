@@ -53,6 +53,18 @@ const TONES = {
   amber: { text: "text-amber-600", bg: "bg-amber-50 text-amber-600" },
 };
 
+// What became of the orders the agent confirmed
+const DELIVERY = [
+  { key: "delivered", label: "Delivered", cls: "bg-emerald-100 text-emerald-700 border border-emerald-200" },
+  { key: "partial", label: "Partial Delivered", cls: "bg-lime-100 text-lime-700 border border-lime-200" },
+  { key: "returned", label: "Returned", cls: "bg-red-100 text-red-700 border border-red-200" },
+  { key: "cancelled", label: "Cancelled", cls: "bg-gray-100 text-gray-600 border border-gray-200" },
+  { key: "inCourier", label: "With Courier", cls: "bg-sky-100 text-sky-700 border border-sky-200" },
+  { key: "notShipped", label: "Not Shipped Yet", cls: "bg-amber-100 text-amber-800 border border-amber-200" },
+];
+const deliveryInfo = (key) => DELIVERY.find((d) => d.key === key) || DELIVERY[DELIVERY.length - 1];
+const rateTone = (r) => (r == null ? "text-gray-400" : r >= 90 ? "text-emerald-600" : r >= 75 ? "text-lime-600" : r >= 50 ? "text-amber-600" : "text-red-600");
+
 function SourceChips({ counts, size = "md" }) {
   const entries = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]);
   if (!entries.length) return <span className="text-gray-400">—</span>;
@@ -191,6 +203,29 @@ function AgentPerformance() {
         <SourceChips counts={totals.confirmedBySource} />
       </div>
 
+      {/* What happened to the confirmed orders */}
+      <div className="bg-white rounded-lg border border-gray-200 shadow-2xs px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            Delivery result of confirmed orders{selectedAgent ? ` · ${selectedAgent.agentName}` : ""}
+          </p>
+          <p className="text-xs text-gray-600">
+            Delivery success{" "}
+            <b className={rateTone(totals.delivery?.successRate)}>{totals.delivery?.successRate != null ? `${totals.delivery.successRate}%` : "—"}</b>
+            <span className="text-gray-400"> · </span>
+            Delivered value <b className="text-gray-900">{money(totals.delivery?.deliveredAmount)}</b>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {DELIVERY.map((d) => (
+            <span key={d.key} className={`inline-flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-semibold ${d.cls}`}>
+              {d.label}
+              <span className="font-bold">{totals.delivery?.[d.key] ?? 0}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* Per agent */}
       {scopeAll && (
         <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
@@ -199,7 +234,7 @@ function AgentPerformance() {
             <span className="text-[11px] text-gray-500">Click an agent to see their activity</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1050px] text-left text-xs">
+            <table className="w-full min-w-[1250px] text-left text-xs">
               <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-3 px-4">Agent</th>
@@ -207,6 +242,8 @@ function AgentPerformance() {
                   <th className="py-3 px-4 text-right">Calls</th>
                   <th className="py-3 px-4 text-right">Confirmed</th>
                   <th className="py-3 px-4">Confirmed From</th>
+                  <th className="py-3 px-4 text-right" title="Delivered / Partial / Returned">Delivered · Partial · Returned</th>
+                  <th className="py-3 px-4 text-right">Delivery Success</th>
                   <th className="py-3 px-4 text-right">Cancelled</th>
                   <th className="py-3 px-4 text-right">Not Interested</th>
                   <th className="py-3 px-4 text-right">No Answer</th>
@@ -219,7 +256,7 @@ function AgentPerformance() {
               <tbody className="divide-y divide-gray-100">
                 {agents.length === 0 ? (
                   <tr>
-                    <td colSpan={12} className="py-10 text-center text-gray-400">
+                    <td colSpan={14} className="py-10 text-center text-gray-400">
                       {loading ? "Loading…" : "No agent activity in this period"}
                     </td>
                   </tr>
@@ -242,6 +279,16 @@ function AgentPerformance() {
                         <td className="py-3 px-4 text-right text-gray-700">{a.actions}</td>
                         <td className="py-3 px-4 text-right font-bold text-emerald-600">{a.confirmed}</td>
                         <td className="py-3 px-4"><SourceChips counts={a.confirmedBySource} size="sm" /></td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap tabular-nums" title={`${a.delivery?.inCourier || 0} with courier · ${a.delivery?.notShipped || 0} not shipped · ${a.delivery?.cancelled || 0} cancelled`}>
+                          <span className="font-bold text-emerald-600">{a.delivery?.delivered ?? 0}</span>
+                          <span className="text-gray-300"> · </span>
+                          <span className="font-semibold text-lime-600">{a.delivery?.partial ?? 0}</span>
+                          <span className="text-gray-300"> · </span>
+                          <span className="font-semibold text-red-600">{a.delivery?.returned ?? 0}</span>
+                        </td>
+                        <td className={`py-3 px-4 text-right font-semibold ${rateTone(a.delivery?.successRate)}`}>
+                          {a.delivery?.successRate != null ? `${a.delivery.successRate}%` : "—"}
+                        </td>
                         <td className="py-3 px-4 text-right font-semibold text-red-600">{a.cancelled}</td>
                         <td className="py-3 px-4 text-right text-gray-700">{a.notInterested}</td>
                         <td className="py-3 px-4 text-right text-gray-700">{a.noAnswer}</td>
@@ -337,6 +384,14 @@ function AgentPerformance() {
                           )}
                           <td className={line}>
                             <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${out.badgeClass}`}>{e.disposition}</span>
+                            {e.delivery && (
+                              <span
+                                className={`ml-1 inline-block px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${deliveryInfo(e.delivery.key).cls}`}
+                                title={`Order: ${e.delivery.orderStatus || "—"}${e.delivery.courierStatus ? ` · Courier: ${e.delivery.courierStatus}` : ""}`}
+                              >
+                                → {deliveryInfo(e.delivery.key).label}
+                              </span>
+                            )}
                             <p className="text-[10px] text-gray-400 mt-0.5 whitespace-nowrap">{when(e.createdAt)}</p>
                           </td>
                           <td className={`${line} text-right font-semibold text-gray-900 whitespace-nowrap`}>
