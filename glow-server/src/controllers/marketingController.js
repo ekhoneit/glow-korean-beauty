@@ -13,7 +13,9 @@
  *   Delivery profit  delivery charge the customer pays - what the courier billed
  *                    (only parcels whose charge the courier has reported)
  *   Profit           sales + delivery profit - ad cost - product cost
- *   With cancel %    profit x (100 - cancel ratio)%   (same as the team's sheet)
+ *   Order margin     sales + delivery profit - product cost (what the orders themselves earn)
+ *   With cancel %    order margin x (100 - cancel ratio)% - ad cost
+ *                    (cancelled / returned orders earn nothing, but the ad money is spent anyway)
  *
  * Permissions:
  *   marketing.ad_spend_create  enter spend; sees and edits only own entries, no money results
@@ -252,7 +254,8 @@ function finish(row, cancelRatio) {
     for (const k of ["usd", "adBdt", "sales", "productCost", "deliveryCharged", "courierCharge", "deliveryProfit"]) r[k] = round2(r[k]);
     r.totalCost = round2(r.adBdt + r.productCost);
     r.profit = round2(r.sales + r.deliveryProfit - r.totalCost);
-    r.profitAfterCancel = round2(r.profit * (1 - cancelRatio / 100));
+    r.orderMargin = round2(r.sales + r.deliveryProfit - r.productCost);
+    r.profitAfterCancel = round2(r.orderMargin * (1 - cancelRatio / 100) - r.adBdt);
     r.confirmRate = r.leads ? round2((r.confirmed / r.leads) * 100) : 0;
     r.perLeadUsd = r.leads ? round2(r.usd / r.leads) : null;
     r.perConfirmUsd = r.confirmed ? round2(r.usd / r.confirmed) : null;

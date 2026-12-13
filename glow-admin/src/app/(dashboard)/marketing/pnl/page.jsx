@@ -344,7 +344,7 @@ export default function AdsPnlPage() {
                                 <b> Ad cost</b> is each entry&apos;s dollars × its dollar rate; weekly and monthly entries are spread evenly over their days.
                                 <b> Product cost</b> is units × the landed cost price from Inventory (purchase price with carriage).
                                 <b> Sales</b> is the product price of confirmed orders after their discount. <b>Delivery profit</b> is the delivery charge minus what the courier billed, for parcels the courier has reported.
-                                <b> Profit</b> = sales + delivery profit − ad cost − product cost; with the cancel ratio it is profit × (100 − ratio)%.
+                                <b> Profit</b> = sales + delivery profit − ad cost − product cost. <b>With the cancel ratio</b>, only the orders&apos; own earnings (sales + delivery profit − product cost) shrink by the ratio; the ad cost stays in full, because ad money spent on cancelled orders does not come back.
                             </p>
                         </div>
                     </>
