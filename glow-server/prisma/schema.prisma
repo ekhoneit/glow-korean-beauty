@@ -226,6 +226,8 @@ model Product {
   landingOrderBumps LandingPage[]       @relation("LandingOrderBumpProduct")
   heroSliders       HeroSlider[]
 
+  adSpends                   AdSpend[]
+
   @@index([productName])
   @@index([sku])
   @@index([status, createdAt])
@@ -1835,4 +1837,31 @@ model EmployeeSaleItem {
   @@index([employeeSaleId])
   @@index([productId, productVariantId])
   @@map("EmployeeSaleItems")
+}
+
+// Ad spend a marketer enters per product (Marketing -> Ad Spend Entry). Feeds the Ads P&L.
+// A weekly / monthly entry is spread evenly over its days.
+model AdSpend {
+  id              Int      @id @default(autoincrement())
+  entryNo         String   @unique // ADS-00001
+  productId       Int
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  period          String   @default("DAILY") // DAILY | WEEKLY | MONTHLY
+  startDate       DateTime @db.Date // Bangladesh calendar day
+  endDate         DateTime @db.Date
+  platform        String   @default("Facebook")
+  usdAmount       Decimal  @db.Decimal(12, 2)
+  usdRate         Decimal  @db.Decimal(10, 2) // BDT for 1 USD
+  bdtAmount       Decimal  @db.Decimal(12, 2)
+  note            String?
+  createdBy       String
+  createdByAuthId String?
+  updatedBy       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([productId, startDate, endDate])
+  @@index([startDate, endDate])
+  @@index([createdByAuthId])
+  @@map("AdSpends")
 }

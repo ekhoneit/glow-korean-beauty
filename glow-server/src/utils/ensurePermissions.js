@@ -26,6 +26,8 @@ const INHERIT_FROM = {
 
 const ROLE_PERMISSIONS = {
     packaging_staff: ['packaging.view', 'packaging.update_status', 'packaging.dispatch', 'packaging.print'],
+    // enters ad spend only; never sees sales, cost or profit
+    marketer: ['marketing.ad_spend_create'],
 };
 
 async function ensurePermissions() {

@@ -1,0 +1,417 @@
+/**
+ * Ads P&L (Marketing).
+ *
+ * A marketer enters the dollars spent on ads per product (daily by default, or a whole
+ * week / month that is spread evenly over its days). The P&L puts that next to what the
+ * store's own data says for the same days and products:
+ *
+ *   Leads            orders placed for the product (any status except Trash)
+ *   Confirmed        orders the team confirmed (Confirmed and every later stage)
+ *   Ad cost (BDT)    USD x the dollar rate of each entry
+ *   Product cost     units x landed cost price (purchase cost incl. carriage, from Inventory)
+ *   Sales            product price of confirmed orders, after their order discount share
+ *   Delivery profit  delivery charge the customer pays - what the courier billed
+ *                    (only parcels whose charge the courier has reported)
+ *   Profit           sales + delivery profit - ad cost - product cost
+ *   With cancel %    profit x (100 - cancel ratio)%   (same as the team's sheet)
+ *
+ * Permissions:
+ *   marketing.ad_spend_create  enter spend; sees and edits only own entries, no money results
+ *   marketing.ad_spend_manage  sees, edits and deletes every entry
+ *   marketing.pnl_view         the full P&L dashboard
+ */
+const prisma = require("../utils/db");
+const { helpers } = require("./inventoryController");
+
+const { nextNo, round2, num, int, fail, handle, bdStart, bdEnd, bdToday } = helpers;
+
+const PERIODS = ["DAILY", "WEEKLY", "MONTHLY"];
+const PLATFORMS = ["Facebook", "Instagram", "TikTok", "Google", "YouTube", "Other"];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY = 86400000;
+const DEFAULT_RATE = 125;
+
+// statuses that mean the order was confirmed by the team (or got further)
+const CONFIRMED = new Set(["Confirmed", "Processing", "ReadyToShip", "InCourier", "ShipLater", "Hold", "PreOrder", "Shipped", "Delivered", "Returned", "Missing", "Lost"]);
+const isConfirmed = (o) => CONFIRMED.has(o.status) || (o.status === "Cancelled" && Boolean(o.shipment));
+
+// ---- dates: entries are Bangladesh calendar days stored as UTC midnight (@db.Date)
+const asDate = (d) => new Date(`${d}T00:00:00.000Z`);
+const dayStr = (date) => new Date(date).toISOString().slice(0, 10);
+const addDays = (d, n) => dayStr(asDate(d).getTime() + n * DAY);
+const daysBetween = (a, b) => Math.round((asDate(b) - asDate(a)) / DAY) + 1;
+const bdDayOf = (date) => new Date(new Date(date).getTime() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+const monthEnd = (d) => {
+    const [y, m] = d.split("-").map(Number);
+    return dayStr(Date.UTC(y, m, 0));
+};
+
+/** start / end of an entry from its period and chosen date */
+function periodRange(period, date) {
+    if (!DATE_RE.test(date || "")) fail(400, "Choose a date");
+    if (period === "WEEKLY") return { start: date, end: addDays(date, 6) };
+    if (period === "MONTHLY") {
+        const start = `${date.slice(0, 7)}-01`;
+        return { start, end: monthEnd(start) };
+    }
+    return { start: date, end: date };
+}
+
+async function whoIs(req) {
+    const admin = await prisma.adminUser.findFirst({
+        where: { authId: req.user?.id || "__none__" },
+        select: { name: true, email: true, role: { select: { permissions: { select: { permission: { select: { slug: true } } } } } } },
+    });
+    const perms = new Set((admin?.role?.permissions || []).map((p) => p.permission.slug));
+    return { name: admin?.name || req.user?.name || req.user?.email || "Admin", perms };
+}
+const seesAll = (perms) => perms.has("marketing.ad_spend_manage") || perms.has("marketing.pnl_view");
+
+const firstImage = (images) => {
+    const list = Array.isArray(images) ? images : [];
+    const f = list[0];
+    if (!f) return null;
+    return typeof f === "string" ? f : f.url || f.secure_url || null;
+};
+
+const entryOut = (e) => ({
+    id: e.id,
+    entryNo: e.entryNo,
+    productId: e.productId,
+    productName: e.product?.productName || "",
+    productImage: firstImage(e.product?.images),
+    period: e.period,
+    startDate: dayStr(e.startDate),
+    endDate: dayStr(e.endDate),
+    days: daysBetween(dayStr(e.startDate), dayStr(e.endDate)),
+    platform: e.platform,
+    usdAmount: num(e.usdAmount),
+    usdRate: num(e.usdRate),
+    bdtAmount: num(e.bdtAmount),
+    note: e.note || "",
+    createdBy: e.createdBy,
+    updatedBy: e.updatedBy || null,
+    createdAt: e.createdAt,
+    updatedAt: e.updatedAt,
+    mine: undefined,
+});
+
+// ------------------------------------------------------------------ products for the picker
+const listProducts = async (req, res) => {
+    try {
+        const search = String(req.query.search || "").trim();
+        const products = await prisma.product.findMany({
+            where: search ? { OR: [{ productName: { contains: search, mode: "insensitive" } }, { sku: { contains: search, mode: "insensitive" } }] } : {},
+            select: { id: true, productName: true, sku: true, images: true, status: true },
+            orderBy: [{ status: "desc" }, { productName: "asc" }],
+            take: 500,
+        });
+        return res.json({ success: true, data: products.map((p) => ({ id: p.id, productName: p.productName, sku: p.sku || "", image: firstImage(p.images), active: p.status })) });
+    } catch (err) {
+        return handle(res, err, "marketing products");
+    }
+};
+
+// ------------------------------------------------------------------ entries
+const listEntries = async (req, res) => {
+    try {
+        const me = await whoIs(req);
+        const all = seesAll(me.perms);
+        const start = DATE_RE.test(req.query.start || "") ? req.query.start : null;
+        const end = DATE_RE.test(req.query.end || "") ? req.query.end : null;
+        const productId = int(req.query.productId);
+        const where = {
+            ...(all ? {} : { createdByAuthId: req.user?.id || "__none__" }),
+            ...(productId ? { productId } : {}),
+            ...(start ? { endDate: { gte: asDate(start) } } : {}),
+            ...(end ? { startDate: { lte: asDate(end) } } : {}),
+        };
+        const [rows, last] = await Promise.all([
+            prisma.adSpend.findMany({
+                where,
+                include: { product: { select: { productName: true, images: true } } },
+                orderBy: [{ startDate: "desc" }, { id: "desc" }],
+                take: 2000,
+            }),
+            prisma.adSpend.findFirst({ orderBy: { id: "desc" }, select: { usdRate: true } }),
+        ]);
+        const data = rows.map((e) => ({ ...entryOut(e), mine: e.createdByAuthId === req.user?.id }));
+        return res.json({
+            success: true,
+            data,
+            totals: { entries: data.length, usd: round2(data.reduce((t, e) => t + e.usdAmount, 0)), bdt: round2(data.reduce((t, e) => t + e.bdtAmount, 0)) },
+            meta: { seesAll: all, lastRate: last ? num(last.usdRate) : DEFAULT_RATE, today: bdToday(), periods: PERIODS, platforms: PLATFORMS },
+        });
+    } catch (err) {
+        return handle(res, err, "ad spend list");
+    }
+};
+
+/** Read and check the body of a create / update */
+async function readEntry(body, ignoreId) {
+    const productId = int(body.productId);
+    if (!productId) fail(400, "Choose a product");
+    const product = await prisma.product.findUnique({ where: { id: productId }, select: { id: true } });
+    if (!product) fail(400, "That product does not exist");
+
+    const period = PERIODS.includes(body.period) ? body.period : "DAILY";
+    const { start, end } = periodRange(period, String(body.date || ""));
+    if (start > bdToday()) fail(400, "The date can not be in the future");
+
+    const platform = PLATFORMS.includes(body.platform) ? body.platform : "Facebook";
+    const usdAmount = round2(num(body.usdAmount));
+    if (!(usdAmount > 0)) fail(400, "Enter the dollar amount spent (more than 0)");
+    if (usdAmount > 1000000) fail(400, "That dollar amount is too large");
+    const usdRate = round2(num(body.usdRate));
+    if (!(usdRate > 0) || usdRate > 1000) fail(400, "Enter the dollar rate in taka (for example 125)");
+
+    // one entry per product, platform and day: a second one would count the money twice
+    const clash = await prisma.adSpend.findFirst({
+        where: {
+            productId, platform,
+            startDate: { lte: asDate(end) },
+            endDate: { gte: asDate(start) },
+            ...(ignoreId ? { id: { not: ignoreId } } : {}),
+        },
+        select: { entryNo: true, startDate: true, endDate: true, createdBy: true },
+    });
+    if (clash) {
+        const s = dayStr(clash.startDate);
+        const e = dayStr(clash.endDate);
+        fail(409, `${platform} spend for this product is already entered for ${s === e ? s : `${s} to ${e}`} (${clash.entryNo} by ${clash.createdBy}). Edit that entry instead.`);
+    }
+
+    return {
+        productId, period, platform, usdAmount, usdRate,
+        bdtAmount: round2(usdAmount * usdRate),
+        startDate: asDate(start), endDate: asDate(end),
+        note: String(body.note || "").trim().slice(0, 300) || null,
+    };
+}
+
+const createEntry = async (req, res) => {
+    try {
+        const me = await whoIs(req);
+        const data = await readEntry(req.body || {});
+        const entry = await prisma.$transaction(async (tx) => tx.adSpend.create({
+            data: { ...data, entryNo: await nextNo(tx, "ADS"), createdBy: me.name, createdByAuthId: req.user?.id || null },
+            include: { product: { select: { productName: true, images: true } } },
+        }));
+        return res.status(201).json({ success: true, message: "Ad spend saved", data: { ...entryOut(entry), mine: true } });
+    } catch (err) {
+        return handle(res, err, "ad spend create");
+    }
+};
+
+async function editable(req, id) {
+    const me = await whoIs(req);
+    const entry = await prisma.adSpend.findUnique({ where: { id } });
+    if (!entry) fail(404, "Entry not found");
+    const own = entry.createdByAuthId && entry.createdByAuthId === req.user?.id;
+    if (!own && !me.perms.has("marketing.ad_spend_manage")) fail(403, "You can change only the entries you made");
+    return { me, entry };
+}
+
+const updateEntry = async (req, res) => {
+    try {
+        const id = int(req.params.id);
+        const { me } = await editable(req, id);
+        const data = await readEntry(req.body || {}, id);
+        const entry = await prisma.adSpend.update({
+            where: { id },
+            data: { ...data, updatedBy: me.name },
+            include: { product: { select: { productName: true, images: true } } },
+        });
+        return res.json({ success: true, message: "Ad spend updated", data: { ...entryOut(entry), mine: entry.createdByAuthId === req.user?.id } });
+    } catch (err) {
+        return handle(res, err, "ad spend update");
+    }
+};
+
+const deleteEntry = async (req, res) => {
+    try {
+        const id = int(req.params.id);
+        await editable(req, id);
+        await prisma.adSpend.delete({ where: { id } });
+        return res.json({ success: true, message: "Entry deleted" });
+    } catch (err) {
+        return handle(res, err, "ad spend delete");
+    }
+};
+
+// ------------------------------------------------------------------ P&L
+const blank = () => ({
+    usd: 0, adBdt: 0, leads: 0, confirmed: 0, units: 0, sales: 0, productCost: 0,
+    deliveryCharged: 0, courierCharge: 0, deliveryProfit: 0, deliveryKnown: 0, deliveryPending: 0,
+    delivered: 0, returned: 0,
+});
+const add = (a, b) => { for (const k of Object.keys(a)) a[k] += b[k] || 0; };
+
+function finish(row, cancelRatio) {
+    const r = { ...row };
+    for (const k of ["usd", "adBdt", "sales", "productCost", "deliveryCharged", "courierCharge", "deliveryProfit"]) r[k] = round2(r[k]);
+    r.totalCost = round2(r.adBdt + r.productCost);
+    r.profit = round2(r.sales + r.deliveryProfit - r.totalCost);
+    r.profitAfterCancel = round2(r.profit * (1 - cancelRatio / 100));
+    r.confirmRate = r.leads ? round2((r.confirmed / r.leads) * 100) : 0;
+    r.perLeadUsd = r.leads ? round2(r.usd / r.leads) : null;
+    r.perConfirmUsd = r.confirmed ? round2(r.usd / r.confirmed) : null;
+    r.perOrderProfit = r.confirmed ? round2(r.profit / r.confirmed) : null;
+    r.perOrderProfitAfterCancel = r.confirmed ? round2(r.profitAfterCancel / r.confirmed) : null;
+    r.roas = r.adBdt ? round2(r.sales / r.adBdt) : null;
+    r.returnRate = r.delivered + r.returned ? round2((r.returned / (r.delivered + r.returned)) * 100) : null;
+    return r;
+}
+
+const getPnl = async (req, res) => {
+    try {
+        const today = bdToday();
+        const end = DATE_RE.test(req.query.end || "") ? req.query.end : today;
+        const start = DATE_RE.test(req.query.start || "") ? req.query.start : addDays(end, -6);
+        if (start > end) fail(400, "The start date is after the end date");
+        if (daysBetween(start, end) > 366) fail(400, "Choose at most one year");
+        const askedRatio = num(req.query.cancelRatio ?? 15);
+        const cancelRatio = Number.isFinite(askedRatio) ? Math.min(100, Math.max(0, askedRatio)) : 15;
+        const onlyProduct = int(req.query.productId);
+
+        // ---- ad spend, spread over its days, inside the range
+        const spends = await prisma.adSpend.findMany({
+            where: {
+                startDate: { lte: asDate(end) },
+                endDate: { gte: asDate(start) },
+                ...(onlyProduct ? { productId: onlyProduct } : {}),
+            },
+            include: { product: { select: { productName: true, images: true, sku: true } } },
+        });
+
+        const days = [];
+        for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
+        const byDay = new Map(days.map((d) => [d, blank()]));
+        const byProduct = new Map();
+        const productInfo = new Map();
+        const rowOf = (pid) => {
+            if (!byProduct.has(pid)) byProduct.set(pid, blank());
+            return byProduct.get(pid);
+        };
+        const platforms = new Map();
+
+        for (const s of spends) {
+            const s0 = dayStr(s.startDate);
+            const s1 = dayStr(s.endDate);
+            const n = daysBetween(s0, s1);
+            const from = s0 > start ? s0 : start;
+            const to = s1 < end ? s1 : end;
+            const inside = daysBetween(from, to);
+            const usd = (num(s.usdAmount) / n) * inside;
+            const bdt = (num(s.bdtAmount) / n) * inside;
+            productInfo.set(s.productId, { name: s.product?.productName || `#${s.productId}`, sku: s.product?.sku || "", image: firstImage(s.product?.images) });
+            const p = rowOf(s.productId);
+            p.usd += usd;
+            p.adBdt += bdt;
+            platforms.set(s.platform, round2((platforms.get(s.platform) || 0) + bdt));
+            for (let d = from; d <= to; d = addDays(d, 1)) {
+                const day = byDay.get(d);
+                day.usd += num(s.usdAmount) / n;
+                day.adBdt += num(s.bdtAmount) / n;
+            }
+        }
+
+        const productIds = [...byProduct.keys()];
+        let orders = [];
+        if (productIds.length) {
+            orders = await prisma.onlineOrder.findMany({
+                where: {
+                    orderDate: { gte: bdStart(start), lte: bdEnd(end) },
+                    status: { not: "Trash" },
+                    orderItems: { some: { productId: { in: productIds } } },
+                },
+                select: {
+                    id: true, orderDate: true, status: true, discount: true, voucher_promo: true, shippingCost: true,
+                    shipment: { select: { courierCharge: true, metadata: true } },
+                    orderItems: {
+                        select: {
+                            productId: true, quantity: true, lineTotal: true,
+                            product: { select: { costPrice: true } },
+                            productVariant: { select: { costPrice: true } },
+                        },
+                    },
+                },
+            });
+        }
+
+        const scope = new Set(productIds);
+        for (const o of orders) {
+            const day = byDay.get(bdDayOf(o.orderDate));
+            const confirmed = isConfirmed(o);
+            const items = o.orderItems || [];
+            const itemsValue = items.reduce((t, i) => t + num(i.lineTotal), 0);
+            const orderDiscount = num(o.discount) + num(o.voucher_promo);
+            const shipping = num(o.shippingCost);
+            const info = o.shipment?.metadata?.chargeInfo || null;
+            const charge = o.shipment && o.shipment.courierCharge !== null && ["courier", "manual", "booking"].includes(info?.source)
+                ? num(o.shipment.courierCharge) : null;
+            const delivered = o.status === "Delivered";
+            const returned = o.status === "Returned" || (o.status === "Cancelled" && Boolean(o.shipment));
+
+            // the order's value per advertised product (an order can hold more than one)
+            const perProduct = new Map();
+            for (const i of items) {
+                if (!scope.has(i.productId)) continue;
+                const cur = perProduct.get(i.productId) || { value: 0, qty: 0, cost: 0 };
+                const unitCost = num(i.productVariant?.costPrice) || num(i.product?.costPrice);
+                cur.value += num(i.lineTotal);
+                cur.qty += int(i.quantity) || 0;
+                cur.cost += unitCost * (int(i.quantity) || 0);
+                perProduct.set(i.productId, cur);
+            }
+
+            for (const [pid, v] of perProduct) {
+                const share = itemsValue > 0 ? v.value / itemsValue : 1 / Math.max(1, perProduct.size);
+                const add1 = blank();
+                add1.leads = 1;
+                if (confirmed) {
+                    add1.confirmed = 1;
+                    add1.units = v.qty;
+                    add1.sales = v.value - orderDiscount * share;
+                    add1.productCost = v.cost;
+                    add1.deliveryCharged = shipping * share;
+                    if (charge !== null) {
+                        add1.courierCharge = charge * share;
+                        add1.deliveryProfit = (shipping - charge) * share;
+                        add1.deliveryKnown = 1;
+                    } else {
+                        add1.deliveryPending = 1;
+                    }
+                    if (delivered) add1.delivered = 1;
+                    if (returned) add1.returned = 1;
+                }
+                add(rowOf(pid), add1);
+                if (day) add(day, add1);
+            }
+        }
+
+        const products = [...byProduct.entries()]
+            .map(([pid, row]) => ({ productId: pid, ...(productInfo.get(pid) || { name: `#${pid}` }), ...finish(row, cancelRatio) }))
+            .sort((a, b) => b.adBdt - a.adBdt);
+        const totalRow = blank();
+        for (const r of byProduct.values()) add(totalRow, r);
+        const series = days.map((d) => ({ date: d, ...finish(byDay.get(d), cancelRatio) }));
+
+        return res.json({
+            success: true,
+            data: {
+                range: { start, end, days: days.length },
+                cancelRatio,
+                totals: finish(totalRow, cancelRatio),
+                products,
+                series,
+                platforms: [...platforms.entries()].map(([name, bdt]) => ({ name, bdt })).sort((a, b) => b.bdt - a.bdt),
+                entries: spends.length,
+            },
+        });
+    } catch (err) {
+        return handle(res, err, "ads pnl");
+    }
+};
+
+module.exports = { listProducts, listEntries, createEntry, updateEntry, deleteEntry, getPnl, _test: { periodRange, isConfirmed, finish, bdDayOf } };

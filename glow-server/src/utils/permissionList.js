@@ -126,6 +126,10 @@ const ALL_PERMISSIONS = [
     { module: "accounting", action: "fund_view", slug: "accounting.fund_view" },
     { module: "accounting", action: "fund_create", slug: "accounting.fund_create" },
     { module: "accounting", action: "fund_cancel", slug: "accounting.fund_cancel" },
+    // Ads P&L: a marketer only enters spend; the money results need pnl_view
+    { module: "marketing", action: "ad_spend_create", slug: "marketing.ad_spend_create" },
+    { module: "marketing", action: "ad_spend_manage", slug: "marketing.ad_spend_manage" },
+    { module: "marketing", action: "pnl_view", slug: "marketing.pnl_view" },
     { module: "collection", action: "view", slug: "collection.view" },
     { module: "collection", action: "create", slug: "collection.create" },
     { module: "collection", action: "update", slug: "collection.update" },

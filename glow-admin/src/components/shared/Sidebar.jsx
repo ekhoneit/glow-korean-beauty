@@ -51,6 +51,7 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Undo2,
+  Megaphone,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -162,6 +163,16 @@ const NAVIGATION_ITEMS = [
   },
 
   // ----- MARKETING -----
+  {
+    id: "ads-pnl",
+    name: "Ads & Profit",
+    icon: Megaphone,
+    section: "Marketing",
+    subItems: [
+      { name: "Ad Spend Entry", href: "/marketing/ad-spend", icon: PenLine, permission: ["marketing.ad_spend_create", "marketing.ad_spend_manage"] },
+      { name: "Ads P&L Dashboard", href: "/marketing/pnl", icon: TrendingUp, permission: "marketing.pnl_view" },
+    ]
+  },
   {
     id: "marketing",
     name: "Promotions",
