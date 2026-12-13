@@ -8,12 +8,14 @@ import {
     ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
     PieChart, Pie, Cell, BarChart, Bar, ReferenceLine,
 } from "recharts";
-import { TrendingUp, TrendingDown, Megaphone, Users, ShoppingBag, Wallet, Target, Percent, Info, Plus, Package } from "lucide-react";
+import { TrendingUp, TrendingDown, Megaphone, Users, ShoppingBag, Wallet, Target, Percent, Info, Plus, Package, FileSpreadsheet, Loader2 } from "lucide-react";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import { usePermission } from "@/context/PermissionProvider";
 import { fetcher } from "@/utils/authHeader";
 import { query, rangeLabel } from "@/lib/inventory";
-import ExportButtons from "@/components/accounting/ExportButtons";
+import toast from "react-hot-toast";
+import { downloadAdsPnlExcel } from "@/lib/adsPnlExcel";
+import { useStoreSetting } from "@/hooks/useStoreSetting";
 import Pagination from "@/components/shared/pagination";
 import { usePagination } from "@/hooks/usePagination";
 import { PageHeader, Card, DateRangePicker, initialRange, LoadingBlock, EmptyState, btn, input, label } from "@/components/inventory/InventoryUI";
@@ -87,6 +89,7 @@ function ChartTip({ active, payload, label: l, money = true }) {
 
 export default function AdsPnlPage() {
     const { hasPermission } = usePermission();
+    const { settings: storeSettings } = useStoreSetting();
     const [range, setRange] = useState(initialRange("last_7"));
     const [productId, setProductId] = useState("");
     // 0 by default: a cancel / return ratio is applied only when someone enters one
@@ -115,26 +118,20 @@ export default function AdsPnlPage() {
     const platformPie = (pnl?.platforms || []).map((p) => ({ name: p.name, value: p.bdt, fill: PLATFORM_COLORS[p.name] || PLATFORM_COLORS.Other }));
     const bars = products.map((p) => ({ name: p.name.length > 26 ? `${p.name.slice(0, 25)}…` : p.name, full: p.name, profit: p.profitAfterCancel }));
 
-    const exportColumns = [
-        { label: "Product", key: "name" },
-        { label: "Fresh Leads", key: "leads" },
-        { label: "Order Confirm", key: "confirmed" },
-        { label: "Lead to Confirm %", accessor: (r) => r.confirmRate },
-        { label: "Per Lead Cost (USD)", accessor: (r) => r.perLeadUsd ?? "" },
-        { label: "Per Confirm Cost (USD)", accessor: (r) => r.perConfirmUsd ?? "" },
-        { label: "USD Cost", key: "usd" },
-        { label: "USD Cost (BDT)", key: "adBdt" },
-        { label: "Product Cost (BDT)", key: "productCost" },
-        { label: "Total Cost (BDT)", key: "totalCost" },
-        { label: "Sales (BDT)", key: "sales" },
-        { label: "Delivery Charge Profit (BDT)", key: "deliveryProfit" },
-        { label: "Profit or Loss (BDT)", key: "profit" },
-        { label: `Return Courier Charge at ${cancelRatio}% (BDT)`, key: "returnLoss" },
-        { label: `Profit with Cancel Ratio ${cancelRatio}% (BDT)`, key: "profitAfterCancel" },
-        { label: "Per Order Profit (BDT)", accessor: (r) => r.perOrderProfit ?? "" },
-        { label: "Per Order Profit with Cancel Ratio (BDT)", accessor: (r) => r.perOrderProfitAfterCancel ?? "" },
-    ];
-    const exportData = products.length ? [...products, { ...t, name: "TOTAL" }] : [];
+    const [exporting, setExporting] = useState(false);
+    const exportExcel = async () => {
+        if (!pnl || !products.length) return toast.error("Nothing to export for this period");
+        try {
+            setExporting(true);
+            await downloadAdsPnlExcel({ storeName: storeSettings?.siteTitle || "Glow Korean Beauty", pnl, cancelRatio, rangeText: rangeLabel(range) });
+            toast.success("Excel downloaded");
+        } catch (e) {
+            console.error(e);
+            toast.error("Could not make the Excel file");
+        } finally {
+            setExporting(false);
+        }
+    };
 
     const profitUp = (t.profitAfterCancel || 0) >= 0;
 
@@ -142,7 +139,9 @@ export default function AdsPnlPage() {
         <ProtectedRoute requiredPermission="marketing.pnl_view">
             <div className="pb-14 text-gray-800">
                 <PageHeader icon={TrendingUp} title="Ads Profit & Loss" subtitle="What each taka spent on ads brought back — leads, confirmed orders, cost and profit per product">
-                    <ExportButtons data={exportData} columns={exportColumns} fileName="ads-profit-and-loss" sheetName="Ads P&L" showPrint={false} />
+                    <button type="button" onClick={exportExcel} disabled={exporting || !products.length} className={`${btn.outline} disabled:opacity-50`}>
+                        {exporting ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} />} Export Excel
+                    </button>
                     {hasPermission(["marketing.ad_spend_create", "marketing.ad_spend_manage"]) && (
                         <Link href="/marketing/ad-spend" className={btn.primary}><Plus size={14} /> Add ad spend</Link>
                     )}
