@@ -280,8 +280,8 @@ const getPnl = async (req, res) => {
         const start = DATE_RE.test(req.query.start || "") ? req.query.start : addDays(end, -6);
         if (start > end) fail(400, "The start date is after the end date");
         if (daysBetween(start, end) > 366) fail(400, "Choose at most one year");
-        const askedRatio = num(req.query.cancelRatio ?? 15);
-        const cancelRatio = Number.isFinite(askedRatio) ? Math.min(100, Math.max(0, askedRatio)) : 15;
+        const askedRatio = num(req.query.cancelRatio ?? 0);
+        const cancelRatio = Number.isFinite(askedRatio) ? Math.min(100, Math.max(0, askedRatio)) : 0;
         const onlyProduct = int(req.query.productId);
 
         // ---- ad spend, spread over its days, inside the range

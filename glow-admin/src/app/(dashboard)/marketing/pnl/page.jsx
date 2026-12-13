@@ -1,7 +1,7 @@
 "use client";
 
 // Ads P&L: ad spend entered by marketers against the store's own orders, cost and delivery data.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
 import {
@@ -89,22 +89,14 @@ export default function AdsPnlPage() {
     const { hasPermission } = usePermission();
     const [range, setRange] = useState(initialRange("last_7"));
     const [productId, setProductId] = useState("");
-    const [cancelRatio, setCancelRatio] = useState(15);
-    const [ratioDraft, setRatioDraft] = useState("15");
-
-    useEffect(() => {
-        const saved = Number(localStorage.getItem("ads-pnl-cancel-ratio"));
-        if (Number.isFinite(saved) && saved >= 0 && saved <= 100 && localStorage.getItem("ads-pnl-cancel-ratio") !== null) {
-            setCancelRatio(saved);
-            setRatioDraft(String(saved));
-        }
-    }, []);
+    // 0 by default: a cancel / return ratio is applied only when someone enters one
+    const [cancelRatio, setCancelRatio] = useState(0);
+    const [ratioDraft, setRatioDraft] = useState("0");
     const applyRatio = () => {
         const n = Math.min(100, Math.max(0, Number(ratioDraft)));
         if (!Number.isFinite(n)) return setRatioDraft(String(cancelRatio));
         setCancelRatio(n);
         setRatioDraft(String(n));
-        localStorage.setItem("ads-pnl-cancel-ratio", String(n));
     };
 
     const key = `${API_URL}/api/marketing/pnl${query({ start: range.start, end: range.end, productId, cancelRatio })}`;
@@ -177,12 +169,12 @@ export default function AdsPnlPage() {
                                 <Percent size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
                             </div>
                             {t.returnRate !== null && t.returnRate !== undefined && (
-                                <button type="button" onClick={() => { setRatioDraft(String(t.returnRate)); setCancelRatio(t.returnRate); localStorage.setItem("ads-pnl-cancel-ratio", String(t.returnRate)); }} className={btn.ghost} title="Use the real return rate of these orders">
+                                <button type="button" onClick={() => { setRatioDraft(String(t.returnRate)); setCancelRatio(t.returnRate); }} className={btn.ghost} title="Use the real return rate of these orders">
                                     Use actual {t.returnRate}%
                                 </button>
                             )}
                         </div>
-                        <p className="text-[11px] text-gray-400 mt-1">Share of confirmed orders expected to come back from the courier</p>
+                        <p className="text-[11px] text-gray-400 mt-1">Optional. Share of confirmed orders expected to come back from the courier; 0 = not applied</p>
                     </div>
                 </div>
 
@@ -204,9 +196,9 @@ export default function AdsPnlPage() {
                             </Kpi>
                             <Kpi title="Sales (confirmed)" value={tk(t.sales)} sub={t.roas !== null ? `${fmt2(t.roas)}x return on ad spend` : "—"} icon={ShoppingBag} accent={C.cost} />
                             <Kpi
-                                title={`Profit · ${cancelRatio}% cancel`}
+                                title={cancelRatio ? `Profit · ${cancelRatio}% cancel` : "Profit"}
                                 value={<span className={signCls(t.profitAfterCancel)}>{tk(t.profitAfterCancel)}</span>}
-                                sub={`Before cancel ratio ${tk(t.profit)}${t.returnLoss ? ` · return courier ${tk(t.returnLoss)}` : ""}`}
+                                sub={cancelRatio ? `Before cancel ratio ${tk(t.profit)}${t.returnLoss ? ` · return courier ${tk(t.returnLoss)}` : ""}` : "No cancel / return ratio applied"}
                                 icon={profitUp ? TrendingUp : TrendingDown}
                                 accent={profitUp ? C.profit : C.loss}
                             />
@@ -215,7 +207,7 @@ export default function AdsPnlPage() {
                             {[
                                 ["Per lead", usd(t.perLeadUsd), "ad cost"],
                                 ["Per confirmed order", usd(t.perConfirmUsd), "ad cost"],
-                                ["Profit per order", <span key="p" className={signCls(t.perOrderProfitAfterCancel)}>{tk(t.perOrderProfitAfterCancel)}</span>, `with ${cancelRatio}% cancel`],
+                                ["Profit per order", <span key="p" className={signCls(t.perOrderProfitAfterCancel)}>{tk(t.perOrderProfitAfterCancel)}</span>, cancelRatio ? `with ${cancelRatio}% cancel` : "per confirmed order"],
                                 ["Delivery charge profit", tk(t.deliveryProfit), t.deliveryPending ? `${t.deliveryPending} order(s) waiting for courier charge` : "from courier charges"],
                             ].map(([a, b, c]) => (
                                 <div key={a} className="bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
@@ -271,7 +263,7 @@ export default function AdsPnlPage() {
 
                         {/* product profit + platform split */}
                         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
-                            <Card className="xl:col-span-2 rounded-xl" title="Profit by product" subtitle={`With ${cancelRatio}% cancel ratio · green earns, red loses`}>
+                            <Card className="xl:col-span-2 rounded-xl" title="Profit by product" subtitle={`${cancelRatio ? `With ${cancelRatio}% cancel ratio · ` : ""}green earns, red loses`}>
                                 <div className="px-2 py-4" style={{ height: Math.max(220, bars.length * 44 + 40) }}>
                                     <ResponsiveContainer width="100%" height="100%">
                                         <BarChart data={bars} layout="vertical" margin={{ top: 4, right: 24, left: 8, bottom: 4 }} barCategoryGap={10}>
