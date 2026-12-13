@@ -280,7 +280,7 @@ export default function AdSpendPage() {
                                     </div>
                                     <div>
                                         <label className={label}>Dollar rate (৳ per $1)</label>
-                                        <input type="number" min="0" step="0.01" value={form.usdRate} onChange={(e) => set("usdRate", e.target.value)} className={`${input} tabular-nums`} placeholder="125" />
+                                        <input type="number" min="0" step="0.01" value={form.usdRate} onChange={(e) => set("usdRate", e.target.value)} className={`${input} tabular-nums`} placeholder="130" />
                                     </div>
                                 </div>
 

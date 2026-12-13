@@ -35,7 +35,7 @@ const PERIODS = ["DAILY", "WEEKLY", "MONTHLY"];
 const PLATFORMS = ["Facebook", "Instagram", "TikTok", "Google", "YouTube", "Other"];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY = 86400000;
-const DEFAULT_RATE = 125;
+const DEFAULT_RATE = 130; // taka per dollar, filled in on the entry form
 
 // statuses that mean the order was confirmed by the team (or got further)
 const CONFIRMED = new Set(["Confirmed", "Processing", "ReadyToShip", "InCourier", "ShipLater", "Hold", "PreOrder", "Shipped", "Delivered", "Returned", "Missing", "Lost"]);
@@ -132,21 +132,20 @@ const listEntries = async (req, res) => {
             ...(start ? { endDate: { gte: asDate(start) } } : {}),
             ...(end ? { startDate: { lte: asDate(end) } } : {}),
         };
-        const [rows, last] = await Promise.all([
+        const [rows] = await Promise.all([
             prisma.adSpend.findMany({
                 where,
                 include: { product: { select: { productName: true, images: true } } },
                 orderBy: [{ startDate: "desc" }, { id: "desc" }],
                 take: 2000,
             }),
-            prisma.adSpend.findFirst({ orderBy: { id: "desc" }, select: { usdRate: true } }),
         ]);
         const data = rows.map((e) => ({ ...entryOut(e), mine: e.createdByAuthId === req.user?.id }));
         return res.json({
             success: true,
             data,
             totals: { entries: data.length, usd: round2(data.reduce((t, e) => t + e.usdAmount, 0)), bdt: round2(data.reduce((t, e) => t + e.bdtAmount, 0)) },
-            meta: { seesAll: all, lastRate: last ? num(last.usdRate) : DEFAULT_RATE, today: bdToday(), periods: PERIODS, platforms: PLATFORMS },
+            meta: { seesAll: all, lastRate: DEFAULT_RATE, today: bdToday(), periods: PERIODS, platforms: PLATFORMS },
         });
     } catch (err) {
         return handle(res, err, "ad spend list");
@@ -169,7 +168,7 @@ async function readEntry(body, ignoreId) {
     if (!(usdAmount > 0)) fail(400, "Enter the dollar amount spent (more than 0)");
     if (usdAmount > 1000000) fail(400, "That dollar amount is too large");
     const usdRate = round2(num(body.usdRate));
-    if (!(usdRate > 0) || usdRate > 1000) fail(400, "Enter the dollar rate in taka (for example 125)");
+    if (!(usdRate > 0) || usdRate > 1000) fail(400, "Enter the dollar rate in taka (for example 130)");
 
     // one entry per product, platform and day: a second one would count the money twice
     const clash = await prisma.adSpend.findFirst({
