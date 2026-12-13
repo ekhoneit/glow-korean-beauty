@@ -137,6 +137,7 @@ export default function AdsPnlPage() {
         { label: "Sales (BDT)", key: "sales" },
         { label: "Delivery Charge Profit (BDT)", key: "deliveryProfit" },
         { label: "Profit or Loss (BDT)", key: "profit" },
+        { label: `Return Courier Charge at ${cancelRatio}% (BDT)`, key: "returnLoss" },
         { label: `Profit with Cancel Ratio ${cancelRatio}% (BDT)`, key: "profitAfterCancel" },
         { label: "Per Order Profit (BDT)", accessor: (r) => r.perOrderProfit ?? "" },
         { label: "Per Order Profit with Cancel Ratio (BDT)", accessor: (r) => r.perOrderProfitAfterCancel ?? "" },
@@ -181,7 +182,7 @@ export default function AdsPnlPage() {
                                 </button>
                             )}
                         </div>
-                        <p className="text-[11px] text-gray-400 mt-1">Share of confirmed orders expected to cancel or come back</p>
+                        <p className="text-[11px] text-gray-400 mt-1">Share of confirmed orders expected to come back from the courier</p>
                     </div>
                 </div>
 
@@ -205,7 +206,7 @@ export default function AdsPnlPage() {
                             <Kpi
                                 title={`Profit · ${cancelRatio}% cancel`}
                                 value={<span className={signCls(t.profitAfterCancel)}>{tk(t.profitAfterCancel)}</span>}
-                                sub={`Before cancel ratio ${tk(t.profit)}`}
+                                sub={`Before cancel ratio ${tk(t.profit)}${t.returnLoss ? ` · return courier ${tk(t.returnLoss)}` : ""}`}
                                 icon={profitUp ? TrendingUp : TrendingDown}
                                 accent={profitUp ? C.profit : C.loss}
                             />
@@ -344,7 +345,7 @@ export default function AdsPnlPage() {
                                 <b> Ad cost</b> is each entry&apos;s dollars × its dollar rate; weekly and monthly entries are spread evenly over their days.
                                 <b> Product cost</b> is units × the landed cost price from Inventory (purchase price with carriage).
                                 <b> Sales</b> is the product price of confirmed orders after their discount. <b>Delivery profit</b> is the delivery charge minus what the courier billed, for parcels the courier has reported.
-                                <b> Profit</b> = sales + delivery profit − ad cost − product cost. <b>With the cancel ratio</b>, only the orders&apos; own earnings (sales + delivery profit − product cost) shrink by the ratio; the ad cost stays in full, because ad money spent on cancelled orders does not come back.
+                                <b> Profit</b> = sales + delivery profit − ad cost − product cost. The <b>cancel ratio</b> is the share of confirmed orders that come back from the courier: a returned order brings no sale and its product goes back to stock, but the courier still bills the parcel and the ad money is spent. So <b>profit with cancel ratio</b> = (sales + delivery profit − product cost) × (100 − ratio)% − return courier charges − ad cost.
                             </p>
                         </div>
                     </>

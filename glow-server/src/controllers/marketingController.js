@@ -14,8 +14,12 @@
  *                    (only parcels whose charge the courier has reported)
  *   Profit           sales + delivery profit - ad cost - product cost
  *   Order margin     sales + delivery profit - product cost (what the orders themselves earn)
- *   With cancel %    order margin x (100 - cancel ratio)% - ad cost
- *                    (cancelled / returned orders earn nothing, but the ad money is spent anyway)
+ *   Cancel ratio     share of confirmed orders that come back from the courier (returns)
+ *   Return loss      returned parcels x average courier charge (the courier bills them,
+ *                    the customer pays no delivery charge)
+ *   With cancel %    order margin x (100 - cancel ratio)% - return loss - ad cost
+ *                    (a returned order earns nothing and its product goes back to stock,
+ *                    but the ad money and the courier charge are spent anyway)
  *
  * Permissions:
  *   marketing.ad_spend_create  enter spend; sees and edits only own entries, no money results
@@ -255,7 +259,10 @@ function finish(row, cancelRatio) {
     r.totalCost = round2(r.adBdt + r.productCost);
     r.profit = round2(r.sales + r.deliveryProfit - r.totalCost);
     r.orderMargin = round2(r.sales + r.deliveryProfit - r.productCost);
-    r.profitAfterCancel = round2(r.orderMargin * (1 - cancelRatio / 100) - r.adBdt);
+    // average courier charge per parcel: the courier's own bills when known, else what customers were charged
+    const avgCharge = r.deliveryKnown ? r.courierCharge / r.deliveryKnown : r.confirmed ? r.deliveryCharged / r.confirmed : 0;
+    r.returnLoss = round2(r.confirmed * (cancelRatio / 100) * avgCharge);
+    r.profitAfterCancel = round2(r.orderMargin * (1 - cancelRatio / 100) - r.returnLoss - r.adBdt);
     r.confirmRate = r.leads ? round2((r.confirmed / r.leads) * 100) : 0;
     r.perLeadUsd = r.leads ? round2(r.usd / r.leads) : null;
     r.perConfirmUsd = r.confirmed ? round2(r.usd / r.confirmed) : null;
