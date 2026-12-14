@@ -9,6 +9,149 @@ const DEFAULT_CURRENCY = 'BDT';
 // In-memory set to prevent duplicate purchases within the same session/page lifecycle
 const trackedPurchases = new Set();
 
+// ---------------------------------------------------------------- Meta Pixel + Conversions API
+
+const readCookie = (name) => {
+  try {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/[.$?*|{}()[\]\\/+^]/g, '\\$&') + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  } catch (e) {
+    return '';
+  }
+};
+
+const safeStorage = {
+  get(key) {
+    try { return window.localStorage.getItem(key) || ''; } catch (e) { return ''; }
+  },
+  set(key, value) {
+    try { window.localStorage.setItem(key, value); } catch (e) { /* private mode */ }
+  },
+};
+
+const newId = () => {
+  try {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+  } catch (e) { /* older browsers */ }
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+};
+
+// Ad click id: the Pixel keeps it in the _fbc cookie; when the Pixel is blocked we keep it ourselves
+const rememberFbclid = () => {
+  try {
+    const fbclid = new URLSearchParams(window.location.search).get('fbclid');
+    if (!fbclid) return;
+    const saved = safeStorage.get('meta_fbc');
+    if (saved && saved.endsWith(`.${fbclid}`)) return;
+    safeStorage.set('meta_fbc', `fb.1.${Date.now()}.${fbclid}`);
+  } catch (e) { /* ignore */ }
+};
+
+/**
+ * What the server needs to match an event to a Meta account: the Pixel cookies, the page,
+ * an anonymous browser id. Sent with every order (metaTracking) and every relayed event.
+ */
+export const getMetaTracking = () => {
+  if (typeof window === 'undefined') return null;
+  rememberFbclid();
+  let browserId = safeStorage.get('meta_xid');
+  if (!browserId) {
+    browserId = newId();
+    safeStorage.set('meta_xid', browserId);
+  }
+  return {
+    fbp: readCookie('_fbp') || '',
+    fbc: readCookie('_fbc') || safeStorage.get('meta_fbc') || '',
+    eventSourceUrl: window.location.href,
+    browserId,
+    userAgent: window.navigator?.userAgent || '',
+  };
+};
+
+const capiEnabled = () => typeof window !== 'undefined' && window.__META_CAPI__ === true;
+
+const apiBase = () => (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
+
+// text/plain keeps it a "simple" request (no CORS preflight); keepalive lets it finish on page change
+const relayToServer = (eventName, eventId, customData) => {
+  if (!capiEnabled()) return;
+  try {
+    const tracking = getMetaTracking();
+    const body = JSON.stringify({
+      eventName,
+      eventId,
+      eventTime: Math.floor(Date.now() / 1000),
+      eventSourceUrl: tracking.eventSourceUrl,
+      customData,
+      tracking,
+    });
+    fetch(`${apiBase()}/api/capi/event`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body,
+      keepalive: true,
+      credentials: 'omit',
+    }).catch(() => {});
+  } catch (e) { /* tracking never breaks the page */ }
+};
+
+// GA4 dataLayer event -> Meta event name + parameters
+const metaEventFor = (payload) => {
+  const ev = payload.event;
+  const ecommerce = payload.ecommerce || {};
+  const items = Array.isArray(ecommerce.items) ? ecommerce.items : [];
+  const ids = items.map((i) => String(i.item_id || i.id || '')).filter(Boolean);
+  const currency = String(ecommerce.currency || DEFAULT_CURRENCY);
+  const value = Number(ecommerce.value || 0);
+
+  if (ev === 'page_view') return { name: 'PageView', params: {} };
+  if (ev === 'view_item') {
+    const item = items[0] || {};
+    return {
+      name: 'ViewContent',
+      params: {
+        content_type: 'product',
+        content_ids: [String(item.item_id || item.id || '')],
+        content_name: String(item.item_name || item.name || ''),
+        content_category: String(item.item_category || 'Korean Beauty & Skincare'),
+        value: Number(ecommerce.value || item.price || 0),
+        currency,
+      },
+    };
+  }
+  if (ev === 'add_to_cart') return { name: 'AddToCart', params: { content_type: 'product', content_ids: ids, value, currency } };
+  if (ev === 'begin_checkout') {
+    return { name: 'InitiateCheckout', params: { content_type: 'product', content_ids: ids, value, currency, num_items: items.length } };
+  }
+  if (ev === 'purchase') {
+    return {
+      name: 'Purchase',
+      params: { content_type: 'product', content_ids: ids, value, currency, num_items: items.length },
+      // the server sends this Purchase with the same id when the order is created
+      eventId: ecommerce.transaction_id ? `purchase_${ecommerce.transaction_id}` : undefined,
+    };
+  }
+  if (ev === 'search' && payload.search_term) return { name: 'Search', params: { search_string: String(payload.search_term) } };
+  return null;
+};
+
+const sendToMeta = (payload) => {
+  if (typeof window === 'undefined') return;
+  try {
+    const meta = metaEventFor(payload);
+    if (!meta) return;
+    window.fbq = window.fbq || function () {
+      (window.fbq.q = window.fbq.q || []).push(arguments);
+    };
+    const eventId = meta.eventId || `${meta.name.toLowerCase()}_${newId()}`;
+    window.fbq('track', meta.name, meta.params, { eventID: eventId });
+    // Purchase goes to Meta from the server with the order, not from here
+    if (meta.name !== 'Purchase') relayToServer(meta.name, eventId, meta.params);
+  } catch (e) {
+    // silent fail
+  }
+};
+
 /**
  * Safely push an event to window.dataLayer with try/catch protection.
  * Analytics failures will never throw or disrupt application functionality.
@@ -29,56 +172,9 @@ export const pushToDataLayer = (payload, isEcommerce = false) => {
 
     window.dataLayer.push(payload);
 
-    // Direct Meta Pixel (fbq) bridge to guarantee extension/browser tracking
-    if (typeof window !== 'undefined') {
-      window.fbq = window.fbq || function() {
-        (window.fbq.q = window.fbq.q || []).push(arguments);
-      };
-      try {
-        const ev = payload.event;
-        if (ev === 'page_view') {
-          window.fbq('track', 'PageView');
-        } else if (ev === 'view_item') {
-          const item = payload.ecommerce?.items?.[0] || {};
-          window.fbq('track', 'ViewContent', {
-            content_type: 'product',
-            content_ids: [String(item.item_id || item.id || '')],
-            content_name: String(item.item_name || item.name || ''),
-            content_category: String(item.item_category || 'Korean Beauty & Skincare'),
-            value: Number(payload.ecommerce?.value || item.price || 0),
-            currency: String(payload.ecommerce?.currency || 'BDT')
-          });
-        } else if (ev === 'add_to_cart') {
-          const items = payload.ecommerce?.items || [];
-          window.fbq('track', 'AddToCart', {
-            content_type: 'product',
-            content_ids: items.map(i => String(i.item_id || i.id || '')),
-            value: Number(payload.ecommerce?.value || 0),
-            currency: String(payload.ecommerce?.currency || 'BDT')
-          });
-        } else if (ev === 'begin_checkout') {
-          const items = payload.ecommerce?.items || [];
-          window.fbq('track', 'InitiateCheckout', {
-            content_type: 'product',
-            content_ids: items.map(i => String(i.item_id || i.id || '')),
-            value: Number(payload.ecommerce?.value || 0),
-            currency: String(payload.ecommerce?.currency || 'BDT'),
-            num_items: items.length
-          });
-        } else if (ev === 'purchase') {
-          const items = payload.ecommerce?.items || [];
-          window.fbq('track', 'Purchase', {
-            content_type: 'product',
-            content_ids: items.map(i => String(i.item_id || i.id || '')),
-            value: Number(payload.ecommerce?.value || 0),
-            currency: String(payload.ecommerce?.currency || 'BDT'),
-            num_items: items.length
-          });
-        }
-      } catch (fbErr) {
-        // silent fail
-      }
-    }
+    // Direct Meta Pixel (fbq) bridge, plus the same event to our server for the Conversions API.
+    // Both carry one event_id, so Meta counts the event once.
+    sendToMeta(payload);
 
     if (process.env.NODE_ENV === 'development') {
       console.log('[DataLayer Event]', payload.event, payload);

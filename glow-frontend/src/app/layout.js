@@ -145,6 +145,7 @@ export async function generateMetadata() {
 export default async function RootLayout({ children }) {
   let dynamicGtmId = GTM_ID;
   let dynamicPixelId = process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID || "";
+  let capiEnabled = false;
   try {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
     const res = await fetch(`${apiUrl}/api/store-settings`, {
@@ -158,6 +159,7 @@ export default async function RootLayout({ children }) {
       if (data?.data?.pixelId?.trim()) {
         dynamicPixelId = data.data.pixelId.trim();
       }
+      capiEnabled = data?.data?.capiEnabled === true;
     }
   } catch (_) {}
   const organizationSchema = {
@@ -250,6 +252,10 @@ fbq('init', '${dynamicPixelId}');`,
               />
             </noscript>
           </>
+        ) : null}
+        {/* Meta Conversions API on: browser events are also sent to our server (same event_id, so Meta counts them once) */}
+        {dynamicPixelId && capiEnabled ? (
+          <Script id="meta-capi-flag" strategy="beforeInteractive">{`window.__META_CAPI__=true;`}</Script>
         ) : null}
         <PageTracker />
         <ThemeColorInjector />

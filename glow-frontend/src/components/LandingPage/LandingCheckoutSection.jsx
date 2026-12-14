@@ -37,7 +37,7 @@ import {
 import { toast } from "react-hot-toast";
 import Swal from "sweetalert2";
 import { apiClient } from "@/lib/apiClient";
-import { trackBeginCheckout, trackPurchase } from "@/utils/dataLayer";
+import { trackBeginCheckout, trackPurchase, getMetaTracking } from "@/utils/dataLayer";
 import {
   getVariantColorInfo,
   getVariantDisplayLabel,
@@ -547,6 +547,8 @@ export default function LandingCheckoutSection({
         orderItems: orderItemsPayload,
         userAgent:
           typeof window !== "undefined" ? window.navigator?.userAgent : null,
+        // Meta Conversions API: lets the server send this Purchase (deduplicated with the Pixel)
+        metaTracking: getMetaTracking(),
       };
 
       const response = await apiClient("/api/order", {

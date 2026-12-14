@@ -41,7 +41,9 @@ const getStoreSettings = async (req, res) => {
       });
     }
 
-    return successResponse(res, 'Store settings fetched successfully', settings);
+    // capiEnabled: lets the storefront relay browser events to the Conversions API (no secret in it)
+    const capiEnabled = await require('../services/metaCapi').isEnabled().catch(() => false);
+    return successResponse(res, 'Store settings fetched successfully', { ...settings, capiEnabled });
   } catch (error) {
     console.error('Get store settings error:', error);
     return errorResponse(res, 'Failed to fetch store settings', 500);

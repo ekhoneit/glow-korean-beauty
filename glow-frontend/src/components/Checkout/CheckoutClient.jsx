@@ -23,7 +23,8 @@ import {
   trackBeginCheckout, 
   trackAddShippingInfo, 
   trackAddPaymentInfo, 
-  trackPurchase 
+  trackPurchase,
+  getMetaTracking
 } from "@/utils/dataLayer";
 
 // Standalone safe helper to guarantee variant label formatting never throws ReferenceError
@@ -515,6 +516,8 @@ export default function CheckoutClient({ initialContact = null }) {
         couponDiscount: couponDiscountAmount || 0,
         customerEmail: data.email || null,
         userAgent: typeof window !== "undefined" ? window.navigator?.userAgent : null,
+        // Meta Conversions API: lets the server send this Purchase (deduplicated with the Pixel)
+        metaTracking: getMetaTracking(),
       };
 
       const apiUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(

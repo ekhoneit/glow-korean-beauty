@@ -6,6 +6,7 @@ import { Activity, Check, Tag, Facebook } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner/LoadingSpinner";
 import { useStoreSetting, useUpdateStoreSetting } from "@/hooks/useStoreSetting";
 import GaConnectionCard from "@/components/tracking/GaConnectionCard";
+import CapiConnectionCard from "@/components/tracking/CapiConnectionCard";
 
 export default function TrackingSettingsPage() {
   const { settings, isLoading, mutate } = useStoreSetting();
@@ -65,7 +66,7 @@ export default function TrackingSettingsPage() {
         </div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Pixel, GTM & Google Analytics</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Connect your Meta Pixel, GTM container and Google Analytics reports. Changes take effect right away, without a redeploy.
+          Connect your Meta Pixel, Conversions API, GTM container and Google Analytics reports. Changes take effect right away, without a redeploy.
         </p>
       </div>
 
@@ -119,6 +120,8 @@ export default function TrackingSettingsPage() {
           </button>
         </div>
       </form>
+
+      <CapiConnectionCard />
 
       <GaConnectionCard />
     </div>

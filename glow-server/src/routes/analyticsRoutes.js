@@ -12,24 +12,10 @@ const {
     testGaSettings,
 } = require('../controllers/analyticsController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
-const prisma = require('../utils/db');
+const { requireTrackingAdmin } = require('../middlewares/requireTrackingAdmin');
 
-// GA connection settings: admin users with Pixel & GTM access (cms.update) only
-const canManageTracking = async (req, res, next) => {
-    try {
-        const admin = await prisma.adminUser.findFirst({
-            where: { authId: req.user?.id || '__none__' },
-            select: { role: { select: { permissions: { select: { permission: { select: { slug: true } } } } } } },
-        });
-        if (!admin) return res.status(403).json({ success: false, message: 'Admin access required' });
-        const has = (admin.role?.permissions || []).some((p) => p.permission.slug === 'cms.update');
-        if (!has) return res.status(403).json({ success: false, message: 'Permission denied' });
-        next();
-    } catch (err) {
-        return res.status(500).json({ success: false, message: err.message });
-    }
-};
-const manage = [authMiddleware, canManageTracking];
+// GA connection settings: admin users with Pixel, GTM & GA access (cms.update) only
+const manage = [authMiddleware, requireTrackingAdmin];
 
 router.get('/settings', manage, getGaSettings);
 router.put('/settings', manage, saveGaSettings);

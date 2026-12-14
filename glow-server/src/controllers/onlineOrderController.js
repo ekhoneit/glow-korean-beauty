@@ -877,6 +877,9 @@ const createOrder = async (req, res) => {
             console.error(`Background email sending failed for order #${completeOrder.orderNumber}:`, error.message);
         });
 
+        // Meta Conversions API Purchase (background; only for storefront orders, which send metaTracking)
+        require('../services/metaCapi').trackPurchase(completeOrder, req, req.body?.metaTracking);
+
         // ============================================
         // SUCCESS RESPONSE
         // ============================================

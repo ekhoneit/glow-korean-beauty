@@ -61,6 +61,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const rbacRoutes = require('./routes/rbacRoute');
 const { authMiddleware } = require("./middlewares/authMiddleware");
 const analyticsRoutes = require('./routes/analyticsRoutes');
+const metaCapiRoutes = require('./routes/metaCapiRoutes');
 const followUpRoutes = require('./routes/followUpRoutes');
 
 
@@ -109,6 +110,7 @@ app.use('/api/rbac', rbacRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/shipments', shipmentRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/capi', metaCapiRoutes);
 app.use('/api/accounting', accountingRoutes);
 app.use('/api/marketing', marketingRoutes);
 app.use('/api/inventory', inventoryRoutes);
