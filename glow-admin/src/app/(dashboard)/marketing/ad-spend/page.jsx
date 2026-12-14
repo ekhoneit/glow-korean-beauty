@@ -220,7 +220,7 @@ export default function AdSpendPage() {
             <div className="pb-12 text-gray-800">
                 <PageHeader icon={Megaphone} title="Ad Spend Entry" subtitle="Enter the dollars spent on ads for each product — best done after midnight for the day that just ended" />
 
-                <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-6 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-4 items-end">
+                <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-6 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-4 items-start">
                     <div>
                         <span className={label}>Period</span>
                         <DateRangePicker value={range} onChange={setRange} />
@@ -232,7 +232,7 @@ export default function AdSpendPage() {
                             {products.map((p) => <option key={p.id} value={p.id}>{p.productName}</option>)}
                         </select>
                     </div>
-                    <p className="text-[11px] text-gray-400 md:max-w-[220px] pb-2">Charts, results and the entry list all follow this period and product.</p>
+                    <p className="text-[11px] text-gray-400 md:max-w-[220px] md:self-center">Charts, results and the entry list all follow this period and product.</p>
                 </div>
 
                 <SpendInsights entries={data?.data || []} range={range} today={meta.today || bdDay()} mine={!meta.seesAll} />
