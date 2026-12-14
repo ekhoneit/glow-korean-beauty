@@ -85,7 +85,7 @@ function ProductPicker({ products, value, onChange }) {
                 <div className="absolute z-30 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-xl overflow-hidden">
                     <div className="p-2 border-b border-gray-100 relative">
                         <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product or SKU" className={`${input} pl-8 py-1.5`} />
+                        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product or SKU" className={`${input} pl-9! py-1.5`} />
                     </div>
                     <div className="max-h-72 overflow-y-auto">
                         {list.length === 0 ? (
@@ -128,9 +128,11 @@ export default function AdSpendPage() {
     const canEnter = hasPermission(["marketing.ad_spend_create", "marketing.ad_spend_manage"]);
     const canManage = hasPermission("marketing.ad_spend_manage");
 
-    const [range, setRange] = useState(initialRange("last_30"));
+    // one filter bar on top drives the charts, the results and the entry list
+    const [range, setRange] = useState(initialRange("last_7"));
+    const [filterProduct, setFilterProduct] = useState("");
     const [search, setSearch] = useState("");
-    const listKey = `${API_URL}/api/marketing/ad-spend${query({ start: range.start, end: range.end })}`;
+    const listKey = `${API_URL}/api/marketing/ad-spend${query({ start: range.start, end: range.end, productId: filterProduct })}`;
     const { data, isLoading, mutate } = useSWR(listKey, fetcher, { revalidateOnFocus: false, keepPreviousData: true });
     const { data: productData } = useSWR(`${API_URL}/api/marketing/products`, fetcher, { revalidateOnFocus: false });
     const products = productData?.data || [];
@@ -218,8 +220,23 @@ export default function AdSpendPage() {
             <div className="pb-12 text-gray-800">
                 <PageHeader icon={Megaphone} title="Ad Spend Entry" subtitle="Enter the dollars spent on ads for each product — best done after midnight for the day that just ended" />
 
+                <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-6 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-4 items-end">
+                    <div>
+                        <span className={label}>Period</span>
+                        <DateRangePicker value={range} onChange={setRange} />
+                    </div>
+                    <div>
+                        <label className={label}>Product</label>
+                        <select value={filterProduct} onChange={(e) => setFilterProduct(e.target.value)} className={`${input} cursor-pointer`}>
+                            <option value="">All products</option>
+                            {products.map((p) => <option key={p.id} value={p.id}>{p.productName}</option>)}
+                        </select>
+                    </div>
+                    <p className="text-[11px] text-gray-400 md:max-w-[220px] pb-2">Charts, results and the entry list all follow this period and product.</p>
+                </div>
+
                 <SpendInsights entries={data?.data || []} range={range} today={meta.today || bdDay()} mine={!meta.seesAll} />
-                <MarketerResults range={range} />
+                <MarketerResults range={range} productId={filterProduct} />
 
                 <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">
                     {canEnter && (
@@ -315,11 +332,10 @@ export default function AdSpendPage() {
                         title={meta.seesAll ? "All entries" : "My entries"}
                         subtitle={data?.totals ? `${data.totals.entries} entr${data.totals.entries === 1 ? "y" : "ies"} · ${usd(data.totals.usd)} · ${tk(data.totals.bdt)}` : ""}
                     >
-                        <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3 border-b border-gray-100">
-                            <DateRangePicker value={range} onChange={setRange} />
+                        <div className="p-4 border-b border-gray-100">
                             <div className="relative">
                                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-                                <input value={search} onChange={(e) => setSearch(e.target.value)} className={`${input} pl-9 pr-8`} placeholder="Product, entry no, person" />
+                                <input value={search} onChange={(e) => setSearch(e.target.value)} className={`${input} pl-9! pr-8!`} placeholder="Search product, entry no, person" />
                                 {search && (
                                     <button type="button" onClick={() => setSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer" aria-label="Clear">
                                         <X size={14} />

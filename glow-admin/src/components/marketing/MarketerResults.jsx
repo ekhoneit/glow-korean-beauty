@@ -50,8 +50,8 @@ function Stat({ icon: Icon, title, value, sub, color, children }) {
     );
 }
 
-export default function MarketerResults({ range }) {
-    const { data } = useSWR(`${API_URL}/api/marketing/my-results${query({ start: range.start, end: range.end })}`, fetcher, { revalidateOnFocus: false, keepPreviousData: true });
+export default function MarketerResults({ range, productId = "" }) {
+    const { data } = useSWR(`${API_URL}/api/marketing/my-results${query({ start: range.start, end: range.end, productId })}`, fetcher, { revalidateOnFocus: false, keepPreviousData: true });
     const r = data?.data;
     if (!r || !r.products.length) return null;
     const t = r.totals;

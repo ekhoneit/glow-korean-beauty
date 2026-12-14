@@ -608,12 +608,14 @@ const getMyResults = async (req, res) => {
         if (daysBetween(start, end) > 366) fail(400, "Choose at most one year");
         const me = await whoIs(req);
         const all = seesAll(me.perms);
+        const onlyProduct = int(req.query.productId);
 
         const spends = await prisma.adSpend.findMany({
             where: {
                 startDate: { lte: asDate(end) },
                 endDate: { gte: asDate(start) },
                 ...(all ? {} : { createdByAuthId: req.user?.id || "__none__" }),
+                ...(onlyProduct ? { productId: onlyProduct } : {}),
             },
             select: { productId: true, startDate: true, endDate: true, usdAmount: true, product: { select: { productName: true, images: true } } },
         });
