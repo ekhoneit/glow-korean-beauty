@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { Activity, Check, Tag, Facebook } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner/LoadingSpinner";
 import { useStoreSetting, useUpdateStoreSetting } from "@/hooks/useStoreSetting";
+import GaConnectionCard from "@/components/tracking/GaConnectionCard";
 
 export default function TrackingSettingsPage() {
   const { settings, isLoading, mutate } = useStoreSetting();
@@ -62,9 +63,9 @@ export default function TrackingSettingsPage() {
         <div className="flex items-center gap-2 text-primary text-xs font-semibold uppercase tracking-wider mb-1">
           <Activity size={14} /> Marketing & Tracking
         </div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Pixel & Google Tag Manager</h1>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Pixel, GTM & Google Analytics</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Connect your Meta Pixel and GTM container. Changes go live on the storefront without a redeploy.
+          Connect your Meta Pixel, GTM container and Google Analytics reports. Changes take effect right away, without a redeploy.
         </p>
       </div>
 
@@ -118,6 +119,8 @@ export default function TrackingSettingsPage() {
           </button>
         </div>
       </form>
+
+      <GaConnectionCard />
     </div>
   );
 }

@@ -56,6 +56,11 @@ export default function AnalyticsDashboard() {
                 <AlertCircle className="w-12 h-12 text-red-600 mx-auto mb-3" />
                 <p className="text-red-600 font-semibold text-lg">Error loading data</p>
                 <p className="text-red-500 text-sm mt-1">{error}</p>
+                {/not connected/i.test(String(error)) && (
+                    <a href="/tracking-settings" className="inline-block mt-4 mr-2 px-6 py-2 bg-white border border-red-300 text-red-700 rounded-xl hover:bg-red-50 transition shadow-sm">
+                        Connect Google Analytics
+                    </a>
+                )}
                 <button
                     onClick={() => refetch()}
                     className="mt-4 px-6 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 transition shadow-sm"

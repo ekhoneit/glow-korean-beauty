@@ -2,9 +2,17 @@
 const analyticsService = require('../services/googleAnalyticsService');
 const { successResponse, errorResponse } = require('../utils/responseHandler');
 
+// Without a saved connection every report would quietly come back empty: say so instead
+const requireConnection = async (res) => {
+    if (await analyticsService.isConnected()) return true;
+    res.status(200).json({ success: false, notConnected: true, message: analyticsService.NOT_CONNECTED });
+    return false;
+};
+
 // ************ Get All Analytics Data ******************
 const getAnalytics = async (req, res) => {
     try {
+        if (!(await requireConnection(res))) return;
         const { startDate = '7daysAgo', endDate = 'today' } = req.query;
         const dateRange = { startDate, endDate };
 
@@ -56,6 +64,7 @@ const getAnalytics = async (req, res) => {
 // ************ Get Realtime Analytics Data ******************
 const getRealtimeAnalytics = async (req, res) => {
     try {
+        if (!(await requireConnection(res))) return;
         const [realtime, analytics] = await Promise.all([
             analyticsService.getActiveUsersPerMinute(),
             analyticsService.getAnalyticsData({ startDate: 'today', endDate: 'today' }),
@@ -78,6 +87,7 @@ const getRealtimeAnalytics = async (req, res) => {
 // ************ Get Specific Metric Data ******************
 const getMetricData = async (req, res) => {
     try {
+        if (!(await requireConnection(res))) return;
         const { metric } = req.query;
         const { startDate = '7daysAgo', endDate = 'today' } = req.query;
         const dateRange = { startDate, endDate };
@@ -119,7 +129,39 @@ const getMetricData = async (req, res) => {
     }
 };
 
+// ---- connection settings (admin panel)
+const gaConfig = require('../services/gaConfig');
+const fail = (res, e) => res.status(e.status || 500).json({ success: false, message: e.message });
+
+const getGaSettings = async (req, res) => {
+    try { return res.json({ success: true, data: await gaConfig.view() }); } catch (e) { return fail(res, e); }
+};
+const saveGaSettings = async (req, res) => {
+    try { return res.json({ success: true, message: 'Google Analytics connection saved', data: await gaConfig.save(req.body) }); } catch (e) { return fail(res, e); }
+};
+const deleteGaSettings = async (req, res) => {
+    try { await gaConfig.remove(); return res.json({ success: true, message: 'Google Analytics disconnected' }); } catch (e) { return fail(res, e); }
+};
+const revealGaKey = async (req, res) => {
+    try { return res.json({ success: true, data: { value: await gaConfig.revealKey() } }); } catch (e) { return fail(res, e); }
+};
+const testGaSettings = async (req, res) => {
+    try {
+        const result = await analyticsService.testConnection();
+        await gaConfig.recordTest(true);
+        return res.json({ success: true, message: `Connected — ${result.activeUsers7d} users in the last 7 days`, data: { ...result, settings: await gaConfig.view() } });
+    } catch (e) {
+        if (!e.notConnected) await gaConfig.recordTest(false, e.details || e.message);
+        return res.status(400).json({ success: false, message: e.details || e.message, data: { settings: await gaConfig.view().catch(() => null) } });
+    }
+};
+
 module.exports = {
+    getGaSettings,
+    saveGaSettings,
+    deleteGaSettings,
+    revealGaKey,
+    testGaSettings,
     getAnalytics,
     getRealtimeAnalytics,
     getMetricData,

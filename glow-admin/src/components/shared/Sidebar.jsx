@@ -203,7 +203,7 @@ const NAVIGATION_ITEMS = [
     section: "Marketing",
     subItems: [
       { name: "Google Analytics", href: "/google-analytics", icon: BarChart3, permission: "analytics.google_view" },
-      { name: "Pixel & GTM", href: "/tracking-settings", icon: Activity, permission: "cms.update" },
+      { name: "Pixel, GTM & GA", href: "/tracking-settings", icon: Activity, permission: "cms.update" },
     ]
   },
 

@@ -1,22 +1,42 @@
 // src/services/googleAnalyticsService.js
 const { BetaAnalyticsDataClient } = require('@google-analytics/data');
 
-// Environment Variables
-const propertyId = process.env.GA_PROPERTY_ID;
-const credentials = {
-    client_email: process.env.GOOGLE_CLIENT_EMAIL,
-    private_key: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-};
+const gaConfig = require('./gaConfig');
 
-// If GA credentials are not configured, never construct the real client —
-// google-gax raises an unhandled rejection that would crash the whole server.
-const gaConfigured = Boolean(propertyId && credentials.client_email && credentials.private_key);
-const notConfigured = async () => {
-    throw new Error('Google Analytics is not configured (set GA_PROPERTY_ID, GOOGLE_CLIENT_EMAIL, GOOGLE_PRIVATE_KEY).');
+// The connection comes from the admin panel (Pixel & GTM page), never from env.
+// A client is built only when all three values are saved: google-gax raises an unhandled
+// rejection on a half-configured client that would crash the whole server.
+const NOT_CONNECTED = 'Google Analytics is not connected. Add the Property ID, service account email and private key in Analytics → Pixel, GTM & GA.';
+let cached = { fp: null, client: null };
+
+async function connection() {
+    const cfg = await gaConfig.get();
+    if (!cfg) throw Object.assign(new Error(NOT_CONNECTED), { status: 400, notConnected: true });
+    const fp = `${cfg.propertyId}|${cfg.clientEmail}|${cfg.privateKey}`;
+    if (cached.fp !== fp) {
+        cached = { fp, client: new BetaAnalyticsDataClient({ credentials: { client_email: cfg.clientEmail, private_key: cfg.privateKey } }) };
+    }
+    return { client: cached.client, property: `properties/${cfg.propertyId}` };
+}
+
+// Same calls as the GA client; the property always comes from the saved connection
+const analyticsDataClient = {
+    runReport: async (req) => { const c = await connection(); return c.client.runReport({ ...req, property: c.property }); },
+    runRealtimeReport: async (req) => { const c = await connection(); return c.client.runRealtimeReport({ ...req, property: c.property }); },
 };
-const analyticsDataClient = gaConfigured
-    ? new BetaAnalyticsDataClient({ credentials })
-    : { runReport: notConfigured, runRealtimeReport: notConfigured };
+const propertyId = ''; // replaced per call above
+
+/** Is a connection saved? */
+const isConnected = async () => Boolean(await gaConfig.get());
+
+/** One small report to prove the saved values work (throws the GA error when they do not) */
+const testConnection = async () => {
+    const [response] = await analyticsDataClient.runReport({
+        dateRanges: [{ startDate: '7daysAgo', endDate: 'today' }],
+        metrics: [{ name: 'activeUsers' }],
+    });
+    return { activeUsers7d: parseInt(response?.rows?.[0]?.metricValues?.[0]?.value || '0') };
+};
 
 // 1. Basic Analytics Data
 const getAnalyticsData = async (dateRange) => {
@@ -214,6 +234,9 @@ const getTopPages = async (dateRange) => {
 };
 
 module.exports = {
+    NOT_CONNECTED,
+    isConnected,
+    testConnection,
     getAnalyticsData,
     getTimeSeriesData,
     getActiveUsersPerMinute,
