@@ -40,6 +40,7 @@ const EXCEL_BUCKET_COLORS = {
   PENDING_CONFIRMATION: { fill: "FFFEF3C7", font: "FF92400E", label: "Pending / Unconfirmed" },
   CONFIRMED: { fill: "FFD1FAE5", font: "FF065F46", label: "Confirmed" },
   CANCELLED: { fill: "FFFEE2E2", font: "FF991B1B", label: "Cancelled" },
+  FAKE: { fill: "FFE5E7EB", font: "FF374151", label: "Fake" },
   REPEAT_REFILL: { fill: "FFE0E7FF", font: "FF3730A3", label: "Repeat Purchase (30d+)" },
   VIP_HIGH_VALUE: { fill: "FFF3E8FF", font: "FF6B21A8", label: "VIP / High-Value" },
 };

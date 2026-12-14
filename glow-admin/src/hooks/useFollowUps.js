@@ -60,6 +60,7 @@ function recomputeBucketsAndKpis(tasks, prevKpis = {}) {
     ).length,
     CONFIRMED: tasks.filter((t) => t.bucket === "CONFIRMED").length,
     CANCELLED: tasks.filter((t) => t.bucket === "CANCELLED").length,
+    FAKE: tasks.filter((t) => t.bucket === "FAKE").length,
     REPEAT_REFILL: tasks.filter((t) => t.bucket === "REPEAT_REFILL").length,
     VIP_HIGH_VALUE: tasks.filter((t) => t.bucket === "VIP_HIGH_VALUE").length,
   };

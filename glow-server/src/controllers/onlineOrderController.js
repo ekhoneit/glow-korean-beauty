@@ -1359,6 +1359,17 @@ const updateOrder = async (req, res) => {
                             status: "Pending",
                         },
                     });
+                } else if (st === "Fake") {
+                    // nobody should call a fake order: park it in the Fake tab, out of the call list
+                    await prisma.followUpTask.updateMany({
+                        where: { orderId: updatedOrder.id },
+                        data: { bucket: "FAKE", followUpType: "Fake Order", status: "Archived" },
+                    });
+                } else if (st === "Trash") {
+                    await prisma.followUpTask.updateMany({
+                        where: { orderId: updatedOrder.id, status: { notIn: ["Converted", "Archived"] } },
+                        data: { status: "Archived" },
+                    });
                 }
             } catch (fuSyncErr) {
                 console.warn("Follow-up status sync warning:", fuSyncErr.message);

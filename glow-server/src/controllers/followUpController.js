@@ -225,6 +225,7 @@ exports.getFollowUps = async (req, res) => {
       ).length,
       CONFIRMED: allTasks.filter((t) => t.bucket === "CONFIRMED").length,
       CANCELLED: allTasks.filter((t) => t.bucket === "CANCELLED").length,
+      FAKE: allTasks.filter((t) => t.bucket === "FAKE").length,
       REPEAT_REFILL: allTasks.filter((t) => t.bucket === "REPEAT_REFILL").length,
       VIP_HIGH_VALUE: allTasks.filter((t) => t.bucket === "VIP_HIGH_VALUE")
         .length,
@@ -350,6 +351,17 @@ const performFollowUpSync = async () => {
         bucket = "CANCELLED";
         // refused at the door (came back from the courier) vs cancelled before shipping
         followUpType = ord.shipment ? "Courier Return" : "Cancelled Order";
+      } else if (ord.status === "Fake") {
+        // kept for the record only: archived, so it never sits in anyone's call list
+        bucket = "FAKE";
+        followUpType = "Fake Order";
+        taskStatus = "Archived";
+      } else if (ord.status === "Trash") {
+        await prisma.followUpTask.updateMany({
+          where: { orderId: ord.id, status: { notIn: ["Converted", "Archived"] } },
+          data: { status: "Archived" },
+        });
+        continue;
       } else if (
         ord.status === "Delivered" &&
         new Date(
@@ -439,7 +451,9 @@ const performFollowUpSync = async () => {
             followUpType,
             status: isRepeatCampaign
               ? "Pending"
-              : taskStatus === "Converted" ? "Converted" : exists.status,
+              : taskStatus === "Converted" || taskStatus === "Archived" ? taskStatus
+              // marked Fake by mistake and put back: it needs a call again
+              : exists.bucket === "FAKE" ? "Pending" : exists.status,
             recoveredRevenue:
               recoveredRev > 0 ? recoveredRev : exists.recoveredRevenue,
             // A repeat campaign is a fresh call: the agent of the first order no longer

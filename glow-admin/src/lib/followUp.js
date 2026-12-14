@@ -5,6 +5,7 @@ export const FOLLOW_UP_BUCKETS = [
   { id: "PENDING_CONFIRMATION", label: "Pending / Unconfirmed", badgeClass: "bg-amber-100 text-amber-800 border border-amber-200" },
   { id: "CONFIRMED", label: "Confirmed", badgeClass: "bg-emerald-100 text-emerald-700 border border-emerald-200" },
   { id: "CANCELLED", label: "Cancelled", badgeClass: "bg-red-100 text-red-700 border border-red-200" },
+  { id: "FAKE", label: "Fake", badgeClass: "bg-gray-200 text-gray-700 border border-gray-300" },
   { id: "REPEAT_REFILL", label: "Repeat Purchase (30d+)", badgeClass: "bg-indigo-100 text-indigo-700 border border-indigo-200" },
   { id: "VIP_HIGH_VALUE", label: "VIP / High-Value", badgeClass: "bg-purple-100 text-purple-700 border border-purple-200" },
 ];
