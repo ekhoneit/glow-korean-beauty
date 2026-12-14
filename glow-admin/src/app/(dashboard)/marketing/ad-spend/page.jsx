@@ -13,6 +13,8 @@ import { apiClient } from "@/lib/apiClient";
 import { query, fmtDateTime } from "@/lib/inventory";
 import Pagination from "@/components/shared/pagination";
 import { usePagination } from "@/hooks/usePagination";
+import SpendInsights from "@/components/marketing/SpendInsights";
+import MarketerResults from "@/components/marketing/MarketerResults";
 import { PageHeader, Card, DateRangePicker, initialRange, LoadingBlock, EmptyState, Pill, btn, input, label, th, td } from "@/components/inventory/InventoryUI";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -215,6 +217,9 @@ export default function AdSpendPage() {
         <ProtectedRoute requiredPermission={["marketing.ad_spend_create", "marketing.ad_spend_manage", "marketing.pnl_view"]}>
             <div className="pb-12 text-gray-800">
                 <PageHeader icon={Megaphone} title="Ad Spend Entry" subtitle="Enter the dollars spent on ads for each product — best done after midnight for the day that just ended" />
+
+                <SpendInsights entries={data?.data || []} range={range} today={meta.today || bdDay()} mine={!meta.seesAll} />
+                <MarketerResults range={range} />
 
                 <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">
                     {canEnter && (

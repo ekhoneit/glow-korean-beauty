@@ -385,6 +385,11 @@ model OnlineOrder {
   advanceReference    String?
   advanceAt           DateTime?
   advanceBy           String?
+  // who moved the order out of Pending into Confirmed, and from where (ONLINE_ORDERS | FOLLOW_UP)
+  confirmedAt         DateTime?
+  confirmedBy         String?
+  confirmedByAuthId   String?
+  confirmedVia        String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

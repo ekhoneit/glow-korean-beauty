@@ -3,6 +3,7 @@ const { generateNumber } = require('../utils/generateNumber.js');
 const { errorResponse, successResponse } = require("../utils/responseHandler");
 const { setStockContext, stockContextOp, actorOf } = require("../utils/stockContext");
 const { readAdvanceInput, applyOrderAdvance, ADVANCE_METHODS } = require("../utils/orderAdvance");
+const { confirmStamp } = require("../utils/orderConfirm");
 const axios = require('axios');
 // BizMation removed — abandoned/failed orders are handled natively via FollowUpTask
 
@@ -1146,6 +1147,7 @@ const updateOrder = async (req, res) => {
                 id: true,
                 orderNumber: true,
                 status: true,
+                confirmedAt: true,
                 paidAmount: true,
                 orderItems: {
                     select: {
@@ -1216,6 +1218,7 @@ const updateOrder = async (req, res) => {
             }
 
             const normalizedStatus = status !== undefined ? normalizeOrderStatus(status) : undefined;
+            const confirmFields = await confirmStamp(req, existingOrder, normalizedStatus, "ONLINE_ORDERS");
 
             // =========================================================================
             // STOCK MANAGEMENT ON STATUS TRANSITIONS (Return & Cancel)
@@ -1320,6 +1323,7 @@ const updateOrder = async (req, res) => {
                     }),
                     ...(note !== undefined && { note }),
                     ...(normalizedStatus !== undefined && { status: normalizedStatus }),
+                    ...confirmFields,
                 },
                 include: {
                     orderItems: items && items.length > 0 ? {

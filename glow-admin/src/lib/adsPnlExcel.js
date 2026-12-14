@@ -89,8 +89,8 @@ const PRODUCT_COLS = [
     { key: "confirmRate", header: "Confirm %", width: 11, fmt: PCT, pct: true, group: "leads" },
     { key: "perLeadUsd", header: "Per Lead", width: 11, fmt: USD, group: "ads" },
     { key: "perConfirmUsd", header: "Per Confirm", width: 12, fmt: USD, group: "ads" },
-    { key: "usd", header: "USD Cost", width: 12, fmt: USD, group: "ads" },
-    { key: "adBdt", header: "USD Cost (৳)", width: 14, fmt: TK, group: "ads" },
+    { key: "usd", header: "Ad Cost (USD)", width: 13, fmt: USD, group: "ads" },
+    { key: "adBdt", header: "Ad Cost (৳)", width: 14, fmt: TK, group: "ads" },
     { key: "productCost", header: "Product Cost", width: 14, fmt: TK, group: "cost" },
     { key: "totalCost", header: "Total Cost", width: 14, fmt: TK, group: "cost" },
     { key: "sales", header: "Sales", width: 14, fmt: TK, group: "revenue" },
@@ -242,8 +242,8 @@ export async function downloadAdsPnlExcel({ storeName = "Glow Korean Beauty", pn
     // ---------------------------------------------------------------- 2. daily
     const dcols = [
         { key: "name", header: "Date", width: 16 },
-        { key: "usd", header: "USD Cost", width: 12, fmt: USD, group: "ads" },
-        { key: "adBdt", header: "USD Cost (৳)", width: 14, fmt: TK, group: "ads" },
+        { key: "usd", header: "Ad Cost (USD)", width: 13, fmt: USD, group: "ads" },
+        { key: "adBdt", header: "Ad Cost (৳)", width: 14, fmt: TK, group: "ads" },
         { key: "leads", header: "Fresh Leads", width: 12, fmt: INT, group: "leads" },
         { key: "confirmed", header: "Confirmed", width: 12, fmt: INT, group: "leads" },
         { key: "confirmRate", header: "Confirm %", width: 11, fmt: PCT, pct: true, group: "leads" },

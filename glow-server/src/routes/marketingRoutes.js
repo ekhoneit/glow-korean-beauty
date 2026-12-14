@@ -26,9 +26,11 @@ const ENTRY = ['marketing.ad_spend_create', 'marketing.ad_spend_manage'];
 router.use(authMiddleware);
 router.get('/products', anyOf(...ENTRY, 'marketing.pnl_view'), m.listProducts);
 router.get('/ad-spend', anyOf(...ENTRY, 'marketing.pnl_view'), m.listEntries);
+router.get('/my-results', anyOf(...ENTRY, 'marketing.pnl_view'), m.getMyResults);
 router.post('/ad-spend', anyOf(...ENTRY), m.createEntry);
 router.put('/ad-spend/:id', anyOf(...ENTRY), m.updateEntry);
 router.delete('/ad-spend/:id', anyOf(...ENTRY), m.deleteEntry);
 router.get('/pnl', anyOf('marketing.pnl_view'), m.getPnl);
+router.get('/confirmations', anyOf('marketing.pnl_view'), m.getConfirmations);
 
 module.exports = router;

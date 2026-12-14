@@ -3,6 +3,7 @@ const prisma = require('../utils/db');
 const { restoreOrderStockInTransaction } = require('./shipmentController');
 const { cachedSummaries, normalizePhone } = require('../services/courier/fraudCheckService');
 const { readAdvanceInput, applyOrderAdvance } = require('../utils/orderAdvance');
+const { confirmStamp } = require('../utils/orderConfirm');
 
 // An order that is with the courier is controlled by Steadfast/Pathao only
 const isWithCourier = async (orderId) => {
@@ -652,10 +653,12 @@ exports.convertFollowUpToOrder = async (req, res) => {
             shippingVal -
             discountVal
         );
+        const confirmFields = await confirmStamp(req, existingOrder, "Confirmed", "FOLLOW_UP", agentName);
         await prisma.$transaction(async (tx) => {
           const confirmed = await tx.onlineOrder.update({
             where: { id: existingOrder.id },
             data: {
+              ...confirmFields,
               status: "Confirmed",
               discount: discountVal,
               shippingCost: shippingVal,
@@ -733,6 +736,10 @@ exports.convertFollowUpToOrder = async (req, res) => {
           dueAmount: grandTotal,
           paidAmount: 0,
           status: "Confirmed",
+          confirmedAt: new Date(),
+          confirmedBy: agentName,
+          confirmedByAuthId: req.user?.id || null,
+          confirmedVia: "FOLLOW_UP",
           paymentStatus: "Unpaid",
           paymentMethod: "COD",
           note: `Converted from Follow-up ${task.taskCode}. ${note}`,

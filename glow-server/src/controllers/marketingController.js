@@ -248,7 +248,7 @@ const deleteEntry = async (req, res) => {
 const blank = () => ({
     usd: 0, adBdt: 0, leads: 0, confirmed: 0, units: 0, sales: 0, productCost: 0,
     deliveryCharged: 0, courierCharge: 0, deliveryProfit: 0, deliveryKnown: 0, deliveryPending: 0,
-    delivered: 0, returned: 0,
+    delivered: 0, returned: 0, shipped: 0, pending: 0, cancelled: 0, fake: 0,
 });
 const add = (a, b) => { for (const k of Object.keys(a)) a[k] += b[k] || 0; };
 
@@ -269,19 +269,21 @@ function finish(row, cancelRatio) {
     r.perOrderProfitAfterCancel = r.confirmed ? round2(r.profitAfterCancel / r.confirmed) : null;
     r.roas = r.adBdt ? round2(r.sales / r.adBdt) : null;
     r.returnRate = r.delivered + r.returned ? round2((r.returned / (r.delivered + r.returned)) * 100) : null;
+    r.aov = r.confirmed ? round2(r.sales / r.confirmed) : null;
+    r.margin = r.sales ? round2((r.profit / r.sales) * 100) : null;
+    // the most ad money one confirmed order can carry before it makes a loss
+    const rate = r.usd ? r.adBdt / r.usd : DEFAULT_RATE;
+    r.marginPerOrder = r.confirmed ? round2(r.orderMargin / r.confirmed) : null;
+    r.breakEvenCpaUsd = r.confirmed ? round2(r.orderMargin / r.confirmed / rate) : null;
+    r.breakEvenRoas = r.orderMargin > 0 ? round2(r.sales / r.orderMargin) : null;
     return r;
 }
 
-const getPnl = async (req, res) => {
-    try {
+const SHIPPED = new Set(["InCourier", "Shipped", "Delivered", "Returned", "Missing", "Lost"]);
+const bdHourOf = (date) => new Date(new Date(date).getTime() + 6 * 3600 * 1000).getUTCHours();
+
+async function computePnl({ start, end, cancelRatio, onlyProduct }) {
         const today = bdToday();
-        const end = DATE_RE.test(req.query.end || "") ? req.query.end : today;
-        const start = DATE_RE.test(req.query.start || "") ? req.query.start : addDays(end, -6);
-        if (start > end) fail(400, "The start date is after the end date");
-        if (daysBetween(start, end) > 366) fail(400, "Choose at most one year");
-        const askedRatio = num(req.query.cancelRatio ?? 0);
-        const cancelRatio = Number.isFinite(askedRatio) ? Math.min(100, Math.max(0, askedRatio)) : 0;
-        const onlyProduct = int(req.query.productId);
 
         // ---- ad spend, spread over its days, inside the range
         const spends = await prisma.adSpend.findMany({
@@ -336,7 +338,7 @@ const getPnl = async (req, res) => {
                 },
                 select: {
                     id: true, orderDate: true, status: true, discount: true, voucher_promo: true, shippingCost: true,
-                    shipment: { select: { courierCharge: true, metadata: true } },
+                    shipment: { select: { id: true, courierCharge: true, metadata: true } },
                     orderItems: {
                         select: {
                             productId: true, quantity: true, lineTotal: true,
@@ -349,9 +351,13 @@ const getPnl = async (req, res) => {
         }
 
         const scope = new Set(productIds);
+        const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, leads: 0, confirmed: 0 }));
         for (const o of orders) {
             const day = byDay.get(bdDayOf(o.orderDate));
             const confirmed = isConfirmed(o);
+            const hr = hours[bdHourOf(o.orderDate)];
+            hr.leads += 1;
+            if (confirmed) hr.confirmed += 1;
             const items = o.orderItems || [];
             const itemsValue = items.reduce((t, i) => t + num(i.lineTotal), 0);
             const orderDiscount = num(o.discount) + num(o.voucher_promo);
@@ -378,6 +384,12 @@ const getPnl = async (req, res) => {
                 const share = itemsValue > 0 ? v.value / itemsValue : 1 / Math.max(1, perProduct.size);
                 const add1 = blank();
                 add1.leads = 1;
+                if (!confirmed) {
+                    if (o.status === "Pending") add1.pending = 1;
+                    else if (o.status === "Fake") add1.fake = 1;
+                    else add1.cancelled = 1;
+                }
+                if (confirmed && (o.shipment || SHIPPED.has(o.status))) add1.shipped = 1;
                 if (confirmed) {
                     add1.confirmed = 1;
                     add1.units = v.qty;
@@ -406,21 +418,264 @@ const getPnl = async (req, res) => {
         for (const r of byProduct.values()) add(totalRow, r);
         const series = days.map((d) => ({ date: d, ...finish(byDay.get(d), cancelRatio) }));
 
-        return res.json({
-            success: true,
-            data: {
-                range: { start, end, days: days.length },
-                cancelRatio,
-                totals: finish(totalRow, cancelRatio),
-                products,
-                series,
-                platforms: [...platforms.entries()].map(([name, bdt]) => ({ name, bdt })).sort((a, b) => b.bdt - a.bdt),
-                entries: spends.length,
-            },
-        });
+        return {
+            range: { start, end, days: days.length },
+            cancelRatio,
+            totals: finish(totalRow, cancelRatio),
+            products,
+            series,
+            hours,
+            // finished days with no ad spend entered at all (marketer missed the entry?)
+            missingDays: days.filter((d) => d < today && !(byDay.get(d).usd > 0)),
+            platforms: [...platforms.entries()].map(([name, bdt]) => ({ name, bdt })).sort((a, b) => b.bdt - a.bdt),
+            entries: spends.length,
+        };
+}
+
+const getPnl = async (req, res) => {
+    try {
+        const today = bdToday();
+        const end = DATE_RE.test(req.query.end || "") ? req.query.end : today;
+        const start = DATE_RE.test(req.query.start || "") ? req.query.start : addDays(end, -6);
+        if (start > end) fail(400, "The start date is after the end date");
+        if (daysBetween(start, end) > 366) fail(400, "Choose at most one year");
+        const askedRatio = num(req.query.cancelRatio ?? 0);
+        const cancelRatio = Number.isFinite(askedRatio) ? Math.min(100, Math.max(0, askedRatio)) : 0;
+        const onlyProduct = int(req.query.productId);
+
+        // the same number of days just before, for the "vs previous period" change
+        const len = daysBetween(start, end);
+        const prevEnd = addDays(start, -1);
+        const prevStart = addDays(prevEnd, -(len - 1));
+        const [current, previous] = await Promise.all([
+            computePnl({ start, end, cancelRatio, onlyProduct }),
+            computePnl({ start: prevStart, end: prevEnd, cancelRatio, onlyProduct }),
+        ]);
+        return res.json({ success: true, data: { ...current, previous: { range: previous.range, totals: previous.totals, entries: previous.entries } } });
     } catch (err) {
         return handle(res, err, "ads pnl");
     }
 };
 
-module.exports = { listProducts, listEntries, createEntry, updateEntry, deleteEntry, getPnl, _test: { periodRange, isConfirmed, finish, bdDayOf } };
+// ------------------------------------------------------------------ who confirmed a product's leads
+const VIA_LABEL = { ONLINE_ORDERS: "Online Orders", FOLLOW_UP: "Follow-up call" };
+
+const getConfirmations = async (req, res) => {
+    try {
+        const productId = int(req.query.productId);
+        if (!productId) fail(400, "Choose a product");
+        const today = bdToday();
+        const end = DATE_RE.test(req.query.end || "") ? req.query.end : today;
+        const start = DATE_RE.test(req.query.start || "") ? req.query.start : addDays(end, -6);
+        if (start > end) fail(400, "The start date is after the end date");
+        if (daysBetween(start, end) > 366) fail(400, "Choose at most one year");
+
+        const product = await prisma.product.findUnique({ where: { id: productId }, select: { id: true, productName: true, sku: true, images: true } });
+        if (!product) fail(404, "Product not found");
+
+        const orders = await prisma.onlineOrder.findMany({
+            where: {
+                orderDate: { gte: bdStart(start), lte: bdEnd(end) },
+                status: { not: "Trash" },
+                orderItems: { some: { productId } },
+            },
+            orderBy: { orderDate: "desc" },
+            select: {
+                id: true, orderNumber: true, orderDate: true, status: true, discount: true, voucher_promo: true,
+                confirmedAt: true, confirmedBy: true, confirmedVia: true,
+                customer: { select: { fullName: true, phone: true } },
+                shipment: { select: { id: true } },
+                orderItems: { select: { productId: true, quantity: true, lineTotal: true } },
+            },
+        });
+        const ids = orders.map((o) => o.id);
+
+        // follow-up calls on these orders: who confirmed (older orders) and how many calls each agent made
+        const logs = ids.length
+            ? await prisma.followUpLog.findMany({
+                where: { followUpTask: { OR: [{ orderId: { in: ids } }, { convertedOrderId: { in: ids } }] } },
+                select: { agentName: true, disposition: true, createdAt: true, followUpTask: { select: { orderId: true, convertedOrderId: true } } },
+                orderBy: { createdAt: "asc" },
+            })
+            : [];
+        const confirmLog = new Map();
+        const calls = new Map();
+        for (const l of logs) {
+            const oid = l.followUpTask?.convertedOrderId || l.followUpTask?.orderId;
+            calls.set(l.agentName, (calls.get(l.agentName) || 0) + 1);
+            if (l.disposition === "Confirmed" && !confirmLog.has(oid)) confirmLog.set(oid, l);
+        }
+
+        const agents = new Map();
+        const via = new Map();
+        const totals = { leads: 0, confirmed: 0, pending: 0, cancelled: 0, fake: 0, recorded: 0, units: 0, sales: 0 };
+        let hoursSum = 0;
+        let hoursN = 0;
+        const rows = orders.map((o) => {
+            const items = o.orderItems || [];
+            const itemsValue = items.reduce((t, i) => t + num(i.lineTotal), 0);
+            const mine = items.filter((i) => i.productId === productId);
+            const value = mine.reduce((t, i) => t + num(i.lineTotal), 0);
+            const share = itemsValue > 0 ? value / itemsValue : 1;
+            const qty = mine.reduce((t, i) => t + (int(i.quantity) || 0), 0);
+            const sale = round2(value - (num(o.discount) + num(o.voucher_promo)) * share);
+            const confirmed = isConfirmed(o);
+            totals.leads += 1;
+
+            let by = null;
+            let at = null;
+            let how = null;
+            if (confirmed) {
+                totals.confirmed += 1;
+                totals.units += qty;
+                totals.sales += sale;
+                if (o.confirmedBy) {
+                    by = o.confirmedBy; at = o.confirmedAt; how = VIA_LABEL[o.confirmedVia] || o.confirmedVia || "Online Orders";
+                } else if (confirmLog.has(o.id)) {
+                    const l = confirmLog.get(o.id);
+                    by = l.agentName; at = l.createdAt; how = VIA_LABEL.FOLLOW_UP;
+                }
+                const key = by || "Not recorded";
+                const a = agents.get(key) || { name: key, recorded: Boolean(by), confirmed: 0, units: 0, sales: 0, delivered: 0, returned: 0, calls: 0 };
+                a.confirmed += 1;
+                a.units += qty;
+                a.sales += sale;
+                if (o.status === "Delivered") a.delivered += 1;
+                if (o.status === "Returned" || (o.status === "Cancelled" && o.shipment)) a.returned += 1;
+                agents.set(key, a);
+                via.set(how || "Not recorded", (via.get(how || "Not recorded") || 0) + 1);
+                if (by) totals.recorded += 1;
+                if (at) {
+                    hoursSum += Math.max(0, (new Date(at) - new Date(o.orderDate)) / 3600000);
+                    hoursN += 1;
+                }
+            } else if (o.status === "Pending") totals.pending += 1;
+            else if (o.status === "Fake") totals.fake += 1;
+            else totals.cancelled += 1;
+
+            return {
+                id: o.id, orderNumber: o.orderNumber, orderDate: o.orderDate, status: o.status, confirmed,
+                customer: o.customer?.fullName || "", phone: o.customer?.phone || "",
+                qty, sale, confirmedBy: by, confirmedAt: at, via: how,
+                hoursToConfirm: at ? round2(Math.max(0, (new Date(at) - new Date(o.orderDate)) / 3600000)) : null,
+            };
+        });
+        for (const [name, n] of calls) if (agents.has(name)) agents.get(name).calls = n;
+
+        totals.sales = round2(totals.sales);
+        totals.confirmRate = totals.leads ? round2((totals.confirmed / totals.leads) * 100) : 0;
+        totals.avgHoursToConfirm = hoursN ? round2(hoursSum / hoursN) : null;
+
+        return res.json({
+            success: true,
+            data: {
+                product: { id: product.id, name: product.productName, sku: product.sku || "", image: firstImage(product.images) },
+                range: { start, end },
+                totals,
+                agents: [...agents.values()]
+                    .map((a) => ({ ...a, sales: round2(a.sales), share: totals.confirmed ? round2((a.confirmed / totals.confirmed) * 100) : 0 }))
+                    .sort((a, b) => Number(b.recorded) - Number(a.recorded) || b.confirmed - a.confirmed),
+                via: [...via.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
+                orders: rows,
+            },
+        });
+    } catch (err) {
+        return handle(res, err, "ads confirmations");
+    }
+};
+
+// ------------------------------------------------------------------ marketer's own results (counts only, no taka)
+// Leads and confirmations for the products the marketer advertised, next to the dollars they entered.
+// Sales, costs and profit are never sent from here.
+const getMyResults = async (req, res) => {
+    try {
+        const today = bdToday();
+        const end = DATE_RE.test(req.query.end || "") ? req.query.end : today;
+        const start = DATE_RE.test(req.query.start || "") ? req.query.start : addDays(end, -29);
+        if (start > end) fail(400, "The start date is after the end date");
+        if (daysBetween(start, end) > 366) fail(400, "Choose at most one year");
+        const me = await whoIs(req);
+        const all = seesAll(me.perms);
+
+        const spends = await prisma.adSpend.findMany({
+            where: {
+                startDate: { lte: asDate(end) },
+                endDate: { gte: asDate(start) },
+                ...(all ? {} : { createdByAuthId: req.user?.id || "__none__" }),
+            },
+            select: { productId: true, startDate: true, endDate: true, usdAmount: true, product: { select: { productName: true, images: true } } },
+        });
+
+        const days = [];
+        for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
+        const byDay = new Map(days.map((d) => [d, { date: d, usd: 0, leads: 0, confirmed: 0 }]));
+        const rows = new Map();
+        const rowOf = (pid, s) => {
+            if (!rows.has(pid)) rows.set(pid, { productId: pid, name: s?.product?.productName || `#${pid}`, image: firstImage(s?.product?.images), usd: 0, leads: 0, confirmed: 0, pending: 0, cancelled: 0, fake: 0 });
+            return rows.get(pid);
+        };
+        for (const s of spends) {
+            const s0 = dayStr(s.startDate);
+            const s1 = dayStr(s.endDate);
+            const n = daysBetween(s0, s1);
+            const from = s0 > start ? s0 : start;
+            const to = s1 < end ? s1 : end;
+            rowOf(s.productId, s).usd += (num(s.usdAmount) / n) * daysBetween(from, to);
+            for (let d = from; d <= to; d = addDays(d, 1)) byDay.get(d).usd += num(s.usdAmount) / n;
+        }
+
+        const ids = [...rows.keys()];
+        const orders = ids.length
+            ? await prisma.onlineOrder.findMany({
+                where: { orderDate: { gte: bdStart(start), lte: bdEnd(end) }, status: { not: "Trash" }, orderItems: { some: { productId: { in: ids } } } },
+                select: { orderDate: true, status: true, shipment: { select: { id: true } }, orderItems: { select: { productId: true } } },
+            })
+            : [];
+        for (const o of orders) {
+            const confirmed = isConfirmed(o);
+            const day = byDay.get(bdDayOf(o.orderDate));
+            const seen = new Set();
+            for (const i of o.orderItems) {
+                if (!rows.has(i.productId) || seen.has(i.productId)) continue;
+                seen.add(i.productId);
+                const r = rows.get(i.productId);
+                r.leads += 1;
+                if (day) day.leads += 1;
+                if (confirmed) {
+                    r.confirmed += 1;
+                    if (day) day.confirmed += 1;
+                } else if (o.status === "Pending") r.pending += 1;
+                else if (o.status === "Fake") r.fake += 1;
+                else r.cancelled += 1;
+            }
+        }
+
+        const shape = (r) => ({
+            ...r,
+            usd: round2(r.usd),
+            confirmRate: r.leads ? round2((r.confirmed / r.leads) * 100) : 0,
+            perLeadUsd: r.leads ? round2(r.usd / r.leads) : null,
+            perConfirmUsd: r.confirmed ? round2(r.usd / r.confirmed) : null,
+        });
+        const products = [...rows.values()].map(shape).sort((a, b) => b.leads - a.leads || b.usd - a.usd);
+        const totals = shape(products.reduce((t, r) => {
+            for (const k of ["usd", "leads", "confirmed", "pending", "cancelled", "fake"]) t[k] += r[k];
+            return t;
+        }, { usd: 0, leads: 0, confirmed: 0, pending: 0, cancelled: 0, fake: 0 }));
+
+        return res.json({
+            success: true,
+            data: {
+                range: { start, end },
+                mine: !all,
+                totals,
+                products,
+                series: [...byDay.values()].map((d) => ({ ...d, usd: round2(d.usd) })),
+            },
+        });
+    } catch (err) {
+        return handle(res, err, "marketer results");
+    }
+};
+
+module.exports = { listProducts, listEntries, createEntry, updateEntry, deleteEntry, getPnl, getConfirmations, getMyResults, _test: { periodRange, isConfirmed, finish, bdDayOf } };
