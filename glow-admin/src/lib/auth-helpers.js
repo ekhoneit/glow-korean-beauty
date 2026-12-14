@@ -39,6 +39,30 @@ export function isTokenExpired(token) {
     }
 }
 
+// ---- Inactivity timeout ----
+// The admin is signed out after 1 hour with no activity (mouse, keyboard, scroll, touch).
+// The deadline lives in localStorage so every open tab shares it.
+export const IDLE_TIMEOUT_MS = 60 * 60 * 1000;
+const SESSION_DEADLINE_KEY = 'admin_session_expires_at';
+
+export function isSessionIdleExpired() {
+    if (typeof window === 'undefined') return false;
+    const at = Number(localStorage.getItem(SESSION_DEADLINE_KEY));
+    return Number.isFinite(at) && at > 0 && Date.now() > at;
+}
+
+// Push the deadline 1 hour ahead. An already expired session is never revived
+// (e.g. a laptop waking from sleep), unless force is set on a fresh sign-in.
+export function touchSession(force = false) {
+    if (typeof window === 'undefined') return false;
+    if (!force) {
+        if (!localStorage.getItem('supabase_access_token')) return false;
+        if (isSessionIdleExpired()) return false;
+    }
+    localStorage.setItem(SESSION_DEADLINE_KEY, String(Date.now() + IDLE_TIMEOUT_MS));
+    return true;
+}
+
 export function clearSession() {
     if (typeof window !== 'undefined') {
         localStorage.removeItem('supabase_access_token');
@@ -138,10 +162,10 @@ export async function verifyOtp(email, otp, isPasswordReset = false) {
         if (response.data.success && response.data.data.session) {
             // New sign-in: drop anything cached for the previous account first
             purgeAccountCaches();
-            // Store session in localStorage (30-minute session)
+            // Store session in localStorage (signs out after 1 hour of inactivity)
             localStorage.setItem('supabase_access_token', response.data.data.session.access_token);
             localStorage.setItem('supabase_refresh_token', response.data.data.session.refresh_token);
-            localStorage.setItem('admin_session_expires_at', String(Date.now() + 30 * 60 * 1000));
+            touchSession(true);
 
             // Store user data
             localStorage.setItem('supabase_user', JSON.stringify(response.data.data.user));
@@ -169,10 +193,10 @@ export async function login(email, password) {
         if (response.data.success && response.data.data.session) {
             // New sign-in: drop anything cached for the previous account first
             purgeAccountCaches();
-            // Store session in localStorage (30-minute session)
+            // Store session in localStorage (signs out after 1 hour of inactivity)
             localStorage.setItem('supabase_access_token', response.data.data.session.access_token);
             localStorage.setItem('supabase_refresh_token', response.data.data.session.refresh_token);
-            localStorage.setItem('admin_session_expires_at', String(Date.now() + 30 * 60 * 1000));
+            touchSession(true);
 
             // Store user data
             localStorage.setItem('supabase_user', JSON.stringify(response.data.data.user));
@@ -333,14 +357,13 @@ export async function refreshToken() {
 }
 
 
-// Check if user is authenticated (30-minute localStorage session)
+// Check if user is authenticated (expires after 1 hour of inactivity)
 export function isAuthenticated() {
     if (typeof window === 'undefined') return false;
     const token = localStorage.getItem('supabase_access_token');
     const user = localStorage.getItem('supabase_user');
     if (!token || !user) return false;
-    const expiresAt = localStorage.getItem('admin_session_expires_at');
-    if (expiresAt && Date.now() > Number(expiresAt)) {
+    if (isSessionIdleExpired()) {
         clearSession();
         return false;
     }

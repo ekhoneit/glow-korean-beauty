@@ -15,6 +15,8 @@ import {
     clearSession,
     notifyAuthChange,
     isTokenExpired,
+    isSessionIdleExpired,
+    touchSession,
 } from '@/lib/auth-helpers';
 
 const AuthContext = createContext(null);
@@ -133,6 +135,45 @@ export function AuthProvider({ children }) {
 
         return () => clearInterval(interval);
     }, [logout, user]);
+
+    // Auto sign-out after 1 hour without any activity
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+
+        let lastTouch = 0;
+        const signOutIfIdle = () => {
+            if (localStorage.getItem('supabase_access_token') && isSessionIdleExpired()) {
+                logout();
+                return true;
+            }
+            return false;
+        };
+        const onActivity = () => {
+            const now = Date.now();
+            if (now - lastTouch < 15000) return; // write at most every 15 s
+            lastTouch = now;
+            if (!signOutIfIdle()) touchSession();
+        };
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') {
+                lastTouch = 0;
+                onActivity();
+            }
+        };
+
+        const events = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'wheel'];
+        events.forEach((e) => window.addEventListener(e, onActivity, { passive: true }));
+        document.addEventListener('visibilitychange', onVisible);
+
+        signOutIfIdle() || touchSession();
+        const interval = setInterval(signOutIfIdle, 30000);
+
+        return () => {
+            events.forEach((e) => window.removeEventListener(e, onActivity));
+            document.removeEventListener('visibilitychange', onVisible);
+            clearInterval(interval);
+        };
+    }, [logout]);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
