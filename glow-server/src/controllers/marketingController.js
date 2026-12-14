@@ -462,22 +462,33 @@ const VIA_LABEL = { ONLINE_ORDERS: "Online Orders", FOLLOW_UP: "Follow-up call" 
 
 const getConfirmations = async (req, res) => {
     try {
-        const productId = int(req.query.productId);
-        if (!productId) fail(400, "Choose a product");
+        const productId = int(req.query.productId); // none = every product advertised in the range
         const today = bdToday();
         const end = DATE_RE.test(req.query.end || "") ? req.query.end : today;
         const start = DATE_RE.test(req.query.start || "") ? req.query.start : addDays(end, -6);
         if (start > end) fail(400, "The start date is after the end date");
         if (daysBetween(start, end) > 366) fail(400, "Choose at most one year");
 
-        const product = await prisma.product.findUnique({ where: { id: productId }, select: { id: true, productName: true, sku: true, images: true } });
-        if (!product) fail(404, "Product not found");
+        let product = null;
+        let scope;
+        if (productId) {
+            product = await prisma.product.findUnique({ where: { id: productId }, select: { id: true, productName: true, sku: true, images: true } });
+            if (!product) fail(404, "Product not found");
+            scope = new Set([productId]);
+        } else {
+            const advertised = await prisma.adSpend.findMany({
+                where: { startDate: { lte: asDate(end) }, endDate: { gte: asDate(start) } },
+                select: { productId: true },
+                distinct: ["productId"],
+            });
+            scope = new Set(advertised.map((a) => a.productId));
+        }
 
-        const orders = await prisma.onlineOrder.findMany({
+        const orders = !scope.size ? [] : await prisma.onlineOrder.findMany({
             where: {
                 orderDate: { gte: bdStart(start), lte: bdEnd(end) },
                 status: { not: "Trash" },
-                orderItems: { some: { productId } },
+                orderItems: { some: { productId: { in: [...scope] } } },
             },
             orderBy: { orderDate: "desc" },
             select: {
@@ -514,7 +525,7 @@ const getConfirmations = async (req, res) => {
         const rows = orders.map((o) => {
             const items = o.orderItems || [];
             const itemsValue = items.reduce((t, i) => t + num(i.lineTotal), 0);
-            const mine = items.filter((i) => i.productId === productId);
+            const mine = items.filter((i) => scope.has(i.productId));
             const value = mine.reduce((t, i) => t + num(i.lineTotal), 0);
             const share = itemsValue > 0 ? value / itemsValue : 1;
             const qty = mine.reduce((t, i) => t + (int(i.quantity) || 0), 0);
@@ -569,7 +580,8 @@ const getConfirmations = async (req, res) => {
         return res.json({
             success: true,
             data: {
-                product: { id: product.id, name: product.productName, sku: product.sku || "", image: firstImage(product.images) },
+                product: product ? { id: product.id, name: product.productName, sku: product.sku || "", image: firstImage(product.images) } : null,
+                products: scope.size,
                 range: { start, end },
                 totals,
                 agents: [...agents.values()]

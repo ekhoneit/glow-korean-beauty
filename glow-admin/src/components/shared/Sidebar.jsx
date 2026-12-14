@@ -52,6 +52,7 @@ import {
   SlidersHorizontal,
   Undo2,
   Megaphone,
+  UserCheck,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -171,6 +172,7 @@ const NAVIGATION_ITEMS = [
     subItems: [
       { name: "Ad Spend Entry", href: "/marketing/ad-spend", icon: PenLine, permission: ["marketing.ad_spend_create", "marketing.ad_spend_manage"] },
       { name: "Ads P&L Dashboard", href: "/marketing/pnl", icon: TrendingUp, permission: "marketing.pnl_view" },
+      { name: "Agent Confirmations", href: "/marketing/pnl/confirmations", icon: UserCheck, permission: "marketing.pnl_view" },
     ]
   },
   {

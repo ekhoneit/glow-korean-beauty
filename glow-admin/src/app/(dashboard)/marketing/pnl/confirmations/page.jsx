@@ -12,7 +12,7 @@ import { fetcher } from "@/utils/authHeader";
 import { query, fmtDateTime, rangeLabel } from "@/lib/inventory";
 import Pagination from "@/components/shared/pagination";
 import { usePagination } from "@/hooks/usePagination";
-import { Card, DateRangePicker, initialRange, LoadingBlock, EmptyState, btn } from "@/components/inventory/InventoryUI";
+import { Card, DateRangePicker, initialRange, LoadingBlock, EmptyState, btn, input } from "@/components/inventory/InventoryUI";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 const tk = (n) => `৳${Math.round(Number(n || 0)).toLocaleString("en-US")}`;
@@ -97,10 +97,12 @@ function ConfirmationsView() {
     const productId = params.get("productId") || "";
     const fallback = initialRange("last_7");
     const range = { ...fallback, start: params.get("start") || fallback.start, end: params.get("end") || fallback.end, preset: params.get("start") ? "custom" : fallback.preset };
-    const setRange = (r) => router.replace(`/marketing/pnl/confirmations${query({ productId, start: r.start, end: r.end })}`);
+    const go = (next) => router.replace(`/marketing/pnl/confirmations${query({ productId, start: range.start, end: range.end, ...next })}`);
+    const setRange = (r) => go({ start: r.start, end: r.end });
+    const { data: productData } = useSWR(`${API_URL}/api/marketing/products`, fetcher, { revalidateOnFocus: false });
     const [tab, setTab] = useState("confirmed");
 
-    const { data, isLoading } = useSWR(productId ? `${API_URL}/api/marketing/confirmations${query({ productId, start: range.start, end: range.end })}` : null, fetcher, { revalidateOnFocus: false, keepPreviousData: true });
+    const { data, isLoading } = useSWR(`${API_URL}/api/marketing/confirmations${query({ productId, start: range.start, end: range.end })}`, fetcher, { revalidateOnFocus: false, keepPreviousData: true });
     const d = data?.data;
     const t = d?.totals || {};
     const agents = useMemo(() => d?.agents || [], [d]);
@@ -114,10 +116,6 @@ function ConfirmationsView() {
     const pg = usePagination(orders);
     const leader = agents.find((a) => a.recorded);
 
-    if (!productId) {
-        return <div className="bg-white rounded-xl border border-gray-200"><EmptyState icon={Package} title="No product chosen" text="Open this page from a product's Confirm % on the Ads P&L." /></div>;
-    }
-
     return (
         <div className="pb-14 text-gray-800">
             {/* header */}
@@ -126,15 +124,19 @@ function ConfirmationsView() {
                     <Link href="/marketing/pnl" className="p-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 shrink-0" title="Back to Ads P&L"><ArrowLeft size={18} /></Link>
                     <span className="w-14 h-14 rounded-xl border border-gray-200 bg-white overflow-hidden shrink-0 inline-flex items-center justify-center shadow-sm">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {d?.product?.image ? <img src={d.product.image} alt="" className="w-full h-full object-cover" /> : <Package size={20} className="text-gray-300" />}
+                        {d?.product?.image ? <img src={d.product.image} alt="" className="w-full h-full object-cover" /> : productId ? <Package size={20} className="text-gray-300" /> : <UserCheck size={22} className="text-secound" />}
                     </span>
                     <div className="min-w-0">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-secound">Who confirmed the orders</p>
-                        <h1 className="text-xl font-bold text-gray-900 truncate">{d?.product?.name || "…"}</h1>
-                        <p className="text-xs text-gray-500">{rangeLabel(range)}</p>
+                        <h1 className="text-xl font-bold text-gray-900 truncate">{productId ? d?.product?.name || "…" : "All advertised products"}</h1>
+                        <p className="text-xs text-gray-500">{rangeLabel(range)}{!productId && d ? ` · ${d.products} product${d.products === 1 ? "" : "s"} with ad spend` : ""}</p>
                     </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    <select value={productId} onChange={(e) => go({ productId: e.target.value })} className={`${input} w-auto max-w-[260px] cursor-pointer`} aria-label="Product">
+                        <option value="">All advertised products</option>
+                        {(productData?.data || []).map((p) => <option key={p.id} value={p.id}>{p.productName}</option>)}
+                    </select>
                     <DateRangePicker value={range} onChange={setRange} />
                     <Link href="/agent-performance" className={btn.outline}><Headphones size={14} /> Agent Performance</Link>
                 </div>
@@ -143,7 +145,7 @@ function ConfirmationsView() {
             {isLoading && !d ? (
                 <LoadingBlock text="Finding who confirmed…" />
             ) : !t.leads ? (
-                <div className="bg-white rounded-xl border border-gray-200 shadow-sm"><EmptyState icon={Users} title="No fresh leads in this period" text="No orders for this product in the chosen dates." /></div>
+                <div className="bg-white rounded-xl border border-gray-200 shadow-sm"><EmptyState icon={Users} title="No fresh leads in this period" text={productId ? "No orders for this product in the chosen dates." : "No advertised product got orders in the chosen dates. Ad spend has to be entered for a product to appear here."} /></div>
             ) : (
                 <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
@@ -154,7 +156,7 @@ function ConfirmationsView() {
                     </div>
 
                     <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
-                        <Card className="xl:col-span-2 rounded-xl" title="Confirmed orders by agent" subtitle="Each bar is one person's confirmed orders for this product">
+                        <Card className="xl:col-span-2 rounded-xl" title="Confirmed orders by agent" subtitle={`Each bar is one person's confirmed orders${productId ? " for this product" : " for the advertised products"}`}>
                             <div className="px-2 py-4" style={{ height: Math.max(200, agents.length * 46 + 40) }}>
                                 <ResponsiveContainer width="100%" height="100%">
                                     <BarChart data={agents.map((a) => ({ name: a.name.length > 22 ? `${a.name.slice(0, 21)}…` : a.name, full: a.name, confirmed: a.confirmed }))} layout="vertical" margin={{ top: 4, right: 28, left: 8, bottom: 4 }}>
@@ -232,7 +234,7 @@ function ConfirmationsView() {
                     <Card
                         className="rounded-xl"
                         title="Orders"
-                        subtitle="Every fresh lead for this product in the period"
+                        subtitle={`Every fresh lead${productId ? " for this product" : " for the advertised products"} in the period`}
                         actions={
                             <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs font-semibold">
                                 {[["confirmed", `Confirmed (${t.confirmed})`], ["open", `Not confirmed (${t.leads - t.confirmed})`], ["all", `All (${t.leads})`]].map(([k, l]) => (
