@@ -9,6 +9,7 @@ const {
   assignFollowUpAgent,
   convertFollowUpToOrder,
   cancelFollowUpOrder,
+  markFollowUpFake,
   updateFollowUpStatus,
   getAgentPerformance,
 } = require("../controllers/followUpController");
@@ -21,6 +22,7 @@ router.post("/:id/log", authMiddleware, logFollowUpCall);
 router.patch("/:id/assign", authMiddleware, assignFollowUpAgent);
 router.post("/:id/convert", authMiddleware, convertFollowUpToOrder);
 router.post("/:id/cancel", authMiddleware, cancelFollowUpOrder);
+router.post("/:id/fake", authMiddleware, markFollowUpFake);
 router.patch("/:id/status", authMiddleware, updateFollowUpStatus);
 
 module.exports = router;

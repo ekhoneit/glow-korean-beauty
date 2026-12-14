@@ -909,6 +909,60 @@ exports.cancelFollowUpOrder = async (req, res) => {
   }
 };
 
+// POST /api/follow-ups/:id/fake — Mark the order Fake and move the task to the Fake tab.
+// Stock is left as it is, the same as setting Fake from Online Orders.
+exports.markFollowUpFake = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { note = "" } = req.body || {};
+
+    const task = await prisma.followUpTask.findUnique({ where: { id } });
+    if (!task) {
+      return res.status(404).json({ success: false, message: "Follow-up task not found" });
+    }
+    if (await isWithCourier(task.orderId)) {
+      return res.status(409).json({ success: false, message: "This order is already with the courier — it cannot be marked Fake from here." });
+    }
+
+    const agentName = req.user?.name || req.user?.email || "Sales Agent";
+    const agentId = req.user?.id || null;
+
+    if (task.orderId) {
+      await prisma.onlineOrder.update({ where: { id: task.orderId }, data: { status: "Fake" } });
+    }
+
+    await prisma.followUpLog.create({
+      data: {
+        followUpTaskId: id,
+        agentId,
+        agentName,
+        disposition: "Fake",
+        sourceBucket: task.bucket,
+        note: note || "Marked fake by agent during follow-up",
+      },
+    });
+
+    const updated = await prisma.followUpTask.update({
+      where: { id },
+      data: {
+        bucket: "FAKE",
+        followUpType: "Fake Order",
+        status: "Archived",
+        assignedAgentId: agentId || task.assignedAgentId,
+        assignedAgentName: agentId ? agentName : task.assignedAgentName || agentName,
+        lastContactedAt: new Date(),
+        notes: note || task.notes,
+      },
+      include: { logs: { orderBy: { createdAt: "desc" } } },
+    });
+
+    return res.json({ success: true, message: "Marked as fake and moved to the Fake tab", task: updated });
+  } catch (error) {
+    console.error("markFollowUpFake error:", error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // PATCH /api/follow-ups/:id/status
 exports.updateFollowUpStatus = async (req, res) => {
   try {

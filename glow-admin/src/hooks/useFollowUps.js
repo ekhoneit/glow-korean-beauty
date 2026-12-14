@@ -343,6 +343,28 @@ export function useFollowUps() {
     return res;
   };
 
+  const markFake = async (task, { note }, agentName) => {
+    applyOptimisticTaskUpdate({
+      ...task,
+      bucket: "FAKE",
+      followUpType: "Fake Order",
+      status: "Archived",
+      assignedAgentName: task.assignedAgentName || agentName || "Agent",
+      updatedAt: new Date().toISOString(),
+      logs: [{ id: Date.now(), disposition: "Fake", note: note || "Marked fake by agent during follow-up", agentName: agentName || "Agent", createdAt: new Date().toISOString() }, ...(task.logs || [])],
+    });
+    revalidateOrdersAndDashboard(task.orderId, "Fake");
+
+    const res = await apiClient(`/api/follow-ups/${task.id}/fake`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    });
+    if (res.success && res.task) applyOptimisticTaskUpdate(res.task);
+    mutate();
+    revalidateOrdersAndDashboard(task.orderId, "Fake");
+    return res;
+  };
+
   const syncFollowUps = async () => {
     const res = await apiClient("/api/follow-ups/sync", { method: "POST" });
     await mutate();
@@ -367,6 +389,7 @@ export function useFollowUps() {
     logCall,
     convertOrder,
     cancelOrder,
+    markFake,
     syncFollowUps,
   };
 }

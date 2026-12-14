@@ -108,6 +108,7 @@ function FollowUpContent() {
     logCall,
     convertOrder,
     cancelOrder,
+    markFake,
     syncFollowUps,
     mutate: mutateFollowUps,
   } = useFollowUps();
@@ -509,6 +510,23 @@ function FollowUpContent() {
       );
     } catch (err) {
       toast.error(err.message || "Failed to cancel order");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleMarkFake = async () => {
+    if (!selectedTask) return;
+    if (!window.confirm(`Mark ${selectedTask.customerName || "this customer"}'s order as Fake? It leaves the call list and moves to the Fake tab.`)) return;
+    const targetTask = selectedTask;
+    setCancelling(true);
+    setSelectedTask(null);
+    try {
+      await markFake(targetTask, { note: callNote || "Marked fake by agent during follow-up" }, agentDisplayName);
+      toast.success("Marked as fake — moved to the Fake tab");
+    } catch (err) {
+      toast.error(err.message || "Failed to mark as fake");
+      mutateFollowUps();
     } finally {
       setCancelling(false);
     }
@@ -1230,7 +1248,7 @@ function FollowUpContent() {
                       )}
                     </>
                   )}
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {canConvert && (
                       <button
                         type="button"
@@ -1249,6 +1267,16 @@ function FollowUpContent() {
                         className="py-2.5 px-3 rounded bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
                       >
                         {cancelling ? "Cancelling..." : "Cancel Order"}
+                      </button>
+                    )}
+                    {canCancel && selectedTask.bucket !== "FAKE" && (
+                      <button
+                        type="button"
+                        onClick={handleMarkFake}
+                        disabled={converting || cancelling}
+                        className="py-2.5 px-3 rounded bg-gray-700 hover:bg-gray-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      >
+                        Mark as Fake
                       </button>
                     )}
                   </div>
