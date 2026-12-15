@@ -8,6 +8,7 @@ import useSWR from "swr";
 import toast from "react-hot-toast";
 import { Server, Eye, EyeOff, Copy, Check, Send, Trash2, ChevronDown, AlertTriangle } from "lucide-react";
 import { apiClient } from "@/lib/apiClient";
+import { confirmAction } from "@/lib/confirm";
 
 const inputCls =
   "w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-md text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary";
@@ -90,7 +91,7 @@ export default function CapiConnectionCard() {
   };
 
   const disconnect = async () => {
-    if (!window.confirm("Remove the Conversions API token? Server events stop; the browser Pixel keeps working.")) return;
+    if (!(await confirmAction({ title: "Remove Conversions API?", text: "Server events stop; the browser Pixel keeps working.", confirmText: "Remove" }))) return;
     setBusy("delete");
     try {
       await apiClient("/api/capi/settings", { method: "DELETE" });

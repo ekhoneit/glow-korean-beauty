@@ -13,6 +13,7 @@ import ExportButtons from "@/components/accounting/ExportButtons";
 import { useSuppliers, money, qty } from "@/lib/inventory";
 import { InventoryNavTabs, PageHeader, StatCard, Card, LoadingBlock, EmptyState, Pill, btn, input, th, td } from "@/components/inventory/InventoryUI";
 import { SupplierFormModal, SupplierPaymentModal } from "@/components/inventory/SupplierModals";
+import { confirmAction } from "@/lib/confirm";
 
 const waNumber = (p) => {
     const d = String(p || "").replace(/\D/g, "");
@@ -42,7 +43,7 @@ export default function SuppliersPage() {
     }, [suppliers, search]);
 
     const remove = async (s) => {
-        if (!confirm(`Delete supplier "${s.name}"?`)) return;
+        if (!(await confirmAction({ title: "Delete supplier?", text: `"${s.name}" will be deleted.`, confirmText: "Delete" }))) return;
         try {
             const res = await apiClient(`/api/inventory/suppliers/${s.id}`, { method: "DELETE" });
             toast.success(res.message);

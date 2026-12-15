@@ -32,6 +32,7 @@ import {
   FileSpreadsheet,
   BarChart3,
 } from "lucide-react";
+import { confirmAction } from "@/lib/confirm";
 
 const BUCKETS = FOLLOW_UP_BUCKETS;
 
@@ -517,7 +518,7 @@ function FollowUpContent() {
 
   const handleMarkFake = async () => {
     if (!selectedTask) return;
-    if (!window.confirm(`Mark ${selectedTask.customerName || "this customer"}'s order as Fake? It leaves the call list and moves to the Fake tab.`)) return;
+    if (!(await confirmAction({ title: "Mark as Fake?", text: `${selectedTask.customerName || "This customer"}'s order will be marked Fake. It leaves the call list and moves to the Fake tab.`, confirmText: "Mark as Fake" }))) return;
     const targetTask = selectedTask;
     setCancelling(true);
     setSelectedTask(null);

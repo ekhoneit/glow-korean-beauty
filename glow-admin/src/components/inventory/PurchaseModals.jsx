@@ -7,6 +7,7 @@ import { ShoppingBag, Undo2, Loader2, PackageCheck, Ban, Wallet, Trash2, Printer
 import { apiClient } from "@/lib/apiClient";
 import { money, qty, fmtDate, fmtDateTime, todayBD, PURCHASE_STATUS } from "@/lib/inventory";
 import { Modal, Pill, LoadingBlock, btn, input, label, th, td } from "./InventoryUI";
+import { confirmAction } from "@/lib/confirm";
 
 export const RETURN_REASONS = ["Damaged / Defective", "Expired / Short Expiry", "Wrong Item", "Excess Quantity", "Quality Issue", "Other"];
 
@@ -41,7 +42,9 @@ export function PurchaseDetailModal({ purchaseId, onClose, onChanged, onPay, onR
             cancel: p.status === "RECEIVED" ? "Cancel this purchase? Its items will be taken back out of stock, and any payment stays as an advance with the supplier." : "Cancel this purchase order?",
             delete: "Delete this purchase permanently?",
         }[kind];
-        if (!confirm(msg)) return;
+        const titles = { receive: "Receive purchase?", cancel: "Cancel purchase?", delete: "Delete purchase?" };
+        const buttons = { receive: "Receive", cancel: "Cancel purchase", delete: "Delete" };
+        if (!(await confirmAction({ title: titles[kind], text: msg, confirmText: buttons[kind], cancelText: "Go back", danger: kind !== "receive", icon: kind === "receive" ? "question" : "warning" }))) return;
         setBusy(kind);
         try {
             const res = await apiClient(kind === "delete" ? `/api/inventory/purchases/${p.id}` : `/api/inventory/purchases/${p.id}/${kind}`, { method: kind === "delete" ? "DELETE" : "POST" });
@@ -57,7 +60,7 @@ export function PurchaseDetailModal({ purchaseId, onClose, onChanged, onPay, onR
     };
 
     const deletePayment = async (pay) => {
-        if (!confirm(`Delete payment ${pay.paymentNo} of ${money(pay.amount)}?`)) return;
+        if (!(await confirmAction({ title: "Delete payment?", text: `Payment ${pay.paymentNo} of ${money(pay.amount)} will be deleted.`, confirmText: "Delete" }))) return;
         try {
             await apiClient(`/api/inventory/supplier-payments/${pay.id}`, { method: "DELETE" });
             toast.success("Payment deleted");

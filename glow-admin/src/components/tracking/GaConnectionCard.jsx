@@ -7,6 +7,7 @@ import useSWR from "swr";
 import toast from "react-hot-toast";
 import { BarChart3, Eye, EyeOff, Copy, Check, PlugZap, Trash2, ChevronDown } from "lucide-react";
 import { apiClient } from "@/lib/apiClient";
+import { confirmAction } from "@/lib/confirm";
 
 const inputCls =
   "w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-md text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary";
@@ -97,7 +98,7 @@ export default function GaConnectionCard() {
   };
 
   const disconnect = async () => {
-    if (!window.confirm("Disconnect Google Analytics? The Google Analytics dashboard will stop showing data until it is connected again.")) return;
+    if (!(await confirmAction({ title: "Disconnect Google Analytics?", text: "The Google Analytics dashboard will stop showing data until it is connected again.", confirmText: "Disconnect" }))) return;
     setBusy("delete");
     try {
       await apiClient("/api/analytics/settings", { method: "DELETE" });

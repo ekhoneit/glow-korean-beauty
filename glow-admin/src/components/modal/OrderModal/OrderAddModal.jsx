@@ -9,6 +9,7 @@ import { toast } from "react-hot-toast";
 import { apiClient } from "@/lib/apiClient";
 import { useCustomers, useProducts } from "@/lib/dataFetch";
 import CustomerAddModal from "@/components/modal/CustomerModal/CustomerAddModal";
+import { confirmAction } from "@/lib/confirm";
 
 const OrderAddModal = ({ isOpen, onClose, onSuccess }) => {
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -909,8 +910,8 @@ const OrderAddModal = ({ isOpen, onClose, onSuccess }) => {
                                     <h3 className="font-semibold text-gray-800 text-sm">Order Items ({orderItems.length})</h3>
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            if (window.confirm("Clear all items from order?")) {
+                                        onClick={async () => {
+                                            if (await confirmAction({ title: "Clear all items?", text: "All items will be removed from this order.", confirmText: "Clear all" })) {
                                                 setOrderItems([]);
                                                 toast.success("All items removed");
                                             }

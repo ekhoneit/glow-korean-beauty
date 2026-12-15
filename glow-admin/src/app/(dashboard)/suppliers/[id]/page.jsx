@@ -14,6 +14,7 @@ import ExportButtons from "@/components/accounting/ExportButtons";
 import { useSupplierStatement, money, fmtDate, rangeLabel } from "@/lib/inventory";
 import { InventoryNavTabs, PageHeader, StatCard, Card, DateRangePicker, initialRange, LoadingBlock, EmptyState, Pill, btn, th, td } from "@/components/inventory/InventoryUI";
 import { SupplierFormModal, SupplierPaymentModal } from "@/components/inventory/SupplierModals";
+import { confirmAction } from "@/lib/confirm";
 
 const KIND = {
     purchase: { label: "Purchase", cls: "bg-blue-50 text-blue-700", icon: ShoppingBag },
@@ -34,7 +35,7 @@ export default function SupplierStatementPage() {
     const s = data?.supplier;
 
     const deletePayment = async (e) => {
-        if (!confirm(`Delete payment ${e.no} of ${money(e.debit)}?`)) return;
+        if (!(await confirmAction({ title: "Delete payment?", text: `Payment ${e.no} of ${money(e.debit)} will be deleted.`, confirmText: "Delete" }))) return;
         try {
             const res = await apiClient(`/api/inventory/supplier-payments/${e.id}`, { method: "DELETE" });
             toast.success(res.message);

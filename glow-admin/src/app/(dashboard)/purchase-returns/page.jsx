@@ -13,6 +13,7 @@ import ExportButtons from "@/components/accounting/ExportButtons";
 import { usePurchaseReturns, usePurchases, useSuppliers, money, qty, fmtDate, rangeLabel } from "@/lib/inventory";
 import { InventoryNavTabs, PageHeader, StatCard, Card, DateRangePicker, initialRange, LoadingBlock, EmptyState, Modal, btn, input, label, th, td } from "@/components/inventory/InventoryUI";
 import { PurchaseReturnModal } from "@/components/inventory/PurchaseModals";
+import { confirmAction } from "@/lib/confirm";
 
 function ChoosePurchaseModal({ open, onClose, onChoose, suppliers }) {
     const [supplierId, setSupplierId] = useState("all");
@@ -65,7 +66,7 @@ export default function PurchaseReturnsPage() {
     const { returns, totals, isLoading, mutate } = usePurchaseReturns({ start: range.start, end: range.end, supplierId });
 
     const remove = async (r) => {
-        if (!confirm(`Delete return ${r.returnNo}? ${qty(r.quantity)} unit(s) will be put back into stock and ${money(r.totalAmount)} added back to what you owe ${r.supplier?.name}.`)) return;
+        if (!(await confirmAction({ title: `Delete return ${r.returnNo}?`, text: `${qty(r.quantity)} unit(s) will be put back into stock and ${money(r.totalAmount)} added back to what you owe ${r.supplier?.name}.`, confirmText: "Delete" }))) return;
         try {
             const res = await apiClient(`/api/inventory/purchase-returns/${r.id}`, { method: "DELETE" });
             toast.success(res.message);

@@ -14,6 +14,7 @@ import {
     InventoryNavTabs, PageHeader, StatCard, Card, DateRangePicker, initialRange, LoadingBlock, EmptyState, Modal, ProductUnitPicker, UnitThumb, Pill,
     btn, input, label, th, td,
 } from "@/components/inventory/InventoryUI";
+import { confirmAction } from "@/lib/confirm";
 
 const DEFAULT_REASONS = {
     ADDITION: ["Stock Count Correction", "Found Stock", "Customer Return (manual)", "Gift / Free Stock Received", "Other"],
@@ -45,7 +46,7 @@ function CreateAdjustmentModal({ open, onClose, onSaved, reasons }) {
         const bad = lines.find((l) => !(parseInt(l.quantity, 10) >= 1));
         if (bad) return toast.error(`Enter a quantity for ${bad.productName}`);
         const goesNegative = lines.find((l) => l.type === "SUBTRACTION" && l.stock - parseInt(l.quantity, 10) < 0);
-        if (goesNegative && !confirm(`${goesNegative.productName} will go below zero (${l2(goesNegative)}). Save anyway?`)) return;
+        if (goesNegative && !(await confirmAction({ title: "Stock will go below zero", text: `${goesNegative.productName} will go below zero (${l2(goesNegative)}). Save anyway?`, confirmText: "Save anyway" }))) return;
         setSaving(true);
         try {
             const res = await apiClient("/api/inventory/adjustments", {
@@ -265,7 +266,7 @@ export default function StockAdjustmentPage() {
     const reasonOptions = useMemo(() => (type === "all" ? [...new Set([...reasons.SUBTRACTION, ...reasons.ADDITION])] : reasons[type]), [type, reasons]);
 
     const remove = async (a) => {
-        if (!confirm(`Delete ${a.adjustmentNo}? The stock change will be reversed.`)) return;
+        if (!(await confirmAction({ title: `Delete ${a.adjustmentNo}?`, text: "The stock change will be reversed.", confirmText: "Delete" }))) return;
         try {
             const res = await apiClient(`/api/inventory/adjustments/${a.id}`, { method: "DELETE" });
             toast.success(res.message);
