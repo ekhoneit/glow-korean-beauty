@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { authMiddleware } = require("../middlewares/authMiddleware");
+const { hasAnyPermission } = require("../middlewares/permissionMiddleware");
 const {
   getFollowUps,
   syncFollowUps,
@@ -22,7 +23,7 @@ router.post("/:id/log", authMiddleware, logFollowUpCall);
 router.patch("/:id/assign", authMiddleware, assignFollowUpAgent);
 router.post("/:id/convert", authMiddleware, convertFollowUpToOrder);
 router.post("/:id/cancel", authMiddleware, cancelFollowUpOrder);
-router.post("/:id/fake", authMiddleware, markFollowUpFake);
+router.post("/:id/fake", authMiddleware, hasAnyPermission("follow_up.mark_fake"), markFollowUpFake);
 router.patch("/:id/status", authMiddleware, updateFollowUpStatus);
 
 module.exports = router;

@@ -24,6 +24,15 @@ const INHERIT_FROM = {
     'accounting.fund_create': 'accounting.view',
     // Ads Manager (Meta / Google ad data) for whoever already sees the Ads P&L
     'marketing.ads_manager_view': 'marketing.pnl_view',
+    'marketing.ads_manager_export': 'marketing.pnl_view',
+    'marketing.pnl_export': 'marketing.pnl_view',
+    'marketing.agent_confirmations_view': 'marketing.pnl_view',
+    // connections were on cms.update before they got their own permission
+    'marketing.ads_manager_connect': 'cms.update',
+    'analytics.ga_connect': 'cms.update',
+    'analytics.capi_manage': 'cms.update',
+    // Mark as Fake used to come with the cancel permission
+    'follow_up.mark_fake': ['follow_up.cancel', 'follow_up.manage'],
 };
 
 const ROLE_PERMISSIONS = {
@@ -62,8 +71,9 @@ async function ensurePermissions() {
     }
     for (const [slug, parent] of Object.entries(INHERIT_FROM)) {
         if (!isNew.has(slug) || !idBySlug[slug]) continue;
+        const parents = Array.isArray(parent) ? parent : [parent];
         const holders = await prisma.rolePermission.findMany({
-            where: { permission: { slug: parent } },
+            where: { permission: { slug: { in: parents } } },
             select: { roleId: true },
         });
         if (holders.length) {

@@ -8,8 +8,21 @@ import { useStoreSetting, useUpdateStoreSetting } from "@/hooks/useStoreSetting"
 import GaConnectionCard from "@/components/tracking/GaConnectionCard";
 import CapiConnectionCard from "@/components/tracking/CapiConnectionCard";
 import MetaAdsConnectionCard from "@/components/tracking/MetaAdsConnectionCard";
+import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
+import { usePermission } from "@/context/PermissionProvider";
+
+const PAGE_PERMISSIONS = ["cms.update", "analytics.ga_connect", "analytics.capi_manage", "marketing.ads_manager_connect"];
 
 export default function TrackingSettingsPage() {
+  return (
+    <ProtectedRoute requiredPermission={PAGE_PERMISSIONS}>
+      <TrackingSettings />
+    </ProtectedRoute>
+  );
+}
+
+function TrackingSettings() {
+  const { hasPermission } = usePermission();
   const { settings, isLoading, mutate } = useStoreSetting();
   const { updateSettings } = useUpdateStoreSetting();
 
@@ -71,6 +84,7 @@ export default function TrackingSettingsPage() {
         </p>
       </div>
 
+      {hasPermission("cms.update") && (
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 space-y-3">
           <div className="flex items-center justify-between gap-3">
@@ -121,11 +135,11 @@ export default function TrackingSettingsPage() {
           </button>
         </div>
       </form>
+      )}
 
-      <CapiConnectionCard />
-      <MetaAdsConnectionCard />
-
-      <GaConnectionCard />
+      {hasPermission("analytics.capi_manage") && <CapiConnectionCard />}
+      {hasPermission("marketing.ads_manager_connect") && <MetaAdsConnectionCard />}
+      {hasPermission("analytics.ga_connect") && <GaConnectionCard />}
     </div>
   );
 }

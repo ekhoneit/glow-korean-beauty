@@ -156,7 +156,7 @@ export default function AdsPnlPage() {
     const busiest = [...(pnl?.hours || [])].sort((a, b) => b.leads - a.leads)[0];
     const bestDay = [...series].filter((d) => d.leads).sort((a, b) => b.profitAfterCancel - a.profitAfterCancel)[0];
     const byProfit = [...products].sort((a, b) => b.profitAfterCancel - a.profitAfterCancel);
-    const confirmHref = (pid) => `/marketing/pnl/confirmations${query({ productId: pid, start: range.start, end: range.end })}`;
+    const confirmHref = (pid) => !hasPermission("marketing.agent_confirmations_view") ? null : `/marketing/pnl/confirmations${query({ productId: pid, start: range.start, end: range.end })}`;
     const platformPie = (pnl?.platforms || []).map((p) => ({ name: p.name, value: p.bdt, fill: PLATFORM_COLORS[p.name] || PLATFORM_COLORS.Other }));
     const bars = products.map((p) => ({ name: p.name.length > 26 ? `${p.name.slice(0, 25)}…` : p.name, full: p.name, profit: p.profitAfterCancel }));
 
@@ -181,9 +181,11 @@ export default function AdsPnlPage() {
         <ProtectedRoute requiredPermission="marketing.pnl_view">
             <div className="pb-14 text-gray-800">
                 <PageHeader icon={TrendingUp} title="Ads Profit & Loss" subtitle="What each taka spent on ads brought back — leads, confirmed orders, cost and profit per product">
-                    <button type="button" onClick={exportExcel} disabled={exporting || !products.length} className={`${btn.outline} disabled:opacity-50`}>
-                        {exporting ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} />} Export Excel
-                    </button>
+                    {hasPermission("marketing.pnl_export") && (
+                        <button type="button" onClick={exportExcel} disabled={exporting || !products.length} className={`${btn.outline} disabled:opacity-50`}>
+                            {exporting ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} />} Export Excel
+                        </button>
+                    )}
                     {hasPermission(["marketing.ad_spend_create", "marketing.ad_spend_manage"]) && (
                         <Link href="/marketing/ad-spend" className={btn.primary}><Plus size={14} /> Add ad spend</Link>
                     )}

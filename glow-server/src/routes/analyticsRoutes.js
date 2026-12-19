@@ -12,10 +12,10 @@ const {
     testGaSettings,
 } = require('../controllers/analyticsController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
-const { requireTrackingAdmin } = require('../middlewares/requireTrackingAdmin');
+const { hasAnyPermission } = require('../middlewares/permissionMiddleware');
 
-// GA connection settings: admin users with Pixel, GTM & GA access (cms.update) only
-const manage = [authMiddleware, requireTrackingAdmin];
+// GA connection settings (Pixel, GTM & GA page)
+const manage = [authMiddleware, hasAnyPermission('analytics.ga_connect')];
 
 router.get('/settings', manage, getGaSettings);
 router.put('/settings', manage, saveGaSettings);

@@ -2,30 +2,16 @@
 // (Search / YouTube / Display) as GA4 reports them. Read only — nothing here changes an ad.
 const express = require('express');
 const router = express.Router();
-const prisma = require('../utils/db');
 const metaAds = require('../services/metaAds');
 const googleAds = require('../services/googleAdsReport');
 const { authMiddleware } = require('../middlewares/authMiddleware');
-const { requireTrackingAdmin } = require('../middlewares/requireTrackingAdmin');
+const { hasAnyPermission } = require('../middlewares/permissionMiddleware');
 
 const fail = (res, e) => res.status(e.status || 500).json({ success: false, message: e.message, notConnected: Boolean(e.notConnected) || undefined });
 
-// the dashboard: marketing.ads_manager_view (or cms.update, who connects the accounts)
-const canView = async (req, res, next) => {
-    try {
-        const admin = await prisma.adminUser.findFirst({
-            where: { authId: req.user?.id || '__none__' },
-            select: { role: { select: { permissions: { select: { permission: { select: { slug: true } } } } } } },
-        });
-        if (!admin) return res.status(403).json({ success: false, message: 'Admin access required' });
-        const has = new Set((admin.role?.permissions || []).map((p) => p.permission.slug));
-        if (!has.has('marketing.ads_manager_view') && !has.has('cms.update')) return res.status(403).json({ success: false, message: 'Permission denied' });
-        next();
-    } catch (err) {
-        return res.status(500).json({ success: false, message: err.message });
-    }
-};
-const manage = [authMiddleware, requireTrackingAdmin];
+// the dashboard: marketing.ads_manager_view (or whoever connects the account)
+const canView = hasAnyPermission('marketing.ads_manager_view', 'marketing.ads_manager_connect');
+const manage = [authMiddleware, hasAnyPermission('marketing.ads_manager_connect')];
 
 // ---- Meta connection (Pixel, GTM & GA page)
 router.get('/meta/settings', manage, async (req, res) => {

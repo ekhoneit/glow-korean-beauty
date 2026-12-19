@@ -96,6 +96,7 @@ function FollowUpContent() {
   const canCancel =
     hasPermission("follow_up.cancel") || hasPermission("follow_up.manage");
   const canExport = hasPermission("follow_up.export_excel");
+  const canMarkFake = hasPermission("follow_up.mark_fake");
   const canViewPerformance = hasPermission("follow_up.performance_own") || hasPermission("follow_up.performance_all");
   const canSync =
     hasPermission("follow_up.create") || hasPermission("follow_up.manage");
@@ -1270,7 +1271,7 @@ function FollowUpContent() {
                         {cancelling ? "Cancelling..." : "Cancel Order"}
                       </button>
                     )}
-                    {canCancel && selectedTask.bucket !== "FAKE" && (
+                    {canMarkFake && selectedTask.bucket !== "FAKE" && (
                       <button
                         type="button"
                         onClick={handleMarkFake}

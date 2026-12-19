@@ -54,3 +54,19 @@ exports.hasPermission = (permissionSlug) => {
 
 // For used example in route 
 // router.patch("/:id", authMiddleware, hasPermission("order.update"), updateOrder);
+
+// Passes when the admin's role holds any one of the given permissions. Use after authMiddleware.
+exports.hasAnyPermission = (...slugs) => async (req, res, next) => {
+    try {
+        const admin = await prisma.adminUser.findFirst({
+            where: { authId: req.user?.id || "__none__" },
+            select: { role: { select: { permissions: { select: { permission: { select: { slug: true } } } } } } },
+        });
+        if (!admin) return res.status(403).json({ success: false, message: "Admin access required" });
+        const has = new Set((admin.role?.permissions || []).map((p) => p.permission.slug));
+        if (!slugs.some((s) => has.has(s))) return res.status(403).json({ success: false, message: "Permission denied" });
+        next();
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
+    }
+};

@@ -31,6 +31,6 @@ router.post('/ad-spend', anyOf(...ENTRY), m.createEntry);
 router.put('/ad-spend/:id', anyOf(...ENTRY), m.updateEntry);
 router.delete('/ad-spend/:id', anyOf(...ENTRY), m.deleteEntry);
 router.get('/pnl', anyOf('marketing.pnl_view'), m.getPnl);
-router.get('/confirmations', anyOf('marketing.pnl_view'), m.getConfirmations);
+router.get('/confirmations', anyOf('marketing.agent_confirmations_view'), m.getConfirmations);
 
 module.exports = router;

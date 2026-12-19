@@ -87,16 +87,18 @@ export default function AdsManagerPage() {
     };
 
     return (
-        <ProtectedRoute requiredPermission={["marketing.ads_manager_view", "cms.update"]}>
+        <ProtectedRoute requiredPermission={["marketing.ads_manager_view", "marketing.ads_manager_connect"]}>
             <div className="pb-14 text-gray-800">
                 <PageHeader icon={BarChart3} title="Ads Manager" subtitle="Every Facebook, Instagram, Google and YouTube ad in one place — what is running, what it cost and what it brought, for any date">
                     <button type="button" onClick={() => setRefreshTick((x) => x + 1)} className={btn.ghost} title="Read the latest numbers from Meta / Google now">
                         <RefreshCw size={14} /> Refresh
                     </button>
-                    <button type="button" onClick={exportExcel} disabled={exporting} className={btn.outline}>
-                        {exporting ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} />} Export Excel
-                    </button>
-                    {hasPermission("cms.update") && (
+                    {hasPermission("marketing.ads_manager_export") && (
+                        <button type="button" onClick={exportExcel} disabled={exporting} className={btn.outline}>
+                            {exporting ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} />} Export Excel
+                        </button>
+                    )}
+                    {hasPermission("marketing.ads_manager_connect") && (
                         <Link href="/tracking-settings" className={btn.ghost}><Settings2 size={14} /> Connections</Link>
                     )}
                 </PageHeader>

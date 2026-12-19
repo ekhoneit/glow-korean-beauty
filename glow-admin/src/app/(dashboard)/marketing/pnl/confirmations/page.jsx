@@ -307,7 +307,7 @@ function ConfirmationsView() {
 
 export default function ConfirmationsPage() {
     return (
-        <ProtectedRoute requiredPermission="marketing.pnl_view">
+        <ProtectedRoute requiredPermission="marketing.agent_confirmations_view">
             <Suspense fallback={<LoadingBlock text="Loading…" />}>
                 <ConfirmationsView />
             </Suspense>

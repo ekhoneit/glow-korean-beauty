@@ -3,10 +3,10 @@ const express = require('express');
 const router = express.Router();
 const capi = require('../services/metaCapi');
 const { authMiddleware } = require('../middlewares/authMiddleware');
-const { requireTrackingAdmin } = require('../middlewares/requireTrackingAdmin');
+const { hasAnyPermission } = require('../middlewares/permissionMiddleware');
 
 const fail = (res, e) => res.status(e.status || 500).json({ success: false, message: e.message });
-const manage = [authMiddleware, requireTrackingAdmin];
+const manage = [authMiddleware, hasAnyPermission('analytics.capi_manage')];
 
 // Storefront browser events (sent as text/plain so the browser needs no CORS preflight).
 // Always 202: tracking must never show an error to a shopper.
