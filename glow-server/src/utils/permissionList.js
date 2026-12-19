@@ -130,6 +130,7 @@ const ALL_PERMISSIONS = [
     { module: "marketing", action: "ad_spend_create", slug: "marketing.ad_spend_create" },
     { module: "marketing", action: "ad_spend_manage", slug: "marketing.ad_spend_manage" },
     { module: "marketing", action: "pnl_view", slug: "marketing.pnl_view" },
+    { module: "marketing", action: "ads_manager_view", slug: "marketing.ads_manager_view" },
     { module: "collection", action: "view", slug: "collection.view" },
     { module: "collection", action: "create", slug: "collection.create" },
     { module: "collection", action: "update", slug: "collection.update" },

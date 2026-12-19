@@ -111,6 +111,7 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/shipments', shipmentRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/capi', metaCapiRoutes);
+app.use('/api/ads-manager', require('./routes/adsManagerRoutes'));
 app.use('/api/accounting', accountingRoutes);
 app.use('/api/marketing', marketingRoutes);
 app.use('/api/inventory', inventoryRoutes);

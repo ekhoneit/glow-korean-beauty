@@ -1,0 +1,69 @@
+// Ads Manager: Meta (Facebook / Instagram) ads read live from the Marketing API, and Google Ads
+// (Search / YouTube / Display) as GA4 reports them. Read only — nothing here changes an ad.
+const express = require('express');
+const router = express.Router();
+const prisma = require('../utils/db');
+const metaAds = require('../services/metaAds');
+const googleAds = require('../services/googleAdsReport');
+const { authMiddleware } = require('../middlewares/authMiddleware');
+const { requireTrackingAdmin } = require('../middlewares/requireTrackingAdmin');
+
+const fail = (res, e) => res.status(e.status || 500).json({ success: false, message: e.message, notConnected: Boolean(e.notConnected) || undefined });
+
+// the dashboard: marketing.ads_manager_view (or cms.update, who connects the accounts)
+const canView = async (req, res, next) => {
+    try {
+        const admin = await prisma.adminUser.findFirst({
+            where: { authId: req.user?.id || '__none__' },
+            select: { role: { select: { permissions: { select: { permission: { select: { slug: true } } } } } } },
+        });
+        if (!admin) return res.status(403).json({ success: false, message: 'Admin access required' });
+        const has = new Set((admin.role?.permissions || []).map((p) => p.permission.slug));
+        if (!has.has('marketing.ads_manager_view') && !has.has('cms.update')) return res.status(403).json({ success: false, message: 'Permission denied' });
+        next();
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
+    }
+};
+const manage = [authMiddleware, requireTrackingAdmin];
+
+// ---- Meta connection (Pixel, GTM & GA page)
+router.get('/meta/settings', manage, async (req, res) => {
+    try { return res.json({ success: true, data: await metaAds.view() }); } catch (e) { return fail(res, e); }
+});
+router.put('/meta/settings', manage, async (req, res) => {
+    try {
+        const r = await metaAds.save(req.body || {});
+        return res.json({ success: true, message: `Connected to ad account "${r.account.name}" (${r.account.currency})`, data: r.settings });
+    } catch (e) { return fail(res, e); }
+});
+router.delete('/meta/settings', manage, async (req, res) => {
+    try { await metaAds.remove(); return res.json({ success: true, message: 'Meta Ads disconnected' }); } catch (e) { return fail(res, e); }
+});
+router.get('/meta/settings/reveal', manage, async (req, res) => {
+    try { return res.json({ success: true, data: { value: await metaAds.revealToken() } }); } catch (e) { return fail(res, e); }
+});
+router.post('/meta/settings/test', manage, async (req, res) => {
+    try {
+        const a = await metaAds.test();
+        return res.json({ success: true, message: `Working: "${a.name}" · ${a.currency} · ${a.status}`, data: { account: a, settings: await metaAds.view() } });
+    } catch (e) { return fail(res, e); }
+});
+
+// ---- reports (dashboard)
+router.get('/meta/overview', authMiddleware, canView, async (req, res) => {
+    try {
+        if (req.query.refresh === '1') metaAds.clearCache();
+        return res.json({ success: true, data: await metaAds.overview({ start: req.query.start, end: req.query.end }) });
+    } catch (e) { return fail(res, e); }
+});
+router.get('/meta/breakdown', authMiddleware, canView, async (req, res) => {
+    try {
+        return res.json({ success: true, data: await metaAds.breakdown({ level: req.query.level, start: req.query.start, end: req.query.end, campaignId: req.query.campaignId }) });
+    } catch (e) { return fail(res, e); }
+});
+router.get('/google/overview', authMiddleware, canView, async (req, res) => {
+    try { return res.json({ success: true, data: await googleAds.overview({ start: req.query.start, end: req.query.end }) }); } catch (e) { return fail(res, e); }
+});
+
+module.exports = router;

@@ -235,6 +235,7 @@ const getTopPages = async (dateRange) => {
 
 module.exports = {
     NOT_CONNECTED,
+    analyticsDataClient,
     isConnected,
     testConnection,
     getAnalyticsData,

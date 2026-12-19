@@ -7,6 +7,7 @@ import LoadingSpinner from "@/components/LoadingSpinner/LoadingSpinner";
 import { useStoreSetting, useUpdateStoreSetting } from "@/hooks/useStoreSetting";
 import GaConnectionCard from "@/components/tracking/GaConnectionCard";
 import CapiConnectionCard from "@/components/tracking/CapiConnectionCard";
+import MetaAdsConnectionCard from "@/components/tracking/MetaAdsConnectionCard";
 
 export default function TrackingSettingsPage() {
   const { settings, isLoading, mutate } = useStoreSetting();
@@ -122,6 +123,7 @@ export default function TrackingSettingsPage() {
       </form>
 
       <CapiConnectionCard />
+      <MetaAdsConnectionCard />
 
       <GaConnectionCard />
     </div>

@@ -170,6 +170,7 @@ const NAVIGATION_ITEMS = [
     icon: Megaphone,
     section: "Marketing",
     subItems: [
+      { name: "Ads Manager", href: "/marketing/ads-manager", icon: BarChart3, permission: ["marketing.ads_manager_view", "cms.update"] },
       { name: "Ad Spend Entry", href: "/marketing/ad-spend", icon: PenLine, permission: ["marketing.ad_spend_create", "marketing.ad_spend_manage"] },
       { name: "Ads P&L Dashboard", href: "/marketing/pnl", icon: TrendingUp, permission: "marketing.pnl_view" },
       { name: "Agent Confirmations", href: "/marketing/pnl/confirmations", icon: UserCheck, permission: "marketing.pnl_view" },

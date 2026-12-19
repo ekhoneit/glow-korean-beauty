@@ -22,6 +22,8 @@ const INHERIT_FROM = {
     // accounting staff see and enter investments / withdrawals; cancelling one is granted by an admin
     'accounting.fund_view': 'accounting.view',
     'accounting.fund_create': 'accounting.view',
+    // Ads Manager (Meta / Google ad data) for whoever already sees the Ads P&L
+    'marketing.ads_manager_view': 'marketing.pnl_view',
 };
 
 const ROLE_PERMISSIONS = {
