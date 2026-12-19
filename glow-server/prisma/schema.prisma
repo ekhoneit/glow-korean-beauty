@@ -1392,6 +1392,8 @@ model StoreSetting {
   gtmId                       String?  @default("")
   pixelId                     String?  @default("")
   pixelTestEventCode          String?  @default("")
+  // Meta (Facebook) domain verification code, rendered as <meta name="facebook-domain-verification">
+  facebookDomainVerification  String?  @default("")
 
   // Default delivery charges: used at checkout when the cart has more than one
   // product, or the product has no delivery charge of its own

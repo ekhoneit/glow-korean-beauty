@@ -18,8 +18,16 @@ const DEFAULT_SETTINGS = {
   gtmId: "",
   pixelId: "",
   pixelTestEventCode: "",
+  facebookDomainVerification: "",
   insideDhakaDeliveryCharge: 80,
   outsideDhakaDeliveryCharge: 150
+};
+
+// Accepts the code alone or the whole <meta name="facebook-domain-verification" content="..." /> tag
+const cleanVerificationCode = (value) => {
+  const text = String(value || "").trim();
+  const fromTag = /content\s*=\s*["']([^"']*)["']/i.exec(text);
+  return (fromTag ? fromTag[1] : text).replace(/[^A-Za-z0-9_-]/g, "");
 };
 
 // a delivery charge must be a non-negative number; anything else keeps the default
@@ -68,6 +76,7 @@ const updateStoreSettings = async (req, res) => {
       gtmId,
       pixelId,
       pixelTestEventCode,
+      facebookDomainVerification,
       insideDhakaDeliveryCharge,
       outsideDhakaDeliveryCharge
     } = req.body;
@@ -76,6 +85,7 @@ const updateStoreSettings = async (req, res) => {
     if (gtmId !== undefined) dataToUpdate.gtmId = gtmId?.trim() || "";
     if (pixelId !== undefined) dataToUpdate.pixelId = pixelId?.trim() || "";
     if (pixelTestEventCode !== undefined) dataToUpdate.pixelTestEventCode = pixelTestEventCode?.trim() || "";
+    if (facebookDomainVerification !== undefined) dataToUpdate.facebookDomainVerification = cleanVerificationCode(facebookDomainVerification);
     if (siteTitle !== undefined) dataToUpdate.siteTitle = siteTitle.trim() || 'Glow Korean Beauty';
     if (logo !== undefined) dataToUpdate.logo = logo || null;
     if (footerLogo !== undefined) dataToUpdate.footerLogo = footerLogo || null;

@@ -146,6 +146,7 @@ export default async function RootLayout({ children }) {
   let dynamicGtmId = GTM_ID;
   let dynamicPixelId = process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID || "";
   let capiEnabled = false;
+  let facebookDomainVerification = "";
   try {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
     const res = await fetch(`${apiUrl}/api/store-settings`, {
@@ -160,6 +161,9 @@ export default async function RootLayout({ children }) {
         dynamicPixelId = data.data.pixelId.trim();
       }
       capiEnabled = data?.data?.capiEnabled === true;
+      if (data?.data?.facebookDomainVerification?.trim()) {
+        facebookDomainVerification = data.data.facebookDomainVerification.trim();
+      }
     }
   } catch (_) {}
   const organizationSchema = {
@@ -192,6 +196,9 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
+        {facebookDomainVerification ? (
+          <meta name="facebook-domain-verification" content={facebookDomainVerification} />
+        ) : null}
         {/* Fonts are self-hosted by next/font; product/banner photos come from Cloudinary */}
         <link rel="preconnect" href="https://res.cloudinary.com" />
       </head>

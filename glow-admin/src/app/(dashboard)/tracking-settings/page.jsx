@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
-import { Activity, Check, Tag, Facebook } from "lucide-react";
+import { Activity, Check, Tag, Facebook, ShieldCheck } from "lucide-react";
 import LoadingSpinner from "@/components/LoadingSpinner/LoadingSpinner";
 import { useStoreSetting, useUpdateStoreSetting } from "@/hooks/useStoreSetting";
 import GaConnectionCard from "@/components/tracking/GaConnectionCard";
@@ -26,7 +26,7 @@ function TrackingSettings() {
   const { settings, isLoading, mutate } = useStoreSetting();
   const { updateSettings } = useUpdateStoreSetting();
 
-  const [formData, setFormData] = useState({ gtmId: "", pixelId: "" });
+  const [formData, setFormData] = useState({ gtmId: "", pixelId: "", facebookDomainVerification: "" });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -34,6 +34,7 @@ function TrackingSettings() {
       setFormData({
         gtmId: settings.gtmId || "",
         pixelId: settings.pixelId || "",
+        facebookDomainVerification: settings.facebookDomainVerification || "",
       });
     }
   }, [settings]);
@@ -51,7 +52,7 @@ function TrackingSettings() {
     setSaving(true);
     try {
       // Only tracking fields are sent — backend does a partial update.
-      await updateSettings({ gtmId: formData.gtmId, pixelId: formData.pixelId });
+      await updateSettings({ gtmId: formData.gtmId, pixelId: formData.pixelId, facebookDomainVerification: formData.facebookDomainVerification });
       toast.success("Tracking settings saved!");
       mutate();
     } catch (err) {
@@ -103,6 +104,30 @@ function TrackingSettings() {
           />
           <p className="text-xs text-slate-500 leading-relaxed font-hind">
             আপনার ফেসবুক মেটা পিক্সেল আইডিটি (যেমন: <b>1104521979241113</b>) এখানে দিয়ে সেভ করলেই স্বয়ংক্রিয়ভাবে সরাসরি ব্রাউজার ও এক্সটেনশনে ফেসবুক ইভেন্ট ফায়ার হওয়া শুরু করবে।
+          </p>
+        </div>
+
+        <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+              <ShieldCheck size={16} className="text-primary" /> Facebook Domain Verification
+            </label>
+            <StatusPill active={!!settings?.facebookDomainVerification} />
+          </div>
+          <input
+            type="text"
+            placeholder='<meta name="facebook-domain-verification" content="..." />'
+            value={formData.facebookDomainVerification}
+            onChange={(e) => {
+              // paste the whole meta tag or just the code; only the code is kept
+              const text = e.target.value;
+              const fromTag = /content\s*=\s*["']([^"']*)["']/i.exec(text);
+              setFormData({ ...formData, facebookDomainVerification: (fromTag ? fromTag[1] : text).replace(/[^A-Za-z0-9_-]/g, "") });
+            }}
+            className={inputCls}
+          />
+          <p className="text-xs text-slate-500 leading-relaxed font-hind">
+            Meta Business Settings → Brand Safety → Domains থেকে পাওয়া পুরো meta ট্যাগটি এখানে পেস্ট করে সেভ করুন। কোডটি নিজে থেকে আলাদা হয়ে ওয়েবসাইটে বসে যাবে। ১ মিনিট পর Meta-তে <b>Verify</b> চাপুন।
           </p>
         </div>
 
