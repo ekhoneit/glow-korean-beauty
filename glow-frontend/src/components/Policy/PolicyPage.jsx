@@ -6,7 +6,7 @@ import { apiClient } from "@/lib/apiClient";
 // Policy text is written in admin (Online Store → Policies). No text = no page.
 export async function loadPolicy(slug) {
   try {
-    const r = await apiClient(`/api/policies/${slug}`, { next: { revalidate: 60, tags: ["policies", `policy-${slug}`] } });
+    const r = await apiClient(`/api/policies/${slug}`, { next: { revalidate: 30, tags: ["policies", `policy-${slug}`] } });
     return r?.data || null;
   } catch (_) {
     return null;

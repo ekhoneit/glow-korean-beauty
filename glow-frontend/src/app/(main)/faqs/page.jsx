@@ -3,12 +3,15 @@ import Link from "next/link";
 import Container from "@/components/Shared/Container";
 import { apiClient } from "@/lib/apiClient";
 
+// written in admin: render on each request (data cached 30 s), never a page frozen at build time
+export const dynamic = "force-dynamic";
+
 // FAQs written in admin → Online Store → FAQs
 export const metadata = { title: "Help & FAQs", alternates: { canonical: "/faqs" } };
 
 async function load() {
   try {
-    const r = await apiClient("/api/faqs", { next: { revalidate: 60, tags: ["faqs"] } });
+    const r = await apiClient("/api/faqs", { next: { revalidate: 30, tags: ["faqs"] } });
     return Array.isArray(r?.data) ? r.data : [];
   } catch (_) {
     return [];

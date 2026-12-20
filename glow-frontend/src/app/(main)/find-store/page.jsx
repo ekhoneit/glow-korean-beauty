@@ -4,12 +4,15 @@ import { MapPin, Phone, Mail, Clock, Navigation } from "lucide-react";
 import Container from "@/components/Shared/Container";
 import { apiClient } from "@/lib/apiClient";
 
+// written in admin: render on each request (data cached 30 s), never a page frozen at build time
+export const dynamic = "force-dynamic";
+
 // Store locations from admin → Online Store → Our Stores
 export const metadata = { title: "Store Locations", alternates: { canonical: "/find-store" } };
 
 async function load() {
   try {
-    const r = await apiClient("/api/our-store", { next: { revalidate: 60, tags: ["stores"] } });
+    const r = await apiClient("/api/our-store", { next: { revalidate: 30, tags: ["stores"] } });
     return Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : [];
   } catch (_) {
     return [];

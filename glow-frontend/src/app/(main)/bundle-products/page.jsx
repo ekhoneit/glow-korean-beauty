@@ -4,12 +4,15 @@ import Container from "@/components/Shared/Container";
 import ComboCard from "@/components/Combo/ComboCard";
 import { apiClient } from "@/lib/apiClient";
 
+// written in admin: render on each request (data cached 30 s), never a page frozen at build time
+export const dynamic = "force-dynamic";
+
 // Combo packs made in admin → Bundle Products (switched on and inside their dates)
 export const metadata = { title: "Combo Packs", description: "Save more with Glow Korean Beauty combo packs." };
 
 async function load() {
   try {
-    const r = await apiClient("/api/bundle-product?live=1&limit=100", { next: { revalidate: 60, tags: ["bundles"] } });
+    const r = await apiClient("/api/bundle-product?live=1&limit=100", { next: { revalidate: 30, tags: ["bundles"] } });
     return Array.isArray(r?.data) ? r.data : [];
   } catch (_) {
     return [];
