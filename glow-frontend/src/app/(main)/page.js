@@ -6,6 +6,7 @@ import BentoGallerySection from "@/components/Home/BentoGallerySection";
 import CategoryProductsSection from "@/components/Home/CategoryProductsSection";
 import AllProductsSection from "@/components/Home/AllProductsSection";
 import MidBannerSection from "@/components/Home/MidBannerSection";
+import CampaignSections from "@/components/Home/CampaignSections";
 import { apiClient } from "@/lib/apiClient";
 
 // ISR: visitors always get ready-made HTML instantly; it is rebuilt in the background
@@ -28,6 +29,7 @@ export default async function HomePage() {
   let collections = [];
   let bentoCards = [];
   let midBanners = [];
+  let campaignSections = [];
 
   /* eslint-disable react-hooks/immutability -- server component: the parallel fetches fill this render's own local variables */
   // All 8 API calls run in parallel (they used to run one after another)
@@ -196,6 +198,32 @@ export default async function HomePage() {
         }
       }
     })(),
+
+    // 9. One section per running discount campaign, with the products it prices
+    (async () => {
+      try {
+        const live = await apiClient("/api/discount-campaign/live", {
+          next: { revalidate: 30, tags: ["campaigns"] },
+        });
+        const campaigns = Array.isArray(live?.campaigns) ? live.campaigns : Array.isArray(live?.data?.campaigns) ? live.data.campaigns : [];
+        campaignSections = await Promise.all(
+          campaigns.map(async (campaign) => {
+            const r = await apiClient(`/api/product?campaignId=${campaign.id}&limit=20`, {
+              next: { revalidate: 30, tags: ["products", "campaigns"] },
+            });
+            const list = Array.isArray(r?.products) ? r.products : Array.isArray(r?.data?.products) ? r.data.products : Array.isArray(r) ? r : [];
+            // a product another (stronger) campaign prices belongs to that campaign's section
+            return { campaign, products: list.filter((p) => p.campaignInfo?.id === campaign.id).slice(0, 15) };
+          }),
+        );
+        campaignSections = campaignSections.filter((s) => s.products.length > 0);
+      } catch (err) {
+        if (err?.digest !== "DYNAMIC_SERVER_USAGE" && !err?.message?.includes("Dynamic server usage")) {
+          console.warn("HomePage: Could not fetch campaigns:", err.message);
+          failed.push("campaigns");
+        }
+      }
+    })(),
   ]);
 
   // If any API call failed, do not cache this render: Next keeps serving the last good page
@@ -240,6 +268,9 @@ export default async function HomePage() {
 
       {/* 2. Shop By Category (Redesigned with soft K-Beauty aesthetic) */}
       <ShopCategorySection categories={categories} />
+
+      {/* 2b. Running discount campaigns: one section each (admin → Discounts) */}
+      <CampaignSections sections={campaignSections} />
 
       {/* 3. New Arrivals Section (1-row horizontal carousel with auto-scroll and dynamic left/right arrow visibility) */}
       <NewArrivalSection

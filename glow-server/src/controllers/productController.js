@@ -293,6 +293,15 @@ async function campaignProductIds(slug) {
     return Array.from(new Set(list.flatMap((c) => Array.from(c.ids))));
 }
 
+// product ids one running campaign covers; null = every product, [] = not running
+async function oneCampaignProductIds(id) {
+    const pricing = require('../services/campaignPricing');
+    const idx = await pricing.index();
+    const c = idx.list.find((x) => x.info.id === id);
+    if (!c) return [];
+    return c.all ? null : Array.from(c.ids);
+}
+
 const getAllProduct = async (req, res) => {
     try {
         const {
@@ -326,6 +335,11 @@ const getAllProduct = async (req, res) => {
         if (req.query.campaign) {
             const ids = await campaignProductIds(String(req.query.campaign));
             if (ids !== null) where.id = { in: ids };
+        }
+        // ?campaignId=<id>: only products that one running campaign covers (home page campaign sections)
+        if (req.query.campaignId) {
+            const ids = await oneCampaignProductIds(Number(req.query.campaignId));
+            if (ids !== null) where.id = { ...(where.id || {}), in: where.id?.in ? where.id.in.filter((x) => ids.includes(x)) : ids };
         }
 
         if (status !== undefined) {
