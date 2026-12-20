@@ -4,6 +4,7 @@ const { errorResponse, successResponse } = require("../utils/responseHandler");
 const { setStockContext, stockContextOp, actorOf } = require("../utils/stockContext");
 const { readAdvanceInput, applyOrderAdvance, ADVANCE_METHODS } = require("../utils/orderAdvance");
 const { confirmStamp } = require("../utils/orderConfirm");
+const agentTime = require("../services/agentTime");
 const axios = require('axios');
 // Abandoned/failed orders are handled via FollowUpTask
 
@@ -1389,6 +1390,9 @@ const updateOrder = async (req, res) => {
             }
         }
 
+        if (status !== undefined && normalizeOrderStatus(status) !== normalizeOrderStatus(existingOrder.status)) {
+            agentTime.closeHandle(req.user, { orderId: existingOrder.id, toStatus: normalizeOrderStatus(status) });
+        }
         return successResponse(res, updatedOrder, "Order updated successfully");
     } catch (error) {
         console.error("Error updating order:", error);

@@ -256,7 +256,7 @@ export default function CourierSetupPage() {
   const update = (list) => { if (Array.isArray(list)) setSettings(list); };
 
   return (
-    <ProtectedRoute requiredPermission={["courier.steadfast", "courier.pathao"]}>
+    <ProtectedRoute requiredPermission="courier.setup">
       <div className="space-y-6 max-w-4xl mx-auto pb-16">
         <div>
           <div className="flex items-center gap-2 text-primary text-xs font-semibold uppercase tracking-wider mb-1">

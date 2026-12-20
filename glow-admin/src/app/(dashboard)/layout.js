@@ -5,6 +5,7 @@ import { prefetchFollowUps } from "@/hooks/useFollowUps";
 import Topbar from "@/components/shared/Topbar";
 import Sidebar from "@/components/shared/Sidebar";
 import { AuthProvider } from "@/context/AuthContext";
+import { useActivityPing } from "@/lib/agentActivity";
 
 
 const Layout = ({ children }) => {
@@ -12,6 +13,8 @@ const Layout = ({ children }) => {
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+    useActivityPing();
 
     // Warm Follow-up data in the background so the page opens without a skeleton
     useEffect(() => {

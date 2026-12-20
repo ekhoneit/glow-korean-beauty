@@ -7,6 +7,8 @@
 const ALL_PERMISSIONS = [
     { module: "courier", action: "Steadfast", slug: "courier.steadfast" },
     { module: "courier", action: "pathao", slug: "courier.pathao" },
+    // courier API keys / connection: only roles given this by an admin (system_admin has it)
+    { module: "courier", action: "setup", slug: "courier.setup" },
     { module: "collections", action: "view", slug: "collections.view" },
     { module: "collections", action: "delete", slug: "collections.delete" },
     { module: "collections", action: "update", slug: "collections.update" },

@@ -13,10 +13,14 @@ const {
   markFollowUpFake,
   updateFollowUpStatus,
   getAgentPerformance,
+  getPerformanceAgents,
+  savePerformanceAgents,
 } = require("../controllers/followUpController");
 
 router.get("/", authMiddleware, getFollowUps);
 router.get("/performance", authMiddleware, getAgentPerformance);
+router.get("/performance/agents", authMiddleware, getPerformanceAgents);
+router.put("/performance/agents", authMiddleware, savePerformanceAgents);
 router.post("/sync", authMiddleware, syncFollowUps);
 router.post("/:id/claim", authMiddleware, claimFollowUpTask);
 router.post("/:id/log", authMiddleware, logFollowUpCall);

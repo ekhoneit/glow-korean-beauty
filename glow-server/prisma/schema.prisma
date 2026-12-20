@@ -1418,6 +1418,9 @@ model StoreSetting {
   duplicateOrderWindowHours   Int      @default(24)
   duplicateOrderMessage       String?  @default("You recently placed an order. Our team is processing it. If you need to make changes, please contact us.")
 
+  // Agent Performance: which admin users (authId) count as agents; empty = everyone with follow-up access
+  performanceAgents           Json?
+
   // Google Tag Manager (GTM)
   gtmId                       String?  @default("")
   pixelId                     String?  @default("")
@@ -1962,4 +1965,38 @@ model AdSyncState {
   updatedAt   DateTime @updatedAt
 
   @@map("AdSyncStates")
+}
+
+// Minutes each staff member had the admin panel open and in use, per Bangladesh day
+model StaffActiveDay {
+  id          Int      @id @default(autoincrement())
+  authId      String
+  name        String?
+  day         String // YYYY-MM-DD (Asia/Dhaka)
+  minutes     Int      @default(0)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@unique([authId, day])
+  @@index([day])
+}
+
+// From an agent opening an order (Manage / details / follow-up task) to them changing its status
+model OrderHandleTime {
+  id          Int       @id @default(autoincrement())
+  authId      String
+  agentName   String?
+  orderId     Int?
+  taskId      Int?
+  orderNumber String?
+  source      String // MANAGE | DETAILS | FOLLOW_UP
+  fromStatus  String?
+  toStatus    String?
+  openedAt    DateTime  @default(now())
+  closedAt    DateTime?
+  seconds     Int?
+
+  @@index([authId, openedAt])
+  @@index([orderId])
+  @@index([taskId])
 }

@@ -4,6 +4,7 @@ const { restoreOrderStockInTransaction } = require('./shipmentController');
 const { cachedSummaries, normalizePhone } = require('../services/courier/fraudCheckService');
 const { readAdvanceInput, applyOrderAdvance } = require('../utils/orderAdvance');
 const { confirmStamp } = require('../utils/orderConfirm');
+const agentTime = require('../services/agentTime');
 
 // An order that is with the courier is controlled by Steadfast/Pathao only
 const isWithCourier = async (orderId) => {
@@ -499,6 +500,8 @@ exports.claimFollowUpTask = async (req, res) => {
         .json({ success: false, message: "Follow-up task not found" });
     }
 
+    agentTime.openHandle(req.user, { taskId: id, source: "FOLLOW_UP" });
+
     if (!existing.assignedAgentId && req.user) {
       // kept in the task's history (and the Excel "Agent History"); not counted as a call
       await prisma.followUpLog.create({
@@ -593,6 +596,9 @@ exports.logFollowUpCall = async (req, res) => {
       include: { logs: { orderBy: { createdAt: "desc" } } },
     });
 
+    if (["Confirmed", "Not Interested"].includes(disposition)) {
+      agentTime.closeHandle(req.user, { taskId: id, orderId: existing.orderId, toStatus: disposition });
+    }
     return res.json({ success: true, task: updated, log });
   } catch (error) {
     console.error("logFollowUpCall error:", error);
@@ -825,6 +831,7 @@ exports.convertFollowUpToOrder = async (req, res) => {
       include: { logs: { orderBy: { createdAt: "desc" } } },
     });
 
+    agentTime.closeHandle(req.user, { taskId: task.id, orderId: task.orderId || finalOrderId, toStatus: "Confirmed" });
     return res.json({
       success: true,
       message: "Follow-up converted to Confirmed Order!",
@@ -898,6 +905,7 @@ exports.cancelFollowUpOrder = async (req, res) => {
       include: { logs: { orderBy: { createdAt: "desc" } } },
     });
 
+    agentTime.closeHandle(req.user, { taskId: id, orderId: task.orderId, toStatus: "Cancelled" });
     return res.json({
       success: true,
       message: "Order cancelled and moved to Cancelled tab",
@@ -956,6 +964,7 @@ exports.markFollowUpFake = async (req, res) => {
       include: { logs: { orderBy: { createdAt: "desc" } } },
     });
 
+    agentTime.closeHandle(req.user, { taskId: id, orderId: task.orderId, toStatus: "Fake" });
     return res.json({ success: true, message: "Marked as fake and moved to the Fake tab", task: updated });
   } catch (error) {
     console.error("markFollowUpFake error:", error);
@@ -1060,6 +1069,20 @@ async function deliveryByTask(taskIds) {
   return map;
 }
 
+// Admin's pick of who counts as an agent on Agent Performance (authIds). Empty = everyone with follow-up access.
+async function pickedAgents() {
+  const s = await prisma.storeSetting.findUnique({ where: { id: 1 }, select: { performanceAgents: true } }).catch(() => null);
+  return Array.isArray(s?.performanceAgents) ? s.performanceAgents.map(String) : [];
+}
+
+const EMPTY_TIME = { activeMinutes: 0, activeDays: 0, firstSeenAt: null, lastSeenAt: null, handled: 0, handleAvg: null, confirmHandleAvg: null, cancelHandleAvg: null, leadConfirmed: 0, leadToConfirmAvg: null };
+// average of averages, weighted by how many each one stands for
+const weighted = (rows, avgKey, countKey) => {
+  let n = 0, t = 0;
+  for (const r of rows) if (r[avgKey] != null && r[countKey]) { n += r[countKey]; t += r[avgKey] * r[countKey]; }
+  return n ? Math.round(t / n) : null;
+};
+
 const emptyStats = (agentId, agentName) => ({
   agentId, agentName,
   actions: 0, tasks: 0, confirmed: 0, cancelled: 0, notInterested: 0, noAnswer: 0, callBack: 0, other: 0,
@@ -1085,9 +1108,11 @@ exports.getAgentPerformance = async (req, res) => {
     if (DAY.test(String(start))) createdAt.gte = new Date(`${start}T00:00:00.000+06:00`);
     if (DAY.test(String(end))) createdAt.lte = new Date(`${end}T23:59:59.999+06:00`);
     const inRange = createdAt.gte || createdAt.lte ? { createdAt } : {};
+    const picked = canAll ? await pickedAgents() : [];
+    const agentScope = agentId ? { agentId } : picked.length ? { agentId: { in: picked } } : { agentId: { not: null } };
 
     // "Claimed" (an agent opened the task) is history, not a call: left out of the numbers
-    const logWhere = { ...inRange, ...(agentId ? { agentId } : { agentId: { not: null } }), disposition: { not: "Claimed" } };
+    const logWhere = { ...inRange, ...agentScope, disposition: { not: "Claimed" } };
 
     const [logs, openTasks, admins] = await Promise.all([
       prisma.followUpLog.findMany({
@@ -1100,12 +1125,14 @@ exports.getAgentPerformance = async (req, res) => {
         orderBy: { createdAt: "asc" },
       }),
       prisma.followUpTask.findMany({
-        where: { status: { in: OPEN_STATUSES }, ...(agentId ? { assignedAgentId: agentId } : { assignedAgentId: { not: null } }) },
+        where: { status: { in: OPEN_STATUSES }, ...(agentId ? { assignedAgentId: agentId } : picked.length ? { assignedAgentId: { in: picked } } : { assignedAgentId: { not: null } }) },
         select: { assignedAgentId: true, assignedAgentName: true, nextFollowUpAt: true },
       }),
       canAll
         ? prisma.adminUser.findMany({
-            where: { status: "Active", authId: { not: null }, role: { permissions: { some: { permission: { slug: "follow_up.view" } } } } },
+            where: picked.length
+              ? { authId: { in: picked } }
+              : { status: "Active", authId: { not: null }, role: { permissions: { some: { permission: { slug: "follow_up.view" } } } } },
             select: { authId: true, name: true },
           })
         : Promise.resolve(admin?.authId ? [{ authId: admin.authId, name: admin.name }] : []),
@@ -1147,6 +1174,12 @@ exports.getAgentPerformance = async (req, res) => {
     const confirmedTaskIds = [...new Set([...byAgent.values()].flatMap((r) => [...r._confirmed.keys()]))];
     const delivery = await deliveryByTask(confirmedTaskIds);
 
+    // active time, open -> status change, order placed -> confirmed
+    const times = await agentTime.timeStats(
+      { gte: createdAt.gte, lte: createdAt.lte, startDay: DAY.test(String(start)) ? start : null, endDay: DAY.test(String(end)) ? end : null },
+      agentId ? [agentId] : picked.length ? picked : [...byAgent.keys()],
+    );
+
     const agents = [...byAgent.values()].map((row) => {
       const del = emptyDelivery();
       for (const taskId of row._confirmed.keys()) {
@@ -1173,6 +1206,7 @@ exports.getAgentPerformance = async (req, res) => {
         delivery: del,
         revenue: Math.round(revenue * 100) / 100,
         conversionRate: _tasks.size ? Math.round((_confirmed.size / _tasks.size) * 1000) / 10 : 0,
+        time: times.get(rest.agentId) || EMPTY_TIME,
       };
     }).sort((a, b) => b.confirmed - a.confirmed || b.revenue - a.revenue || b.actions - a.actions || a.agentName.localeCompare(b.agentName));
 
@@ -1193,6 +1227,15 @@ exports.getAgentPerformance = async (req, res) => {
       totalDelivery.deliveredAmount += a.delivery.deliveredAmount;
     }
     totals.delivery = finishDelivery(totalDelivery);
+    const tl = agents.map((a) => a.time);
+    totals.time = {
+      activeMinutes: tl.reduce((s, t) => s + t.activeMinutes, 0),
+      activeDays: tl.reduce((s, t) => s + t.activeDays, 0),
+      handled: tl.reduce((s, t) => s + t.handled, 0),
+      handleAvg: weighted(tl, "handleAvg", "handled"),
+      leadConfirmed: tl.reduce((s, t) => s + t.leadConfirmed, 0),
+      leadToConfirmAvg: weighted(tl, "leadToConfirmAvg", "leadConfirmed"),
+    };
 
     // ---- activity list (what exactly was done), newest first
     const dispositionFilter = {
@@ -1259,13 +1302,14 @@ exports.getAgentPerformance = async (req, res) => {
     if (canAll) {
       const seen = await prisma.followUpLog.groupBy({ by: ["agentId", "agentName"], where: { agentId: { not: null } } });
       const opts = new Map(admins.map((a) => [a.authId, a.name]));
-      for (const g of seen) if (!opts.has(g.agentId)) opts.set(g.agentId, g.agentName);
+      for (const g of seen) if (!opts.has(g.agentId) && (!picked.length || picked.includes(g.agentId))) opts.set(g.agentId, g.agentName);
       agentOptions = [...opts].map(([id, name]) => ({ agentId: id, agentName: name || "Agent" })).sort((x, y) => x.agentName.localeCompare(y.agentName));
     }
 
     return res.json({
       success: true,
       scope: canAll ? "all" : "own",
+      pickedAgents: picked,
       agentOptions,
       agentId,
       range: { start: createdAt.gte ? start : "", end: createdAt.lte ? end : "" },
@@ -1276,6 +1320,46 @@ exports.getAgentPerformance = async (req, res) => {
     });
   } catch (error) {
     console.error("getAgentPerformance error:", error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+
+// GET /api/follow-ups/performance/agents — staff who can be counted as agents, and the current pick
+exports.getPerformanceAgents = async (req, res) => {
+  try {
+    const { slugs } = await permissionsOf(req.user);
+    if (!slugs.has(PERF_ALL)) return res.status(403).json({ success: false, message: "Only someone who sees every agent can choose them" });
+    const [users, picked] = await Promise.all([
+      prisma.adminUser.findMany({
+        where: { authId: { not: null } },
+        select: { authId: true, name: true, email: true, status: true, role: { select: { name: true } } },
+        orderBy: { name: "asc" },
+      }),
+      pickedAgents(),
+    ]);
+    return res.json({
+      success: true,
+      picked,
+      users: users.map((u) => ({ authId: u.authId, name: u.name, email: u.email, active: u.status === "Active", role: u.role?.name || "" })),
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// PUT /api/follow-ups/performance/agents { authIds: [] } — empty list = everyone with follow-up access
+exports.savePerformanceAgents = async (req, res) => {
+  try {
+    const { slugs } = await permissionsOf(req.user);
+    if (!slugs.has(PERF_ALL)) return res.status(403).json({ success: false, message: "Only someone who sees every agent can choose them" });
+    const wanted = Array.isArray(req.body?.authIds) ? [...new Set(req.body.authIds.map(String))] : null;
+    if (!wanted) return res.status(400).json({ success: false, message: "authIds must be a list" });
+    const known = await prisma.adminUser.findMany({ where: { authId: { in: wanted } }, select: { authId: true } });
+    const authIds = known.map((k) => k.authId);
+    await prisma.storeSetting.upsert({ where: { id: 1 }, update: { performanceAgents: authIds }, create: { id: 1, performanceAgents: authIds } });
+    return res.json({ success: true, picked: authIds });
+  } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
 };

@@ -26,7 +26,8 @@ const {
     getPartialPending
 } = require('../controllers/shipmentController');
 const { authMiddleware } = require('../middlewares/authMiddleware');
-const { requireAdminUser } = require('../middlewares/requireAdminUser');
+const { hasAnyPermission } = require('../middlewares/permissionMiddleware');
+const courierSetup = hasAnyPermission('courier.setup');
 
 // Public Webhook callback endpoint for courier push updates
 router.post('/webhook', handleWebhook);
@@ -48,11 +49,11 @@ router.post('/fraud-reports', authMiddleware, createFraudReport);
 router.delete('/fraud-reports/:id', authMiddleware, deleteFraudReport);
 router.get('/fraud-settings', authMiddleware, getFraudSettings);
 router.get('/courier-status', authMiddleware, getCourierStatus);
-router.get('/courier-settings', authMiddleware, requireAdminUser, getCourierSettings);
-router.put('/courier-settings/:courier', authMiddleware, requireAdminUser, saveCourierSetting);
-router.get('/courier-settings/:courier/reveal/:field', authMiddleware, requireAdminUser, revealCourierSecret);
-router.post('/courier-settings/:courier/test', authMiddleware, requireAdminUser, testCourierSetting);
-router.delete('/courier-settings/:courier', authMiddleware, requireAdminUser, deleteCourierSetting);
+router.get('/courier-settings', authMiddleware, courierSetup, getCourierSettings);
+router.put('/courier-settings/:courier', authMiddleware, courierSetup, saveCourierSetting);
+router.get('/courier-settings/:courier/reveal/:field', authMiddleware, courierSetup, revealCourierSecret);
+router.post('/courier-settings/:courier/test', authMiddleware, courierSetup, testCourierSetting);
+router.delete('/courier-settings/:courier', authMiddleware, courierSetup, deleteCourierSetting);
 router.get('/', authMiddleware, getAllShipments);
 
 module.exports = router;

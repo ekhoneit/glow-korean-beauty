@@ -18,6 +18,7 @@ import { apiClient } from "@/lib/apiClient";
 import OrderAddDrawer from "@/components/modal/OrderModal/OrderAddDrawer";
 import { useRouter, useSearchParams } from "next/navigation";
 import OrderManageModal from "@/components/modal/OrderModal/OrderManageModal";
+import { markOrderOpened } from "@/lib/agentActivity";
 import CreatePaymentModal from "@/components/modal/OrderModal/CreatePaymentModal";
 import DispatchModal from "@/components/modal/CourierModal/DispatchModal";
 import OrderDetailDrawer from "@/components/modal/OrderModal/OrderDetailDrawer";
@@ -327,6 +328,7 @@ const Order = () => {
     const [drawerTab, setDrawerTab] = useState("overview");
 
     const handleOpenDrawer = (order, tab = "overview") => {
+        markOrderOpened(order?.id, "DETAILS");
         setDrawerOrder(order);
         setDrawerTab(tab);
         setIsDrawerOpen(true);
@@ -891,6 +893,7 @@ const Order = () => {
     };
 
     const openManageModal = (order) => {
+        markOrderOpened(order?.id, "MANAGE");
         setSelectedOrder(order);
         manageModal.open();
         setOpenDropdown(null);
