@@ -45,7 +45,6 @@ import PromotionalPopup from "@/components/Shared/PromotionalPopup";
 import ThemeColorInjector from "@/components/Shared/ThemeColorInjector";
 import ScrollToTop from "@/components/Shared/ScrollToTop";
 
-const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "GTM-NHMQHJNC";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://glowbeautybd.com";
@@ -143,8 +142,9 @@ export async function generateMetadata() {
 }
 
 export default async function RootLayout({ children }) {
-  let dynamicGtmId = GTM_ID;
-  let dynamicPixelId = process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID || "";
+  // Tracking IDs come only from the admin panel (Pixel, GTM & GA page); nothing is hardcoded
+  let dynamicGtmId = "";
+  let dynamicPixelId = "";
   let capiEnabled = false;
   let facebookDomainVerification = "";
   try {
@@ -154,12 +154,10 @@ export default async function RootLayout({ children }) {
     });
     if (res.ok) {
       const data = await res.json();
-      if (data?.data?.gtmId?.trim()) {
-        dynamicGtmId = data.data.gtmId.trim();
-      }
-      if (data?.data?.pixelId?.trim()) {
-        dynamicPixelId = data.data.pixelId.trim();
-      }
+      const gtm = String(data?.data?.gtmId || "").trim().toUpperCase();
+      if (/^GTM-[A-Z0-9]+$/.test(gtm)) dynamicGtmId = gtm;
+      const pixel = String(data?.data?.pixelId || "").trim();
+      if (/^\d{6,20}$/.test(pixel)) dynamicPixelId = pixel;
       capiEnabled = data?.data?.capiEnabled === true;
       if (data?.data?.facebookDomainVerification?.trim()) {
         facebookDomainVerification = data.data.facebookDomainVerification.trim();
@@ -205,17 +203,19 @@ export default async function RootLayout({ children }) {
       <body
         className={`${plusJakartaSans.variable} ${inter.variable} ${manrope.variable} ${hindSiliguri.variable} antialiased min-h-screen flex flex-col bg-white text-slate-800`}
       >
-        <Script
-          id="google-tag-manager"
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+        {dynamicGtmId ? (
+          <Script
+            id="google-tag-manager"
+            strategy="afterInteractive"
+            dangerouslySetInnerHTML={{
+              __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
 })(window,document,'script','dataLayer','${dynamicGtmId}');`,
-          }}
-        />
+            }}
+          />
+        ) : null}
         <script
           id="ld-json"
           type="application/ld+json"
@@ -223,15 +223,17 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             __html: JSON.stringify(organizationSchema),
           }}
         />
-        <noscript>
-          <iframe
-            src={`https://www.googletagmanager.com/ns.html?id=${dynamicGtmId}`}
-            height="0"
-            width="0"
-            style={{ display: "none", visibility: "hidden" }}
-          />
-        </noscript>
-        {/* Dynamic Meta Pixel - Configured via Admin Branding Settings */}
+        {dynamicGtmId ? (
+          <noscript>
+            <iframe
+              src={`https://www.googletagmanager.com/ns.html?id=${dynamicGtmId}`}
+              height="0"
+              width="0"
+              style={{ display: "none", visibility: "hidden" }}
+            />
+          </noscript>
+        ) : null}
+        {/* Meta Pixel: only when a Pixel ID is saved on the admin Pixel, GTM & GA page */}
         {dynamicPixelId ? (
           <>
             <Script
