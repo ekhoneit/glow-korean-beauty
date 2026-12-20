@@ -12,6 +12,7 @@ import { rangeLabel } from "@/lib/inventory";
 import { useStoreSetting } from "@/hooks/useStoreSetting";
 import { usePermission } from "@/context/PermissionProvider";
 import { apiClient } from "@/lib/apiClient";
+import DollarRateManager from "@/components/marketing/DollarRateManager";
 import MetaAdsView from "@/components/adsManager/MetaAdsView";
 import GoogleAdsView from "@/components/adsManager/GoogleAdsView";
 import { STATUS } from "@/components/adsManager/shared";
@@ -42,8 +43,8 @@ export default function AdsManagerPage() {
     const [range, setRange] = useState(initialRange("yesterday"));
     const [status, setStatus] = useState("all");
     const [search, setSearch] = useState("");
-    const [rate, setRate] = useState(130);
-    const [rateDraft, setRateDraft] = useState("130");
+    const [rate, setRate] = useState(null);
+    const [rateTick, setRateTick] = useState(0);
     const [refreshTick, setRefreshTick] = useState(0);
     const [metaData, setMetaData] = useState(null);
     const [googleData, setGoogleData] = useState(null);
@@ -52,30 +53,16 @@ export default function AdsManagerPage() {
 
     // one dollar rate for the whole admin (store setting): the same one Ad Spend, Ads P&L and accounting use
     const canSetRate = hasPermission("marketing.ad_spend_manage") || hasPermission("marketing.ads_manager_connect");
+    // the rate for the chosen days: each day at the rate that was in force on it (rate history)
     useEffect(() => {
-        apiClient("/api/marketing/ad-rate")
+        const q = new URLSearchParams({ start: range.start || "", end: range.end || "", platform: platform === "google" ? "GOOGLE" : "META" });
+        apiClient(`/api/marketing/ad-rate?${q}`)
             .then((r) => {
-                const n = Number(r?.data?.rate);
-                if (n > 0) { setRate(n); setRateDraft(String(n)); }
+                const n = Number(r?.data?.rangeRate || r?.data?.rate);
+                setRate(n > 0 ? n : null);
             })
             .catch(() => {});
-    }, []);
-    const applyRate = async () => {
-        const n = Number(rateDraft);
-        if (n === rate) return;
-        if (!(n > 0 && n < 1000)) {
-            setRateDraft(String(rate));
-            return toast.error("Enter the dollar rate in taka, for example 130");
-        }
-        try {
-            const r = await apiClient("/api/marketing/ad-rate", { method: "PUT", body: JSON.stringify({ rate: n }) });
-            setRate(n);
-            toast.success(r?.message || "Dollar rate saved");
-        } catch (e) {
-            setRateDraft(String(rate));
-            toast.error(e.message || "Could not save the dollar rate");
-        }
-    };
+    }, [range.start, range.end, platform, rateTick]);
 
     const onMeta = useCallback((d) => setMetaData(d), []);
     const onGoogle = useCallback((d) => setGoogleData(d), []);
@@ -149,10 +136,11 @@ export default function AdsManagerPage() {
                         </div>
                     </div>
                     <div>
-                        <label className={label}>Dollar rate (৳ for $1)</label>
-                        <input type="number" min="1" step="0.01" value={rateDraft} onChange={(e) => setRateDraft(e.target.value)} onBlur={applyRate}
-                            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} disabled={!canSetRate} className={`${input} disabled:bg-gray-50`} />
-                        <p className="text-[11px] text-gray-400 mt-1">Same rate as Ad Spend — changing it here changes it there too (new days).</p>
+                        <label className={label}>Dollar rate</label>
+                        <DollarRateManager canManage={canSetRate} onChanged={() => setRateTick((t) => t + 1)} />
+                        <p className="text-[11px] text-gray-400 mt-1">
+                            These days: <b className="text-gray-700 tabular-nums">{rate ? `৳${rate}` : "—"}</b> per $1 (each day at its own rate)
+                        </p>
                     </div>
                 </div>
 

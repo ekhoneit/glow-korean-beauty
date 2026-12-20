@@ -41,6 +41,7 @@ router.post('/links/unlink', anyOf(...ENTRY), m.deleteLinks);
 router.post('/sync', anyOf(...ENTRY, 'marketing.pnl_view'), m.syncNow);
 router.get('/ad-rate', anyOf(...ENTRY, 'marketing.pnl_view', 'marketing.ads_manager_view', 'marketing.ads_manager_connect'), m.getAdRate);
 router.put('/ad-rate', anyOf('marketing.ad_spend_manage', 'marketing.ads_manager_connect'), m.setAdRate);
+router.delete('/ad-rate/:fromDay', anyOf('marketing.ad_spend_manage', 'marketing.ads_manager_connect'), m.deleteAdRate);
 router.get('/confirmations', anyOf('marketing.agent_confirmations_view'), m.getConfirmations);
 
 module.exports = router;

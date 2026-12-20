@@ -17,6 +17,8 @@ export async function apiClient(endpoint, options = {}) {
 
     const headers = {
         "Content-Type": "application/json",
+        // product prices come back final (product discount + live campaign), worked out by the server
+        "X-Glow-App": "store",
         ...(token && {
             Authorization: `Bearer ${token}`,
         }),

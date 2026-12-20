@@ -146,26 +146,112 @@ function campaignFor(idx, productId) {
     return info;
 }
 
+// ---------------------------------------------------------------------------
+// Prices. Everything the storefront shows and charges is worked out here.
+//  regularPrice  the price before any discount
+//  sellingPrice  after the product's own discount (regularPrice above price, or its discountType/discountValue)
+//  campaign      the live campaign's discount, taken off the selling price (it stacks on the product's own discount)
+//  finalPrice    what the customer pays for one
+// ---------------------------------------------------------------------------
+const num = (v) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : 0;
+};
+const taka = (n) => Math.round(n);
+
+function ownPrice(item, product) {
+    const price = num(item.price);
+    const reg = num(item.regularPrice);
+    if (reg > price) return { regular: reg, selling: price };
+    const dv = num(product.discountValue);
+    if (dv > 0 && product.discountType) {
+        const off = product.discountType === 'Fixed' ? Math.min(dv, price) : (price * dv) / 100;
+        return { regular: price, selling: taka(price - off) };
+    }
+    return { regular: price, selling: price };
+}
+
+function campaignOff(info, base) {
+    if (!info || !(info.discountValue > 0) || base <= 0) return 0;
+    if (info.discountType === 'Fixed') return Math.min(info.discountValue, base);
+    let off = (base * info.discountValue) / 100;
+    if (info.maxDiscountAmount && off > info.maxDiscountAmount) off = info.maxDiscountAmount;
+    return taka(off);
+}
+
+/** price of a product (variant = null) or one of its variants, with the live campaign (info) on top */
+function priceOf(product, variant, info) {
+    const own = ownPrice(variant || product, product);
+    const campaignDiscount = campaignOff(info, own.selling);
+    const finalPrice = Math.max(0, own.selling - campaignDiscount);
+    return {
+        regularPrice: own.regular,
+        sellingPrice: own.selling,
+        campaignDiscount,
+        finalPrice,
+        discountPercent: own.regular > 0 ? Math.round(((own.regular - finalPrice) / own.regular) * 100) : 0,
+    };
+}
+
+/** what one unit costs at checkout right now (used by order creation and the checkout quote) */
+async function unitPrice(product, variant) {
+    const idx = await index();
+    const info = campaignFor(idx, product.id);
+    return { ...priceOf(product, variant, info), campaign: info ? { id: info.id, name: info.campaignName, minOrderAmount: info.minOrderAmount } : null };
+}
+
+// storefront copy: price fields become the final price, so every page shows what checkout will charge
+function storePrice(body) {
+    const info = body.campaignInfo || null;
+    const p = priceOf(body, null, info);
+    body.pricing = p;
+    body.price = String(p.finalPrice);
+    body.regularPrice = p.regularPrice > p.finalPrice ? String(p.regularPrice) : null;
+    body.discountType = null;
+    body.discountValue = 0;
+    if (Array.isArray(body.productVariants)) {
+        for (const v of body.productVariants) {
+            if (!v || typeof v !== 'object') continue;
+            const vp = priceOf(body, v, info);
+            v.pricing = vp;
+            v.price = String(vp.finalPrice);
+            v.regularPrice = vp.regularPrice > vp.finalPrice ? String(vp.regularPrice) : null;
+        }
+    }
+    if (info) {
+        // the discount is already inside price: keep what to show, never apply it again
+        body.campaignInfo = {
+            ...info,
+            offType: info.discountType,
+            offValue: info.discountValue,
+            discountValue: 0,
+            badgeLabel: info.badgeText || (info.discountType === 'Fixed' ? `৳${info.discountValue} OFF` : `${info.discountValue}% OFF`),
+            applied: true,
+        };
+    }
+}
+
 const looksLikeProduct = (o) => typeof o.id === 'number' && typeof o.productName === 'string' && ('price' in o || 'slug' in o);
 
 /** add campaignInfo to every product object in a response body */
-function attach(body, idx, depth = 0) {
-    if (!body || depth > 7 || !idx.list.length) return body;
+function attach(body, idx, depth = 0, store = false) {
+    if (!body || depth > 7 || (!store && !idx.list.length)) return body;
     if (Array.isArray(body)) {
-        for (const x of body) attach(x, idx, depth + 1);
+        for (const x of body) attach(x, idx, depth + 1, store);
         return body;
     }
     if (typeof body !== 'object' || body instanceof Date) return body;
-    if (looksLikeProduct(body) && body.campaignInfo === undefined) {
+    if (looksLikeProduct(body) && body.campaignInfo === undefined && body.pricing === undefined) {
         const info = campaignFor(idx, body.id);
         if (info) {
             body.campaignInfo = info;
             body.hasCampaignDiscount = true;
         }
+        if (store && 'price' in body) storePrice(body);
     }
     for (const k of Object.keys(body)) {
         const v = body[k];
-        if (v && typeof v === 'object') attach(v, idx, depth + 1);
+        if (v && typeof v === 'object') attach(v, idx, depth + 1, store);
     }
     return body;
 }
@@ -174,10 +260,13 @@ function attach(body, idx, depth = 0) {
 function withCampaigns(req, res, next) {
     if (req.method !== 'GET') return next();
     const send = res.json.bind(res);
+    // the storefront asks for final prices; the admin panel always gets the product's own fields
+    const store = String(req.get('X-Glow-App') || '').toLowerCase() === 'store';
+    if (store) res.set('Vary', 'X-Glow-App');
     res.json = (body) => {
         if (res.statusCode >= 400) return send(body);
         index()
-            .then((idx) => { try { attach(body, idx); } catch (e) { console.error('[campaigns] attach:', e.message); } send(body); })
+            .then((idx) => { try { attach(body, idx, 0, store); } catch (e) { console.error('[campaigns] attach:', e.message); } send(body); })
             .catch((e) => { console.error('[campaigns] load:', e.message); send(body); });
         return res;
     };
@@ -190,4 +279,4 @@ async function liveCampaigns() {
     return idx.list.map((x) => x.summary).filter((s) => s.appliesToAll || s.productCount > 0);
 }
 
-module.exports = { TYPES, typeOfSlug, liveWhere, liveStatus, withCampaigns, liveCampaigns, invalidate, index, attach };
+module.exports = { TYPES, typeOfSlug, liveWhere, liveStatus, withCampaigns, liveCampaigns, invalidate, index, attach, priceOf, unitPrice };

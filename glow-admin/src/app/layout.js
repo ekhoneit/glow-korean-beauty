@@ -59,7 +59,15 @@ export async function generateMetadata() {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* the saved theme is set before the page paints, so dark mode never flashes white */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem("glow-admin-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`,
+          }}
+        />
+      </head>
       <body
         className={`${inter.variable} ${manrope.variable} ${hindSiliguri.variable} antialiased font-sans`}
       >

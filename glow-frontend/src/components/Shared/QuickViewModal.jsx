@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { CampaignPanel, liveCampaign } from "@/components/Deals/CampaignBits";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -311,6 +312,10 @@ export default function QuickViewModal({ product, isOpen, onClose }) {
                   </>
                 )}
               </div>
+
+              {liveCampaign(product) && (
+                <CampaignPanel campaign={liveCampaign(product)} saving={(selectedVariant?.pricing || product.pricing)?.campaignDiscount || 0} />
+              )}
 
               {/* Stock Badge */}
               <div className="flex items-center gap-2">

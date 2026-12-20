@@ -1,4 +1,10 @@
 @import "tailwindcss";
+/* dark theme (html.dark): base + generated overrides for the colour classes in use */
+@import "./admin-dark-base.css";
+@import "./admin-dark.css";
+
+/* `dark:` utilities follow the theme switch, not the computer setting */
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #F5F7FA;

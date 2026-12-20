@@ -2000,3 +2000,28 @@ model OrderHandleTime {
   @@index([orderId])
   @@index([taskId])
 }
+
+// Dollar rate (taka for 1 USD) from a day on. A day uses the latest rate whose fromDay is on or before it,
+// so changing the rate never rewrites the days before it.
+model UsdRateHistory {
+  id        Int      @id @default(autoincrement())
+  fromDay   String   @unique // YYYY-MM-DD (Asia/Dhaka)
+  rate      Decimal  @db.Decimal(10, 2)
+  setBy     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Parcels of the orders placed on one day that have finished, per product (productId 0 = whole store).
+// ratio of a day = returned / (delivered + returned); a range adds the days up.
+model ReturnRatioDay {
+  id        Int      @id @default(autoincrement())
+  day       String // YYYY-MM-DD (Asia/Dhaka), the order date
+  productId Int // 0 = every product
+  delivered Int      @default(0)
+  returned  Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([day, productId])
+  @@index([productId, day])
+}

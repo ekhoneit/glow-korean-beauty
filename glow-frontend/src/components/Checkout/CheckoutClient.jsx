@@ -4,6 +4,7 @@
 import Container from "@/components/Shared/Container";
 import Link from "next/link";
 import { useState, useEffect, useCallback, useRef } from "react";
+import { apiClient } from "@/lib/apiClient";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { IoIosArrowForward } from "react-icons/io";
@@ -183,6 +184,46 @@ export default function CheckoutClient({ initialContact = null }) {
     }
     setIsLoaded(true);
   }, [cartLoading, cart, getBuyNowItem, isDirectBuyNow]);
+
+  // Prices in the cart were saved when the item was added. Ask the server what each line costs now
+  // (product discount + live campaign), the same way the order will be charged.
+  const quoteKey = checkoutItems
+    .filter((i) => !i.isBundle)
+    .map((i) => `${i.productId || i.id}:${i.variantId || i.productVariantId || ""}:${i.quantity || 1}`)
+    .join("|");
+  useEffect(() => {
+    if (!quoteKey) return;
+    let gone = false;
+    const lines = checkoutItems.filter((i) => !i.isBundle);
+    apiClient("/api/order/quote", {
+      method: "POST",
+      cache: "no-store",
+      body: JSON.stringify({
+        items: lines.map((i) => ({ productId: i.productId || i.id, productVariantId: i.variantId || i.productVariantId || null, quantity: i.quantity || 1 })),
+      }),
+    })
+      .then((r) => {
+        if (gone || !Array.isArray(r?.items)) return;
+        const find = (i) =>
+          r.items.find((q) => String(q.productId) === String(i.productId || i.id) && String(q.productVariantId || "") === String(i.variantId || i.productVariantId || ""));
+        setCheckoutItems((prev) => {
+          let changed = false;
+          const next = prev.map((i) => {
+            if (i.isBundle) return i;
+            const q = find(i);
+            if (!q || (parseFloat(i.price) === q.unitPrice && parseFloat(i.originalPrice || i.price) === q.regularPrice)) return i;
+            changed = true;
+            return { ...i, price: q.unitPrice, originalPrice: q.regularPrice, discountAmount: Math.max(0, q.regularPrice - q.unitPrice) };
+          });
+          return changed ? next : prev;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteKey]);
 
   const getCheckoutTotal = useCallback(() => {
     return checkoutItems.reduce((total, item) => {

@@ -12,7 +12,8 @@ import {
     Scale,
     Package,
     Calendar,
-    Truck
+    Truck,
+    Undo2
 } from "lucide-react";
 
 const ACCOUNTING_TABS = [
@@ -24,7 +25,8 @@ const ACCOUNTING_TABS = [
     { name: "Profit & Loss (P&L)", href: "/accounting/profit-and-loss", icon: Scale },
     { name: "Product-wise Sales", href: "/accounting/product-sales", icon: Package },
     { name: "Date-wise Report", href: "/accounting/date-wise-report", icon: Calendar },
-    { name: "Courier-wise Sales", href: "/accounting/courier-report", icon: Truck }
+    { name: "Courier-wise Sales", href: "/accounting/courier-report", icon: Truck },
+    { name: "Return Ratio", href: "/accounting/return-ratio", icon: Undo2 }
 ];
 
 export default function AccountingNavTabs() {

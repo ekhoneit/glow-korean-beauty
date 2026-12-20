@@ -16,6 +16,7 @@ import { useCart } from "@/hooks/useCart";
 import { trackViewItem } from "@/utils/dataLayer";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useContact } from "@/lib/dataFetch";
+import { CampaignPanel, liveCampaign } from "@/components/Deals/CampaignBits";
 import {
   calculateVariantPrice,
   formatPrice,
@@ -465,6 +466,16 @@ export default function ProductDetailsClient({
                 )}
               </div>
             </div>
+
+            {/* Live campaign: name, saving, countdown */}
+            {liveCampaign(product) && (
+              <div className="mt-3">
+                <CampaignPanel
+                  campaign={liveCampaign(product)}
+                  saving={(selectedVariant?.pricing || product.pricing)?.campaignDiscount || 0}
+                />
+              </div>
+            )}
 
             {/* Pre-Order Note banner */}
             {isPreOrder && (

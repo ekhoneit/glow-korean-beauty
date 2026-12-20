@@ -11,9 +11,11 @@ import { toast } from "react-hot-toast";
 import { useCart } from "@/hooks/useCart";
 import { useWishlist } from "@/hooks/useWishlist";
 import { getProductThumbnail } from "@/utils/productImage";
+import { CampaignBadge, CardCountdown, liveCampaign } from "@/components/Deals/CampaignBits";
 
 export default function ProductCard({ product, onOpenQuickView }) {
     const router = useRouter();
+    const campaign = liveCampaign(product);
     const { addToCart, setBuyNowItem } = useCart();
     const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
     // Hover image is fetched only after the pointer enters the card, so phones never download it
@@ -299,12 +301,15 @@ export default function ProductCard({ product, onOpenQuickView }) {
                     )}
                 </Link>
 
-                {/* Badges: Discount percentage top-left */}
-                {discountPercentage > 0 && (
-                    <div className="absolute top-2.5 left-2.5 bg-[#E11D48] text-white text-[11px] font-bold px-2 py-0.5 rounded-lg shadow-xs pointer-events-none z-10">
-                        -{discountPercentage}%
-                    </div>
-                )}
+                {/* Badges: discount percentage, then the live campaign, top-left */}
+                <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1 z-10 pointer-events-none">
+                    {discountPercentage > 0 && (
+                        <div className="bg-[#E11D48] text-white text-[11px] font-bold px-2 py-0.5 rounded-lg shadow-xs">
+                            -{discountPercentage}%
+                        </div>
+                    )}
+                    <CampaignBadge campaign={campaign} />
+                </div>
 
                 {/* Wishlist Heart button top-right */}
                 <button
@@ -393,6 +398,8 @@ export default function ProductCard({ product, onOpenQuickView }) {
                             </>
                         )}
                     </div>
+
+                    {campaign?.showCountdown && campaign.endAt && <CardCountdown endAt={campaign.endAt} />}
 
                     {/* Status Pill */}
                     <div className="flex items-center justify-between text-[11px]">

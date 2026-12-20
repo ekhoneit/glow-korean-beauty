@@ -1,0 +1,114 @@
+/* Admin dark theme — base. Active only when <html class="dark"> (Topbar theme switch, saved per device).
+   Light is the default. Brand colours (--primary #D48B80, --secondary #B88348) stay the same in both. */
+
+html.dark {
+  color-scheme: dark;
+  --background: #0f1115;
+  --foreground: #e2e5eb;
+  --light-gray: #1c2029;
+  --card-bg: #171a21;
+  --card-border: #2c323d;
+  --primary-light: #22201f;
+  --primary-soft: color-mix(in srgb, var(--primary) 18%, #171a21);
+}
+
+.dark body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* surfaces written as hex in a few places */
+.dark .bg-\[\#F5F7FA\],
+.dark .bg-\[\#f5f7fa\] { background-color: #0f1115; }
+.dark .bg-\[\#faf7f2\],
+.dark .bg-\[\#FAF7F2\],
+.dark .bg-primary-light { background-color: #22201f; }
+.dark .bg-light-gray { background-color: #1c2029; }
+.dark .text-\[\#102D50\],
+.dark .hover\:text-\[\#102D50\]:hover,
+.dark .text-foreground { color: #e2e5eb; }
+.dark .border-\[\#102D50\] { border-color: #3a414e; }
+.dark .bg-\[\#102D50\] { background-color: #23324a; }
+.dark .text-black { color: #eef0f4; }
+
+/* form fields without their own colours */
+@layer base {
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  .dark select,
+  .dark textarea {
+    background-color: #1c2029;
+    color: #e2e5eb;
+    border-color: #3a414e;
+  }
+  .dark input::placeholder,
+  .dark textarea::placeholder { color: #767e8d; }
+  .dark input:disabled,
+  .dark select:disabled,
+  .dark textarea:disabled { background-color: #171a21; color: #8f97a5; }
+  .dark option { background-color: #1c2029; color: #e2e5eb; }
+  .dark hr { border-color: #2c323d; }
+}
+/* fields that carry bg-white / bg-gray-50 also get the field colour, not the card colour */
+.dark input.bg-white:not([type="checkbox"]):not([type="radio"]),
+.dark select.bg-white,
+.dark textarea.bg-white { background-color: #1c2029; }
+
+/* shadows read as glow on dark: make them darker and softer */
+.dark .shadow-xs,
+.dark .shadow-2xs,
+.dark .shadow-sm { box-shadow: 0 1px 2px rgb(0 0 0 / 0.35); }
+.dark .shadow,
+.dark .shadow-md { box-shadow: 0 4px 10px rgb(0 0 0 / 0.35); }
+.dark .shadow-lg,
+.dark .shadow-xl,
+.dark .shadow-2xl { box-shadow: 0 12px 32px rgb(0 0 0 / 0.5); }
+
+/* the dimmed layer behind modals */
+.dark .bg-black\/50,
+.dark .bg-black\/40 { background-color: rgb(0 0 0 / 0.65); }
+
+/* gradients that fade to white (sticky columns, scroll hints) */
+.dark .from-white { --tw-gradient-from: #171a21 var(--tw-gradient-from-position); }
+.dark .via-white { --tw-gradient-via: #171a21 var(--tw-gradient-via-position); }
+.dark .to-white { --tw-gradient-to: #171a21 var(--tw-gradient-to-position); }
+
+/* scrollbars */
+.dark ::-webkit-scrollbar { width: 10px; height: 10px; }
+.dark ::-webkit-scrollbar-track { background: #12151b; }
+.dark ::-webkit-scrollbar-thumb { background: #2f3542; border-radius: 8px; border: 2px solid #12151b; }
+.dark ::-webkit-scrollbar-thumb:hover { background: #3c4352; }
+.dark * { scrollbar-color: #2f3542 #12151b; }
+
+/* charts (recharts) */
+.dark .recharts-cartesian-grid line { stroke: #262b35; }
+.dark .recharts-cartesian-axis-line,
+.dark .recharts-cartesian-axis-tick-line { stroke: #3a414e; }
+.dark .recharts-text,
+.dark .recharts-cartesian-axis-tick-value { fill: #8f97a5; }
+.dark .recharts-legend-item-text { color: #cdd2db !important; }
+.dark .recharts-default-tooltip {
+  background-color: #1c2029 !important;
+  border-color: #2c323d !important;
+  color: #e2e5eb;
+}
+.dark .recharts-tooltip-cursor { fill: rgb(255 255 255 / 0.04); }
+.dark .recharts-pie-sector path,
+.dark .recharts-pie path { stroke: #171a21; }
+
+/* SweetAlert2 popups (confirmAction) */
+.dark .swal2-popup { background: #171a21; color: #e2e5eb; border: 1px solid #2c323d; }
+.dark .swal2-title { color: #eef0f4; }
+.dark .swal2-html-container { color: #aab1bd; }
+.dark .swal2-input,
+.dark .swal2-textarea,
+.dark .swal2-select { background: #1c2029; color: #e2e5eb; border-color: #3a414e; }
+.dark .swal2-validation-message { background: #232834; color: #fda4af; }
+.dark .swal2-icon.swal2-warning { border-color: #fbbf24; color: #fbbf24; }
+
+/* rich text shown in the admin (policies, product descriptions) */
+.dark .prose { color: #cdd2db; }
+.dark .prose :where(h1, h2, h3, h4, strong, b) { color: #eef0f4; }
+.dark .prose :where(a) { color: var(--primary); }
+
+/* images with white backgrounds sit on a soft card instead of glowing */
+.dark img.bg-white { background-color: #ffffff; }

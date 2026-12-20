@@ -7,8 +7,11 @@ import {
   LogOut,
   Menu,
   RotateCcw,
-  UserPlus
+  UserPlus,
+  Sun,
+  Moon
 } from 'lucide-react';
+import { useTheme } from "@/lib/theme";
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Swal from 'sweetalert2';
@@ -18,6 +21,7 @@ import Marquee from 'react-fast-marquee';
 import { usePermission } from "@/context/PermissionProvider";
 
 const Topbar = ({ onToggleSidebar, onToggleMobileSidebar, userMenuOpen, onToggleUserMenu }) => {
+  const [theme, toggleTheme] = useTheme();
 
   const [loading, setLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -235,7 +239,7 @@ const Topbar = ({ onToggleSidebar, onToggleMobileSidebar, userMenuOpen, onToggle
                 pauseOnHover={true}
                 speed={60}
                 gradient={true}
-                gradientColor="white"
+                gradientColor={theme === "dark" ? "#171a21" : "white"}
                 gradientWidth={50}
               >
                 <div className="flex items-center gap-8">
@@ -249,6 +253,15 @@ const Topbar = ({ onToggleSidebar, onToggleMobileSidebar, userMenuOpen, onToggle
 
           {/* Right Section */}
           <div className="flex items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="h-9 w-9 inline-flex items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={theme === "dark" ? "Light mode" : "Dark mode"}
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+            </button>
             {!loading && user && (
               <UserMenu
                 userMenuOpen={userMenuOpen}

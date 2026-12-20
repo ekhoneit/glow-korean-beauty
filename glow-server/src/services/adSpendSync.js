@@ -55,10 +55,51 @@ const eachDay = (start, end) => {
 };
 
 // ------------------------------------------------------------------ dollar rate
+// Rate history (UsdRateHistory): each row is a rate from a day on. A day always uses the rate that was in
+// force on it, so a new rate never changes the days before it.
+let rateCache = null;
+let rateCacheAt = 0;
+
+/** the history, oldest first. The first time, it is built from the rates the synced days already carry. */
+async function rateHistory() {
+    if (rateCache && Date.now() - rateCacheAt < 60 * 1000) return rateCache;
+    let rows = await prisma.usdRateHistory.findMany({ orderBy: { fromDay: 'asc' } });
+    if (!rows.length) {
+        const days = await prisma.$queryRaw`SELECT to_char(date, 'YYYY-MM-DD') AS d, MAX("usdRate")::float AS r FROM "AdCampaignSpends" GROUP BY 1 ORDER BY 1`;
+        const seed = [];
+        let last = null;
+        for (const x of days) {
+            if (x.r > 0 && x.r !== last) { seed.push({ fromDay: x.d, rate: x.r, setBy: 'from synced days' }); last = x.r; }
+        }
+        const s = await prisma.storeSetting.findUnique({ where: { id: 1 }, select: { adUsdRate: true } }).catch(() => null);
+        const current = num(s?.adUsdRate);
+        if (current > 0 && current !== last) seed.push({ fromDay: seed.length ? bdToday() : '2000-01-01', rate: current, setBy: 'store setting' });
+        if (seed.length) {
+            seed[0].fromDay = '2000-01-01'; // the first rate also covers every day before it
+            await prisma.usdRateHistory.createMany({ data: seed, skipDuplicates: true });
+            rows = await prisma.usdRateHistory.findMany({ orderBy: { fromDay: 'asc' } });
+        }
+    }
+    rateCache = rows.map((r) => ({ id: r.id, fromDay: r.fromDay, rate: num(r.rate), setBy: r.setBy, setAt: r.updatedAt }));
+    rateCacheAt = Date.now();
+    return rateCache;
+}
+
+/** rate in force on a day (YYYY-MM-DD); null when no rate was ever set */
+function rateIn(history, day) {
+    let r = null;
+    for (const h of history) {
+        if (h.fromDay <= day) r = h.rate;
+        else break;
+    }
+    return r ?? (history[0] ? history[0].rate : null);
+}
+async function rateOn(day) {
+    return rateIn(await rateHistory(), day);
+}
+/** today's rate */
 async function getRate() {
-    const s = await prisma.storeSetting.findUnique({ where: { id: 1 }, select: { adUsdRate: true } }).catch(() => null);
-    const r = num(s?.adUsdRate);
-    return r > 0 ? r : 130;
+    return rateOn(bdToday());
 }
 
 const convert = (spend, currency, rate) => {
@@ -67,23 +108,72 @@ const convert = (spend, currency, rate) => {
     return { usd: r2(spend), bdt: r2(spend * rate) };
 };
 
-/** new rate from a day on: the store setting and every synced day from `from` */
-async function setRate(rate, from) {
+/** synced days [from, until] (until = null: no end) priced again at what the history says for each day */
+async function repriceDays(from, until) {
+    const history = await rateHistory();
+    const where = { date: { gte: asDate(from), ...(until ? { lte: asDate(until) } : {}) } };
+    const rows = await prisma.adCampaignSpend.findMany({ where, select: { id: true, date: true, spend: true, currency: true, usdRate: true } });
+    let changed = 0;
+    for (const row of rows) {
+        const rate = rateIn(history, dayStr(row.date));
+        if (!rate || num(row.usdRate) === rate) continue;
+        const { usd, bdt } = convert(num(row.spend), row.currency, rate);
+        await prisma.adCampaignSpend.update({ where: { id: row.id }, data: { usdRate: rate, usdAmount: usd, bdtAmount: bdt } });
+        changed += 1;
+    }
+    const today = bdToday();
+    if (changed && from <= today) await postAdExpenses(from, until && until < today ? until : today);
+    return changed;
+}
+
+/**
+ * New rate from a day on (default today). Days before `from` keep their rate; days from `from` up to the
+ * next rate change take the new one.
+ */
+async function setRate(rate, from, by = null) {
     const value = r2(num(rate));
     if (!(value > 0) || value > 1000) throw Object.assign(new Error('Enter the dollar rate in taka (for example 130)'), { status: 400 });
-    await prisma.storeSetting.update({ where: { id: 1 }, data: { adUsdRate: value } });
-    let changedDays = 0;
-    if (ISO.test(from || '')) {
-        const rows = await prisma.adCampaignSpend.findMany({ where: { date: { gte: asDate(from) } }, select: { id: true, spend: true, currency: true } });
-        for (const row of rows) {
-            const { usd, bdt } = convert(num(row.spend), row.currency, value);
-            await prisma.adCampaignSpend.update({ where: { id: row.id }, data: { usdRate: value, usdAmount: usd, bdtAmount: bdt } });
-        }
-        changedDays = rows.length;
-        const until = bdToday();
-        if (from <= until) await postAdExpenses(from, until);
-    }
-    return { rate: value, rowsUpdated: changedDays };
+    const today = bdToday();
+    const day = ISO.test(from || '') ? from : today;
+    if (day > today) throw Object.assign(new Error('The rate can start today or on an earlier day'), { status: 400 });
+    await rateHistory(); // make sure the old rates are recorded before adding the new one
+    await prisma.usdRateHistory.upsert({ where: { fromDay: day }, update: { rate: value, setBy: by }, create: { fromDay: day, rate: value, setBy: by } });
+    rateCache = null;
+    const history = await rateHistory();
+    const next = history.find((h) => h.fromDay > day);
+    const changed = await repriceDays(day, next ? addDays(next.fromDay, -1) : null);
+    await prisma.storeSetting.update({ where: { id: 1 }, data: { adUsdRate: rateIn(history, today) } }).catch(() => null);
+    return { rate: value, from: day, until: next ? addDays(next.fromDay, -1) : null, rowsUpdated: changed };
+}
+
+/** take a rate change back: its days go back to the rate before it */
+async function removeRate(fromDay) {
+    const history = await rateHistory();
+    const i = history.findIndex((h) => h.fromDay === fromDay);
+    if (i < 0) throw Object.assign(new Error('No rate starts on that day'), { status: 404 });
+    if (history.length === 1) throw Object.assign(new Error('Keep at least one rate'), { status: 400 });
+    await prisma.usdRateHistory.delete({ where: { fromDay } });
+    rateCache = null;
+    const next = history[i + 1];
+    const changed = await repriceDays(fromDay, next ? addDays(next.fromDay, -1) : null);
+    const fresh = await rateHistory();
+    await prisma.storeSetting.update({ where: { id: 1 }, data: { adUsdRate: rateIn(fresh, bdToday()) } }).catch(() => null);
+    return { rowsUpdated: changed };
+}
+
+/**
+ * The rate a range really cost at: synced spend in taka ÷ in dollars over those days (each day at its own rate).
+ * Without synced spend it is the average of the days' rates.
+ */
+async function rangeRate(start, end, platform = null) {
+    const where = { date: { gte: asDate(start), lte: asDate(end) }, campaignId: ACCOUNT, currency: 'USD', ...(platform ? { platform } : {}) };
+    const agg = await prisma.adCampaignSpend.aggregate({ where, _sum: { usdAmount: true, bdtAmount: true } });
+    const usd = num(agg._sum.usdAmount);
+    if (usd > 0) return r2(num(agg._sum.bdtAmount) / usd);
+    const history = await rateHistory();
+    const days = eachDay(start, end);
+    const rates = days.map((d) => rateIn(history, d)).filter(Boolean);
+    return rates.length ? r2(rates.reduce((s, x) => s + x, 0) / rates.length) : null;
 }
 
 // ------------------------------------------------------------------ connections
@@ -145,13 +235,8 @@ async function fetchGoogle(since, until) {
 
 /** replace the stored days [since, until] of one platform with what it reports now */
 async function store(platform, since, until, fetched) {
-    const rate = await getRate();
-    // a day keeps the rate it was first read with
-    const old = await prisma.adCampaignSpend.findMany({
-        where: { platform, date: { gte: asDate(since), lte: asDate(until) } },
-        select: { date: true, usdRate: true },
-    });
-    const rateOf = new Map(old.map((o) => [dayStr(o.date), num(o.usdRate)]));
+    // every day at the rate that was in force on it (rate history)
+    const history = await rateHistory();
     const seen = new Set();
     const data = [];
     for (const r of fetched.rows) {
@@ -160,7 +245,7 @@ async function store(platform, since, until, fetched) {
         if (seen.has(k)) continue;
         seen.add(k);
         if (!(r.spend > 0)) continue;
-        const dayRate = rateOf.get(r.date) || rate;
+        const dayRate = rateIn(history, r.date) || 0;
         const { usd, bdt } = convert(r.spend, fetched.currency, dayRate);
         data.push({
             platform, campaignId: r.campaignId, campaignName: String(r.campaignName || '').slice(0, 250), date: asDate(r.date),
@@ -479,7 +564,7 @@ async function googleCampaigns() {
 }
 
 module.exports = {
-    ACCOUNT, LABEL, SHORT, COVERED_BY, AD_HEAD, getRate, setRate, ensureSynced, syncStatus, coverage, coveredOn,
+    ACCOUNT, LABEL, SHORT, COVERED_BY, AD_HEAD, getRate, setRate, rateHistory, rateOn, removeRate, rangeRate, ensureSynced, syncStatus, coverage, coveredOn,
     productSpend, manualDaily, accountDaily, postAdExpenses, repostAll, isAutoVoucher, metaCampaigns, googleCampaigns,
     _test: { convert, store, eachDay },
 };

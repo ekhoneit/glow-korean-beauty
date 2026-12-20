@@ -488,7 +488,14 @@ const getSpendOverview = async (req, res) => {
 // GET / PUT /marketing/ad-rate  the taka rate for 1 US dollar
 const getAdRate = async (req, res) => {
     try {
-        return res.json({ success: true, data: { rate: await adSync.getRate() } });
+        const { start, end, platform } = req.query;
+        const range = DATE_RE.test(start || "") && DATE_RE.test(end || "") && start <= end;
+        const [rate, history, forRange] = await Promise.all([
+            adSync.getRate(),
+            adSync.rateHistory(),
+            range ? adSync.rangeRate(start, end, ["META", "GOOGLE"].includes(platform) ? platform : null) : null,
+        ]);
+        return res.json({ success: true, data: { rate, history: [...history].reverse(), rangeRate: forRange } });
     } catch (err) {
         return handle(res, err, "ad rate");
     }
@@ -496,8 +503,19 @@ const getAdRate = async (req, res) => {
 const setAdRate = async (req, res) => {
     try {
         const from = DATE_RE.test(req.body?.from || "") ? req.body.from : null;
-        const r = await adSync.setRate(req.body?.rate, from);
-        return res.json({ success: true, message: from ? `Dollar rate ${r.rate} saved and used from ${from}` : `Dollar rate ${r.rate} saved for new days`, data: r });
+        const r = await adSync.setRate(req.body?.rate, from, req.user?.name || req.user?.email || null);
+        const until = r.until ? ` to ${r.until}` : " on";
+        return res.json({ success: true, message: `$1 = ৳${r.rate} from ${r.from}${until}. Days before ${r.from} keep their own rate.`, data: r });
+    } catch (err) {
+        return handle(res, err, "ad rate");
+    }
+};
+
+// DELETE /marketing/ad-rate/:fromDay  take a rate change back
+const deleteAdRate = async (req, res) => {
+    try {
+        const r = await adSync.removeRate(String(req.params.fromDay || ""));
+        return res.json({ success: true, message: "Rate change removed", data: r });
     } catch (err) {
         return handle(res, err, "ad rate");
     }
@@ -563,6 +581,7 @@ function finish(row) {
 
 const SHIPPED = new Set(["InCourier", "Shipped", "Delivered", "Returned", "Missing", "Lost"]);
 const bdHourOf = (date) => new Date(new Date(date).getTime() + 6 * 3600 * 1000).getUTCHours();
+const returnRatios = require("../services/returnRatios");
 const isReturned = (o) => o.status === "Returned" || (o.status === "Cancelled" && Boolean(o.shipment));
 const RATIO_DAYS = 90; // return ratio of a product = its last 90 days of finished parcels
 const RATIO_MIN = 5; // fewer finished parcels than this: use the whole store's ratio
@@ -652,8 +671,10 @@ async function computePnl({ start, end, onlyProduct }) {
         const productIds = [...byProduct.keys()];
         let orders = [];
         let ratios = { perProduct: new Map(), store: { ratio: 0, delivered: 0, returned: 0 }, avgCharge: null, window: null };
+        // return ratio of each day (saved day by day): an open order uses the ratio of the day it was placed
+        let daily = null;
         if (productIds.length) {
-            [orders, ratios] = await Promise.all([
+            [orders, ratios, daily] = await Promise.all([
                 prisma.onlineOrder.findMany({
                     where: {
                         orderDate: { gte: bdStart(start), lte: bdEnd(end) },
@@ -673,6 +694,7 @@ async function computePnl({ start, end, onlyProduct }) {
                     },
                 }),
                 returnStats(productIds, end),
+                returnRatios.dailyRatios(start, end, productIds),
             ]);
         }
 
@@ -756,7 +778,7 @@ async function computePnl({ start, end, onlyProduct }) {
                         add1.realized = -(v.cost + ch);
                     } else {
                         // still with us or the courier: expected at the product's return ratio
-                        const r = ratios.perProduct.get(pid)?.ratio ?? ratios.store.ratio ?? 0;
+                        const r = daily ? daily.on(pid, bdDayOf(o.orderDate)).ratio : (ratios.perProduct.get(pid)?.ratio ?? ratios.store.ratio ?? 0);
                         const margin = sale + ship - ch - v.cost;
                         add1.open = 1;
                         add1.openValue = sale;
@@ -776,7 +798,15 @@ async function computePnl({ start, end, onlyProduct }) {
                     productId: pid,
                     ...(productInfo.get(pid) || { name: `#${pid}` }),
                     ...finish(row),
-                    returnRatio: rs ? { used: round2(rs.ratio * 100), source: rs.source, delivered: rs.delivered, returned: rs.returned, finished: rs.finished } : null,
+                    returnRatio: rs
+                        ? {
+                              // ratio on the last day of the range (each open order used the ratio of its own day)
+                              used: daily ? round2(daily.on(pid, end).ratio * 100) : round2(rs.ratio * 100),
+                              source: daily ? daily.on(pid, end).source : rs.source,
+                              delivered: rs.delivered, returned: rs.returned, finished: rs.finished,
+                              byDay: true,
+                          }
+                        : null,
                     campaigns: [...(campaigns.get(pid) || new Map()).entries()].map(([name, usd]) => ({ name, usd: round2(usd) })).sort((a, b) => b.usd - a.usd),
                 };
             })
@@ -792,7 +822,7 @@ async function computePnl({ start, end, onlyProduct }) {
             series,
             hours,
             returnWindow: ratios.window,
-            storeReturnRatio: ratios.store ? round2((ratios.store.ratio || 0) * 100) : null,
+            storeReturnRatio: daily ? round2(daily.store(end).ratio * 100) : ratios.store ? round2((ratios.store.ratio || 0) * 100) : null,
             // finished days with no ad spend at all (campaign not linked, or entry missed?)
             missingDays: days.filter((d) => d < today && !(byDay.get(d).usd > 0)),
             platforms: [...platforms.entries()].map(([name, bdt]) => ({ name, bdt: round2(bdt) })).sort((a, b) => b.bdt - a.bdt),
@@ -1050,6 +1080,6 @@ const getMyResults = async (req, res) => {
 
 module.exports = {
     listProducts, listEntries, createEntry, updateEntry, deleteEntry, getPnl, getConfirmations, getMyResults,
-    listCampaigns, createLinks, updateLink, deleteLink, deleteLinks, getSpendOverview, getAdRate, setAdRate, syncNow,
+    listCampaigns, createLinks, updateLink, deleteLink, deleteLinks, getSpendOverview, getAdRate, setAdRate, deleteAdRate, syncNow,
     _test: { periodRange, isConfirmed, finish, bdDayOf, returnStats, computePnl },
 };

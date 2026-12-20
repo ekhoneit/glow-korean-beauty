@@ -33,8 +33,16 @@ export default async function Navbar() {
         }
     }
 
+    // one link per campaign type running now
+    let campaignTypes = [];
+    try {
+        const r = await apiClient("/api/discount-campaign/live", { next: { revalidate: 60, tags: ["campaigns"] } });
+        campaignTypes = Array.isArray(r?.types) ? r.types : [];
+    } catch (_) {}
+
     return (
-        <NavbarClient 
+        <NavbarClient
+            campaignTypes={campaignTypes}
             categories={categories} 
             contactData={contactData} 
         />

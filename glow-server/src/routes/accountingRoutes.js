@@ -39,6 +39,22 @@ router.delete('/transactions/:id', accountingController.deleteTransaction);
 // Dashboard KPIs
 router.get('/dashboard-kpis', accountingController.getDashboardKPIs);
 // money held by couriers right now (live) and parcels still on the way
+// return ratio day by day and product by product (saved per day in ReturnRatioDay)
+router.get('/return-ratio', async (req, res) => {
+    try {
+        const rr = require('../services/returnRatios');
+        const today = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+        const end = rr.ISO.test(req.query.end || '') ? req.query.end : today;
+        // no start (All time): the last 400 days
+        const start = rr.ISO.test(req.query.start || '') ? req.query.start : new Date(new Date(end).getTime() - 399 * 86400000).toISOString().slice(0, 10);
+        if (start > end) return res.status(400).json({ success: false, message: 'Start must be before end' });
+        if ((new Date(end) - new Date(start)) / 86400000 > 399) return res.status(400).json({ success: false, message: 'Choose 400 days or fewer' });
+        res.json({ success: true, data: await rr.report(start, end) });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
 router.get('/courier-money', async (req, res) => {
     try {
         const data = await require('../services/courier/courierMoney').courierMoney({ refresh: req.query.refresh === '1' });

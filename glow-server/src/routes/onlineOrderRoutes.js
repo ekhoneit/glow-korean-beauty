@@ -20,6 +20,15 @@ router.post('/abandoned', recordAbandonedOrder);
 
 router.get('/without-invoice', authMiddleware, getOrdersWithoutInvoice);
 router.post('/', createOrder);
+// checkout: current server price of each cart line
+router.post('/quote', async (req, res) => {
+    try {
+        const items = await require('../services/orderPricing').quote(req.body?.items);
+        res.json({ success: true, items });
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
 router.get('/', authMiddleware, getAllOrder);
 router.get('/:id', authMiddleware, getOrderById);
 router.patch('/:id', authMiddleware, updateOrder);

@@ -20,6 +20,7 @@ import {
   Truck,
   HelpCircle,
   Sparkles,
+  Zap,
 } from "lucide-react";
 import TopHeader from "./TopHeader";
 import SearchBar from "./SearchBar";
@@ -32,6 +33,7 @@ import { useCartDrawer } from "@/context/CartDrawerContext";
 export default function NavbarClient({
   categories: initialCategories = [],
   contactData: initialContact = null,
+  campaignTypes = [],
 }) {
   const pathname = usePathname();
   const { user, getDisplayName, getUserInitials, getUserEmail } = useUser();
@@ -443,74 +445,28 @@ export default function NavbarClient({
                 ref={categoryScrollRef}
                 className="w-full flex items-center gap-1 overflow-x-auto hide-scrollbar py-1.5 scroll-smooth"
               >
-                {categoryBarItems.length > 0 ? (
-                  categoryBarItems.map((cat) => (
-                    <Link
-                      key={cat.id || cat.name}
-                      href={`/product?category=${encodeURIComponent(cat.name)}`}
-                      className="whitespace-nowrap px-3.5 py-1.5 rounded-md text-xs font-normal text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-all duration-150 cursor-pointer shrink-0"
-                    >
-                      {cat.name}
-                    </Link>
-                  ))
-                ) : (
-                  <>
-                    <Link
-                      href="/product"
-                      className="whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-all duration-150 shrink-0"
-                    >
-                      Electronics & Gadget
-                    </Link>
-                    <Link
-                      href="/product"
-                      className="whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-all duration-150 shrink-0"
-                    >
-                      Fashion
-                    </Link>
-                    <Link
-                      href="/product"
-                      className="whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-all duration-150 shrink-0"
-                    >
-                      Appliances
-                    </Link>
-                    <Link
-                      href="/product"
-                      className="whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-all duration-150 shrink-0"
-                    >
-                      Mobiles & Tablets
-                    </Link>
-                    <Link
-                      href="/product"
-                      className="whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-all duration-150 shrink-0"
-                    >
-                      Kitchen & Dining
-                    </Link>
-                    <Link
-                      href="/product"
-                      className="whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-all duration-150 shrink-0"
-                    >
-                      Travel Accessories
-                    </Link>
-                    <Link
-                      href="/product"
-                      className="whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-all duration-150 shrink-0"
-                    >
-                      Bags & Luggage
-                    </Link>
-                    <Link
-                      href="/product"
-                      className="whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-all duration-150 shrink-0"
-                    >
-                      Personal Care
-                    </Link>
-                    <Link
-                      href="/product"
-                      className="whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-all duration-150 shrink-0"
-                    >
-                      Food & Grocery
-                    </Link>
-                  </>
-                )}
+                {/* live campaign types first (Flash Deals, Deals Today, ...) */}
+                {campaignTypes.map((t) => (
+                  <Link
+                    key={t.slug}
+                    href={`/deals/${t.slug}`}
+                    className={`whitespace-nowrap px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1 shrink-0 transition-all duration-150 ${
+                      pathname === `/deals/${t.slug}` ? "bg-primary text-white" : "text-primary bg-primary/10 hover:bg-primary hover:text-white"
+                    }`}
+                  >
+                    <Zap size={12} className="fill-current" />
+                    {t.label}
+                  </Link>
+                ))}
+                {categoryBarItems.map((cat) => (
+                  <Link
+                    key={cat.id || cat.name}
+                    href={`/product?category=${encodeURIComponent(cat.name)}`}
+                    className="whitespace-nowrap px-3.5 py-1.5 rounded-md text-xs font-normal text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-all duration-150 cursor-pointer shrink-0"
+                  >
+                    {cat.name}
+                  </Link>
+                ))}
               </div>
 
               {/* Right Scroll Arrow (Only visible when items overflow to the right) */}
@@ -561,6 +517,25 @@ export default function NavbarClient({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-6">
+              {campaignTypes.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-2 flex items-center gap-1.5">
+                    <Zap size={12} /> Offers
+                  </p>
+                  {campaignTypes.map((t) => (
+                    <Link
+                      key={t.slug}
+                      href={`/deals/${t.slug}`}
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold text-primary bg-primary/5 hover:bg-primary/10 transition"
+                    >
+                      <span>{t.label}</span>
+                      <ArrowRight size={12} />
+                    </Link>
+                  ))}
+                </div>
+              )}
+
               {/* Categories in Mobile Drawer */}
               <div className="space-y-1">
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-2 flex items-center gap-1.5">

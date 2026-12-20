@@ -5,6 +5,7 @@ const { setStockContext, stockContextOp, actorOf } = require("../utils/stockCont
 const { readAdvanceInput, applyOrderAdvance, ADVANCE_METHODS } = require("../utils/orderAdvance");
 const { confirmStamp } = require("../utils/orderConfirm");
 const agentTime = require("../services/agentTime");
+const { isAdminRequest, priceStoreItems } = require("../services/orderPricing");
 const axios = require('axios');
 // Abandoned/failed orders are handled via FollowUpTask
 
@@ -38,7 +39,7 @@ const createOrder = async (req, res) => {
     try {
         const orderNumber = await generateNumber("ORDER");
 
-        const {
+        let {
             customerId,
             shippingAddressId,
             orderDate,
@@ -345,7 +346,8 @@ const createOrder = async (req, res) => {
                     isVariant: true,
                     // Always count stock (may go negative) — trackQuantity only controls blocking, never counting
                     stockToUpdate: true,
-                    actualPrice: parseFloat(variant.price || product.price)
+                    actualPrice: parseFloat(variant.price || product.price),
+                    _product: product,
                 });
             } else {
                 const productStock = parseInt(product.quantity || 0);
@@ -359,8 +361,21 @@ const createOrder = async (req, res) => {
                     isCombo: product.productType === 'combo' && product.comboItems?.length > 0,
                     comboItems: product.comboItems || [],
                     stockToUpdate: product.productType !== 'variant' && product.productType !== 'combo',
-                    actualPrice: parseFloat(product.price)
+                    actualPrice: parseFloat(product.price),
+                    _product: product,
                 });
+            }
+        }
+
+        // Storefront orders: item prices (product discount + live campaign) come from the server, not the browser.
+        // Admin / POS orders and landing-page offers keep the prices they were given.
+        if (validatedItems.length && !isLandingPageOrder && !(await isAdminRequest(req))) {
+            const { lineDelta, regularDelta } = await priceStoreItems(validatedItems);
+            if (lineDelta || regularDelta) {
+                totalAmount = Math.max(0, parseFloat(totalAmount || 0) + regularDelta);
+                discount = Math.max(0, parseFloat(discount || 0) + regularDelta - lineDelta);
+                grandTotal = Math.max(0, parseFloat(grandTotal || 0) + lineDelta);
+                dueAmount = Math.max(0, parseFloat(dueAmount || 0) + lineDelta);
             }
         }
 

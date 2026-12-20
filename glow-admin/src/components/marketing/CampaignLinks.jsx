@@ -6,9 +6,10 @@ import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import Swal from "sweetalert2";
-import { Link2, Unlink, RefreshCw, Search, CalendarDays, Pencil, AlertTriangle, CheckCircle2, XCircle, Loader2, Save, DollarSign } from "lucide-react";
+import { Link2, Unlink, RefreshCw, Search, CalendarDays, Pencil, AlertTriangle, CheckCircle2, XCircle, Loader2, Save } from "lucide-react";
 import { fetcher } from "@/utils/authHeader";
 import { apiClient } from "@/lib/apiClient";
+import DollarRateManager from "@/components/marketing/DollarRateManager";
 import { query, rangeLabel } from "@/lib/inventory";
 import { confirmAction } from "@/lib/confirm";
 import { Card, LoadingBlock, EmptyState, Pill, btn, input, label, th, td } from "@/components/inventory/InventoryUI";
@@ -66,33 +67,6 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
             toast.error(e.message || "Could not read from the ad accounts", { duration: 7000 });
         } finally {
             setSyncing(false);
-        }
-    };
-
-    const changeRate = async () => {
-        const res = await Swal.fire({
-            title: "Dollar rate",
-            html: `<p style="font-size:13px;color:#64748b;margin-bottom:10px">Taka for 1 US dollar, used to turn the ad account's dollars into taka.</p>
-                <input id="sw-rate" type="number" min="1" step="0.01" class="swal2-input" style="width:80%" value="${ov?.rate ?? ""}" placeholder="130">
-                <label style="display:block;font-size:12px;color:#475569;margin-top:10px">Use it from (leave empty = new days only)</label>
-                <input id="sw-from" type="date" class="swal2-input" style="width:80%">`,
-            showCancelButton: true,
-            confirmButtonText: "Save rate",
-            confirmButtonColor: "#b88348",
-            preConfirm: () => {
-                const rate = Number(document.getElementById("sw-rate").value);
-                if (!(rate > 0)) return Swal.showValidationMessage("Enter the rate");
-                return { rate, from: document.getElementById("sw-from").value || null };
-            },
-        });
-        if (!res.isConfirmed) return;
-        try {
-            const r = await apiClient("/api/marketing/ad-rate", { method: "PUT", body: JSON.stringify(res.value) });
-            toast.success(r?.message || "Rate saved");
-            mutate();
-            onChanged?.();
-        } catch (e) {
-            toast.error(e.message || "Could not save the rate");
         }
     };
 
@@ -180,8 +154,7 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                     </div>
                 ))}
                 <div className="ml-auto flex items-center gap-2">
-                    <span className="text-xs text-gray-500">$1 = <b className="text-gray-900 tabular-nums">৳{ov?.rate ?? "…"}</b></span>
-                    {canManage && <button type="button" onClick={changeRate} className={btn.ghost}><DollarSign size={13} /> Change rate</button>}
+                    <DollarRateManager compact canManage={canManage} onChanged={() => { mutate(); onChanged?.(); }} />
                     <button type="button" onClick={refresh} disabled={syncing || !connected.length} className={btn.outline}>
                         {syncing ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Refresh from ad accounts
                     </button>
