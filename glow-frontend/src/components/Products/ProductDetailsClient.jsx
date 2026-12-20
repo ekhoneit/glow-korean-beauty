@@ -596,7 +596,7 @@ export default function ProductDetailsClient({
                   className="bg-[#25D366] hover:bg-[#1ebd5a] text-white py-3.5 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all text-xs sm:text-sm shadow-xs cursor-pointer active:scale-98"
                 >
                   <FaWhatsapp size={18} />
-                  <span>Order on WhatsApp</span>
+                  <span className="whitespace-nowrap"><span className="sm:hidden">WhatsApp Order</span><span className="hidden sm:inline">Order on WhatsApp</span></span>
                 </a>
 
                 {/* Call for Order */}
@@ -605,7 +605,7 @@ export default function ProductDetailsClient({
                   className="bg-[#102D50] hover:bg-[#0A1C33] text-white py-3.5 px-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all text-xs sm:text-sm shadow-xs cursor-pointer active:scale-98"
                 >
                   <FaPhoneAlt size={14} />
-                  <span>Call to Order</span>
+                  <span className="whitespace-nowrap">Call to Order</span>
                 </a>
               </div>
             </div>
