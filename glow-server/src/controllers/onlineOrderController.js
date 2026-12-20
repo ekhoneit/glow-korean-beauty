@@ -5,7 +5,7 @@ const { setStockContext, stockContextOp, actorOf } = require("../utils/stockCont
 const { readAdvanceInput, applyOrderAdvance, ADVANCE_METHODS } = require("../utils/orderAdvance");
 const { confirmStamp } = require("../utils/orderConfirm");
 const axios = require('axios');
-// BizMation removed — abandoned/failed orders are handled natively via FollowUpTask
+// Abandoned/failed orders are handled via FollowUpTask
 
 const normalizeOrderStatus = (status) => {
     if (!status) return undefined;
@@ -168,7 +168,7 @@ const createOrder = async (req, res) => {
                     req.body.phone
                 ].filter(Boolean);
 
-                // Extract exact client IP & User-Agent (matching BizMation style)
+                // Extract exact client IP & User-Agent
                 const currentUserAgent = (req.headers['user-agent'] || req.body.userAgent || '').trim();
                 const currentIp = (
                     // behind Cloudflare the real visitor IP is in cf-connecting-ip (x-forwarded-for holds the edge IP)
@@ -191,7 +191,7 @@ const createOrder = async (req, res) => {
                     orConditions.push({ shippingAddress: { phoneNumber: { in: checkPhones } } });
                 }
 
-                // Condition B: Exactly like BizMation's "Duplicate Order by IP Agent!"
+                // Condition B: same IP + same browser (User-Agent)
                 // MUST match BOTH Same IP AND Same Device User-Agent simultaneously
                 const hasValidIp = currentIp && currentIp.length > 2;
                 const hasValidAgent = currentUserAgent && currentUserAgent.length > 10;
@@ -384,13 +384,23 @@ const createOrder = async (req, res) => {
                 }
             });
 
-            if (!bundle) {
-                return errorResponse(res, `Bundle with ID ${bundleId} not found`, 404);
+            const nowB = new Date();
+            if (!bundle || !bundle.status || (bundle.startDate && bundle.startDate > nowB) || (bundle.endDate && bundle.endDate < nowB)) {
+                return errorResponse(res, `This combo pack is not available now`, 404);
             }
 
-            // ✅ No stock validation for bundles
+            // ✅ No stock validation for bundles. The price is the combo's own price, never the one the browser sent.
+            const bQty = Math.max(1, parseInt(bundleItem.quantity || 1));
+            const bPrice = parseFloat(bundle.finalPrice || 0);
+            const bOrig = parseFloat(bundle.price || bPrice);
             validatedBundles.push({
                 ...bundleItem,
+                quantity: bQty,
+                unitPrice: bPrice,
+                price: bPrice,
+                originalPrice: bOrig,
+                discount: Math.max(0, bOrig - bPrice) * bQty,
+                lineTotal: bPrice * bQty,
                 bundleId,
                 bundleData: bundle
             });
@@ -1629,7 +1639,7 @@ const trackOrderStatus = async (req, res) => {
 const recordAbandonedOrder = async (req, res) => {
     try {
         const body = req.body || {};
-        // Record failed/incomplete checkout natively into FollowUpTask (replaces BizMation)
+        // Record failed/incomplete checkout into FollowUpTask
         const rawPhone = body.phoneNumber || body.phone || body.shippingAddress?.phoneNumber || '';
         const digits = String(rawPhone).replace(/\D/g, '');
         const formattedPhone = digits.startsWith('880') ? digits.slice(2) : digits;

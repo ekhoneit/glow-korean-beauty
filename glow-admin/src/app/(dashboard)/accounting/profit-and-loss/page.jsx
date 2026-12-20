@@ -107,7 +107,7 @@ export default function ProfitAndLossPage() {
                         <div className="border-b border-gray-300 mb-5" />
 
                         <div className="grid grid-cols-12 gap-4 pb-5 border-b border-gray-300 text-xs">
-                            <div className="col-span-12 sm:col-span-5 space-y-2">
+                            <div className="col-span-12 sm:col-span-4 space-y-2 min-w-0">
                                 <div>
                                     <p className="font-bold text-gray-900 uppercase tracking-wider text-[10px]">Company</p>
                                     <p className="text-gray-900 font-semibold text-sm">{companyInfo.name}</p>
@@ -119,13 +119,13 @@ export default function ProfitAndLossPage() {
                                     </div>
                                 )}
                             </div>
-                            <div className="col-span-12 sm:col-span-3 space-y-1">
+                            <div className="col-span-12 sm:col-span-4 space-y-1 min-w-0">
                                 <p className="font-bold text-gray-900 uppercase tracking-wider text-[10px]">Contacts</p>
                                 {companyInfo.phone && <p className="text-gray-700">Phone: {companyInfo.phone}</p>}
-                                {companyInfo.email && <p className="text-gray-700">Email: {companyInfo.email}</p>}
+                                {companyInfo.email && <p className="text-gray-700 break-all">Email: {companyInfo.email}</p>}
                             </div>
-                            <div className="col-span-12 sm:col-span-4 flex sm:justify-end">
-                                <table className="w-full sm:w-60 border border-gray-300 text-xs">
+                            <div className="col-span-12 sm:col-span-4 flex sm:justify-end min-w-0">
+                                <table className="w-full sm:max-w-60 border border-gray-300 text-xs">
                                     <tbody>
                                         {[["Date prepared", todayDisplay], [isYearly ? "Start year" : "Start date", startDisplay], [isYearly ? "End year" : "End date", endDisplay]].map(([a, b]) => (
                                             <tr key={a} className="border-b border-gray-200 last:border-0">

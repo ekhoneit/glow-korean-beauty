@@ -222,6 +222,7 @@ const NAVIGATION_ITEMS = [
       { name: "Our Stores", href: "/our-store", icon: Store, permission: "cms.view" },
       { name: "Contact", href: "/contact", icon: Phone, permission: "cms.view" },
       { name: "Policies", href: "/policies", icon: FileText, permission: "cms.view" },
+      { name: "FAQs", href: "/faqs", icon: MailQuestion, permission: "cms.view" },
       { name: "Enquiries", href: "/enquiry-us", icon: MailQuestion, permission: "enquiry_us.view" },
     ]
   },

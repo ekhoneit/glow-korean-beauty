@@ -244,10 +244,61 @@ export const useCart = () => {
         });
     }, [cart]);
 
+    // A combo pack (BundleProduct) is one cart line: its own price, sent to the order as a bundle
+    const bundleLine = (bundle, quantity) => {
+        const finalPrice = parseFloat(bundle.finalPrice ?? bundle.price ?? 0);
+        const origPrice = parseFloat(bundle.price ?? finalPrice);
+        return {
+            id: `bundle-${bundle.id}`,
+            bundleId: bundle.id,
+            isBundle: true,
+            productName: bundle.name,
+            name: bundle.name,
+            price: finalPrice,
+            originalPrice: origPrice,
+            discountAmount: Math.max(0, origPrice - finalPrice),
+            discountValue: parseFloat(bundle.discountValue || 0),
+            discountType: bundle.discountType || "Fixed",
+            images: [bundle.image].filter(Boolean),
+            quantity,
+            bundleProducts: (bundle.bundleItems || []).map((bi) => ({ name: bi.product?.productName, quantity: bi.quantity || 1 })),
+        };
+    };
+
+    const addBundleToCart = useCallback((bundle, quantity = 1) => {
+        try {
+            const stored = localStorage.getItem(CART_STORAGE_KEY);
+            const localCart = stored ? JSON.parse(stored) : [];
+            const at = localCart.findIndex((i) => i.isBundle && i.bundleId === bundle.id);
+            if (at > -1) localCart[at].quantity += quantity;
+            else localCart.push(bundleLine(bundle, quantity));
+            localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(localCart));
+            setCart(localCart);
+            window.dispatchEvent(new CustomEvent("cartUpdated"));
+            try { trackAddToCart(bundleLine(bundle, quantity), quantity); } catch (_) {}
+            toast.success("Added to cart!");
+            return true;
+        } catch (_) {
+            toast.error("Failed to add to cart");
+            return false;
+        }
+    }, []);
+
+    const setBuyNowBundle = useCallback((bundle, quantity = 1) => {
+        try {
+            localStorage.setItem(BUY_NOW_KEY, JSON.stringify(bundleLine(bundle, quantity)));
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }, []);
+
     return {
         cart,
         loading,
         addToCart,
+        addBundleToCart,
+        setBuyNowBundle,
         setBuyNowItem,
         getBuyNowItem,
         clearBuyNowItem,

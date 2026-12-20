@@ -30,6 +30,7 @@ const blogRoutes = require('./routes/blogRoutes');
 const storeRoutes = require('./routes/storeRoutes');
 const contactRoutes = require('./routes/contactRoutes');
 const policyRoutes = require('./routes/policyRoutes');
+const faqRoutes = require('./routes/faqRoutes');
 const promoRoutes = require('./routes/promoRoutes');
 const topPickRoutes = require('./routes/topPickRoutes');
 const heroRoutes = require('./routes/heroRoutes');
@@ -54,7 +55,6 @@ const landingPageRoutes = require('./routes/landingPageRoutes');
 const aiRoutes = require('./routes/aiRoutes');
 const popupBannerRoutes = require('./routes/popupBannerRoutes');
 const storeSettingRoutes = require('./routes/storeSettingRoutes');
-const missingOrdersRoutes = require('./routes/missingOrdersRoutes');
 
 const { getAllProductForAdmin } = require("./controllers/productController");
 const authRoutes = require('./routes/authRoutes');
@@ -129,6 +129,7 @@ app.use('/api/blog', blogRoutes);
 app.use('/api/our-store', storeRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/policies', policyRoutes);
+app.use('/api/faqs', faqRoutes);
 app.use('/api/promos', promoRoutes);
 app.use('/api/top-picks', topPickRoutes);
 app.use('/api/about-us', aboutInfoRoutes);
@@ -143,7 +144,6 @@ app.use('/api/testimonials', testimonialsRoutes);
 app.use('/api/enquiry-us', enquiryUsRoutes);
 app.use('/api/popup-banner', popupBannerRoutes);
 app.use('/api/store-settings', storeSettingRoutes);
-app.use('/api/missing-orders', missingOrdersRoutes);
 
 
 app.use((err, req, res, next) => {

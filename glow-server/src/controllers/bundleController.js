@@ -269,6 +269,16 @@ const getAllBundles = async (req, res) => {
             where.status = status === 'true';
         }
 
+        // ?live=1 (website): switched on and inside its dates
+        if (req.query.live === '1') {
+            const now = new Date();
+            where.status = true;
+            where.AND = [
+                { OR: [{ startDate: null }, { startDate: { lte: now } }] },
+                { OR: [{ endDate: null }, { endDate: { gte: now } }] },
+            ];
+        }
+
         if (search?.trim()) {
             where.OR = [
                 { name: { contains: search.trim(), } },

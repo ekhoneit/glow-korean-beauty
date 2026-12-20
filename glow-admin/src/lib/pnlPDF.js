@@ -2,6 +2,17 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { buildPnlStatement, dayDisplay } from "./pnlStatement";
 
+// the PDF font has no −, ·, →, curly quotes or ৳: write their plain versions (otherwise the text breaks apart)
+const pdfText = (t) => String(t ?? "")
+  .replace(/[\u2212\u2013\u2014]/g, "-")
+  .replace(/\u2022/g, "·")
+  .replace(/\u2192/g, "->")
+  .replace(/[\u2018\u2019]/g, "'")
+  .replace(/[\u201c\u201d]/g, '"')
+  .replace(/\u09f3/g, "Tk. ")
+  .replace(/\u2026/g, "...")
+  .replace(/[^\x00-\xff\n]/g, "");
+
 /**
  * Format a number as currency string for PDF (using "Tk. " for standard font compatibility)
  */
@@ -91,12 +102,16 @@ export function generatePnLPDF({
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(70, 70, 70);
-  doc.text(`Phone: ${companyInfo.phone || "01969968555"}`, midX, blockTop + 5);
-  doc.text(
-    `Email: ${companyInfo.email || "info@glowkoreanbeautybd.com"}`,
-    midX,
-    blockTop + 10,
-  );
+  // the contacts column ends where the date box starts: a long email wraps instead of running into it
+  let cy = blockTop + 5;
+  if (companyInfo.phone) {
+    doc.text(`Phone: ${companyInfo.phone}`, midX, cy);
+    cy += 5;
+  }
+  if (companyInfo.email) {
+    doc.text("Email:", midX, cy);
+    doc.text(doc.splitTextToSize(String(companyInfo.email), 136 - midX - 4), midX, cy + 4);
+  }
 
   // Right: Date Table Box
   const boxX = 136;
@@ -155,7 +170,7 @@ export function generatePnLPDF({
   const totalRev = st.totalRevenue;
   const calcPercent = (val) => (totalRev ? `${((Math.abs(parseFloat(val || 0)) / totalRev) * 100).toFixed(1)}%` : "");
   const HEAD = { fontStyle: "bold", fillColor: [240, 240, 242], textColor: [20, 20, 20] };
-  const label = (r) => (r.note ? `${r.label}${r.auto ? "  [AUTO]" : ""}\n${r.note}` : `${r.label}${r.auto ? "  [AUTO]" : ""}`);
+  const label = (r) => pdfText(r.note ? `${r.label}${r.auto ? "  [AUTO]" : ""}\n${r.note}` : `${r.label}${r.auto ? "  [AUTO]" : ""}`);
   const rowStyle = (r) =>
     r.kind === "grand" ? { fontStyle: "bold", textColor: [180, 83, 9], fillColor: [255, 251, 235] }
       : r.kind === "total" ? { fontStyle: "bold", textColor: [15, 23, 42], fillColor: [248, 248, 250] }
@@ -181,7 +196,7 @@ export function generatePnLPDF({
   const isProfitable = netProfitAmt >= 0;
   const netStyle = { fontStyle: "bold", fontSize: 9.5, fillColor: isProfitable ? [240, 253, 244] : [254, 242, 242], textColor: isProfitable ? [22, 101, 52] : [153, 27, 27] };
   tableBody.push([
-    { content: `${st.net.label.toUpperCase()}\n${st.net.note}`, styles: netStyle },
+    { content: pdfText(`${st.net.label.toUpperCase()}\n${st.net.note}`), styles: netStyle },
     { content: formatCurrency(netProfitAmt), styles: netStyle },
     { content: calcPercent(netProfitAmt), styles: netStyle },
   ]);

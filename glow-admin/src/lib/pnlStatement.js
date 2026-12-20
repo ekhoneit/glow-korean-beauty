@@ -95,7 +95,7 @@ export function buildPnlStatement(p = {}) {
     // 4. operating expenses
     const opx = (ex.breakdown || []).map((h) => ({
         label: h.head,
-        note: h.auto ? "Posted daily by itself from the campaigns linked to products and manual ad entries" : undefined,
+        note: h.auto ? "Posted daily by itself from the campaigns linked to products" : undefined,
         amount: -num(h.amount),
         kind: "line",
         auto: Boolean(h.auto),

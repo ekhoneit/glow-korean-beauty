@@ -62,6 +62,20 @@ export default async function Footer() {
     campaignTypes = Array.isArray(r?.types) ? r.types : [];
   } catch (_) {}
 
+  // pages that show only when admin has added something to them
+  const has = async (url, pick) => {
+    try {
+      return pick(await apiClient(url, { next: { revalidate: 60 } }));
+    } catch (_) {
+      return false;
+    }
+  };
+  const [hasCombos, hasFaqs, hasStores] = await Promise.all([
+    has("/api/bundle-product?live=1&limit=1", (r) => Array.isArray(r?.data) && r.data.length > 0),
+    has("/api/faqs", (r) => Array.isArray(r?.data) && r.data.length > 0),
+    has("/api/our-store", (r) => (Array.isArray(r) ? r : r?.data || []).length > 0),
+  ]);
+
   const {
     address = "Jigatola, Dhanmondi, Dhaka",
     phone_number = "01901355995",
@@ -101,11 +115,14 @@ export default async function Footer() {
     shopping: [
       { label: "New Arrivals", href: "/product?sort=newest" },
       ...campaignTypes.map((t) => ({ label: t.label, href: `/deals/${t.slug}` })),
+      ...(hasCombos ? [{ label: "Combo Packs", href: "/bundle-products" }] : []),
       { label: "All Products", href: "/product" },
       { label: "Wishlist", href: "/wishlist" },
     ],
     customerCare: [
       { label: "Track Your Order", href: "/track-order" },
+      ...(hasFaqs ? [{ label: "Help & FAQs", href: "/faqs" }] : []),
+      ...(hasStores ? [{ label: "Find Store Locations", href: "/find-store" }] : []),
       { label: "Corporate Enquiries", href: "/contact-us" },
       { label: "Contact Us", href: "/contact-us" },
     ],

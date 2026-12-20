@@ -63,8 +63,8 @@ const OrderSummary = ({
   orderBumpDiscount = 0,
   renderOnly = null, // 'products' | 'summary' | null
 }) => {
-  const regularItems = cart.filter((item) => !item.isBundle);
-  const bundleItems = cart.filter((item) => item.isBundle);
+  // combo packs show in the same list (with what is inside)
+  const regularItems = cart;
 
   // Terms & Conditions state (Checked by default)
   const [termsAgreed, setTermsAgreed] = useState(true);
@@ -440,6 +440,12 @@ const OrderSummary = ({
                         )}
                       </div>
                       {renderVariantSection(item)}
+                      {item.isBundle && (
+                        <p className="text-[11px] text-gray-500 mt-1 leading-snug">
+                          <span className="inline-block text-[10px] bg-orange-100 text-[#D48B80] px-2 py-0.5 rounded-md font-medium mr-1">Combo</span>
+                          {(item.bundleProducts || []).map((b) => `${b.quantity > 1 ? `${b.quantity}× ` : ""}${b.name}`).join(" + ")}
+                        </p>
+                      )}
                       {item.campaignName && (
                         <div className="flex items-center gap-1.5 flex-wrap mt-1">
                           <span className="inline-block text-[10px] bg-orange-100 text-[#D48B80] px-2 py-0.5 rounded-md font-medium">

@@ -933,6 +933,20 @@ model ContactUs {
   updatedAt DateTime @updatedAt
 }
 
+// FAQs written in admin (Online Store → FAQs), shown on the website /faqs page
+model Faq {
+  id        Int      @id @default(autoincrement())
+  question  String
+  answer    String   @db.Text
+  category  String?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
 // Store policies written in admin (Online Store → Policies) and shown on the website pages
 // slug: terms | privacy-policy | return-policy | shipping-policy
 model StorePolicy {

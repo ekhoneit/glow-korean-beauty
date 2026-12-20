@@ -390,7 +390,25 @@ export default function CheckoutClient({ initialContact = null }) {
         subtotalAfterDiscount + totalVAT + shippingCost - couponDiscountAmount;
       grandTotal = Math.max(0, grandTotal);
 
-      const apiItems = items.map((item) => {
+      // combo packs go to the order as bundles (the server adds their products itself)
+      const apiBundles = items.filter((item) => item.isBundle).map((item) => {
+        const quantity = parseInt(item.quantity || 1);
+        const unitPrice = parseFloat(item.price || 0);
+        const originalPrice = parseFloat(item.originalPrice || unitPrice);
+        return {
+          bundleId: parseInt(item.bundleId),
+          name: item.productName || item.name,
+          quantity,
+          unitPrice,
+          price: unitPrice,
+          originalPrice,
+          discount: Math.max(0, originalPrice - unitPrice) * quantity,
+          tax: 0,
+          lineTotal: unitPrice * quantity,
+        };
+      });
+
+      const apiItems = items.filter((item) => !item.isBundle).map((item) => {
         const productId = parseInt(item.productId || item.id);
         const quantity = parseInt(item.quantity || 1);
         const originalPrice = parseFloat(item.originalPrice || item.price || 0);
@@ -512,6 +530,7 @@ export default function CheckoutClient({ initialContact = null }) {
         note: `${data.note || ""}${activeBumpItem ? ` [Order Bump: ${bumpConfig.product.productName}${selectedBumpVariant ? ` (${safeVariantDisplayLabel(selectedBumpVariant)})` : ""}]` : ""}`.trim(),
         status: "Pending",
         items: apiItems,
+        bundleItems: apiBundles,
         orderType: isBuyNow ? "buy_now" : "cart",
         couponCode: appliedCoupon?.code || null,
         couponDiscount: couponDiscountAmount || 0,

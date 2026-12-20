@@ -171,7 +171,7 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                 {canEnter && <LinkForm products={products} connected={connected} onSaved={() => { mutate(); onChanged?.(); }} />}
 
                 {/* spend per product — the Manual column only while old manual entries exist */}
-                <Card className={canEnter ? "xl:col-span-3" : "xl:col-span-5"} title="Ad cost per product" subtitle={`${rangeLabel(range)} · from linked campaigns${ov?.products?.some((p) => p.manual) ? " and manual entries" : ""}`}>
+                <Card className={canEnter ? "xl:col-span-3" : "xl:col-span-5"} title="Ad cost per product" subtitle={`${rangeLabel(range)} · from linked campaigns${hasManual ? " and old manual entries" : ""}`}>
                     {isLoading && !ov ? <LoadingBlock /> : !(ov?.products || []).length ? (
                         <EmptyState icon={Link2} title="No ad cost in this period" text="Link a product's campaigns: what they spend each day shows here and goes to the Ads P&L and accounting." />
                     ) : (
