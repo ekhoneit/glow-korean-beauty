@@ -136,7 +136,7 @@ export default function ThankYouClient() {
                 <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6">
                   <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-2">Need help?</p>
                   <p className="text-sm text-gray-600 mb-4">
-                    কোনো সমস্যা হলে {contact.facebookGroup ? "আমাদের ফেসবুক গ্রুপে জয়েন করুন অথবা " : ""}এই নম্বরে যোগাযোগ করুন।
+                    {contact.facebookGroup ? "প্রোডাক্ট সম্পর্কে তথ্য জানতে এবং নিত্যনতুন আপডেট পেতে আমাদের ফেসবুক গ্রুপে জয়েন করুন।" : "কোনো সমস্যা হলে এই নম্বরে যোগাযোগ করুন।"}
                   </p>
                   {contact.facebookGroup && (
                     <a href={contact.facebookGroup} target="_blank" rel="noopener noreferrer" className="w-full flex items-center justify-center gap-2 py-3 mb-2.5 rounded-xl bg-[#1877F2] hover:bg-[#166FE5] text-white text-sm font-bold transition-colors">
