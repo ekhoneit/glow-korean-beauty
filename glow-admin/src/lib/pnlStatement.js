@@ -135,6 +135,26 @@ export function buildPnlStatement(p = {}) {
         ],
     });
 
+    // money sitting with the couriers at the moment the report is opened (not tied to the period)
+    const cm = p.courierMoney;
+    if (cm && Array.isArray(cm.couriers) && cm.couriers.length) {
+        const when = cm.at ? new Date(cm.at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+        info.push({
+            title: `Money with couriers right now${when ? ` (${when})` : ""} (not part of the profit above)`,
+            rows: [
+                ...cm.couriers.map((c) => {
+                    const has = c.balance !== null && c.balance !== undefined;
+                    const how = !c.connected ? "not connected" : c.source === "courier" ? "live balance from courier" : "from your orders, not yet paid by courier";
+                    const sign = has && num(c.balance) < 0 ? " · negative = you owe the courier" : "";
+                    return has
+                        ? { label: `Held by ${c.name}`, note: how + sign, amount: num(c.balance), kind: "info" }
+                        : { label: `Held by ${c.name}`, value: c.note || how, kind: "info" };
+                }),
+                { label: "Total held by couriers", amount: num(cm.held), kind: "subtotal" },
+            ],
+        });
+    }
+
     return { sections, net, info, totalRevenue: num(rv.totalRevenue), salesRevenue };
 }
 

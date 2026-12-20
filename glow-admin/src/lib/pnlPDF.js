@@ -180,7 +180,7 @@ export function generatePnLPDF({
 
   const tableBody = [];
   st.sections.forEach((sec) => {
-    tableBody.push([{ content: sec.title.toUpperCase(), colSpan: 2, styles: HEAD }, { content: "% REV", styles: { ...HEAD, textColor: [80, 80, 80], halign: "right" } }]);
+    tableBody.push([{ content: pdfText(sec.title.toUpperCase()), colSpan: 2, styles: HEAD }, { content: "% REV", styles: { ...HEAD, textColor: [80, 80, 80], halign: "right" } }]);
     sec.rows.forEach((r) => {
       const style = rowStyle(r);
       tableBody.push([
@@ -202,13 +202,14 @@ export function generatePnLPDF({
   ]);
   space();
 
-  st.info.filter((x) => !x.title.startsWith("Orders")).forEach((sec) => {
-    tableBody.push([{ content: sec.title.toUpperCase(), colSpan: 3, styles: { ...HEAD, fillColor: [248, 248, 250], textColor: [90, 90, 90] } }]);
+  const ownPage = (x) => x.title.startsWith("Orders") || x.title.startsWith("Money with couriers");
+  st.info.filter((x) => !ownPage(x)).forEach((sec) => {
+    tableBody.push([{ content: pdfText(sec.title.toUpperCase()), colSpan: 3, styles: { ...HEAD, fillColor: [248, 248, 250], textColor: [90, 90, 90] } }]);
     sec.rows.forEach((r) => {
       const style = rowStyle(r);
       tableBody.push([
         { content: label(r), styles: style },
-        { content: r.value !== undefined ? String(r.value) : formatCurrency(r.amount), styles: style },
+        { content: r.value !== undefined ? pdfText(String(r.value)) : formatCurrency(r.amount), styles: style },
         { content: "", styles: style },
       ]);
     });
@@ -250,13 +251,13 @@ export function generatePnLPDF({
 
   // orders / returns / money to come: always on a page of its own after the statement
   const infoBody = [];
-  st.info.filter((x) => x.title.startsWith("Orders")).forEach((sec) => {
-    infoBody.push([{ content: sec.title.toUpperCase(), colSpan: 3, styles: { ...HEAD, fillColor: [248, 248, 250], textColor: [90, 90, 90] } }]);
+  st.info.filter(ownPage).forEach((sec) => {
+    infoBody.push([{ content: pdfText(sec.title.toUpperCase()), colSpan: 3, styles: { ...HEAD, fillColor: [248, 248, 250], textColor: [90, 90, 90] } }]);
     sec.rows.forEach((r) => {
       const style = rowStyle(r);
       infoBody.push([
         { content: label(r), styles: style },
-        { content: r.value !== undefined ? String(r.value) : formatCurrency(r.amount), styles: style },
+        { content: r.value !== undefined ? pdfText(String(r.value)) : formatCurrency(r.amount), styles: style },
         { content: "", styles: style },
       ]);
     });

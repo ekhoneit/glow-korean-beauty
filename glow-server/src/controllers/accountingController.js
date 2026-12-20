@@ -1260,10 +1260,16 @@ exports.getSalesAndCollectionReport = async (req, res) => {
 exports.getProfitAndLossReport = async (req, res) => {
   try {
     const range = parseDateFilter(req.query);
-    const [p, companyInfo] = await Promise.all([computeProfitAndLoss(range), companyInfoOf()]);
+    const { courierMoney } = require("../services/courier/courierMoney");
+    const [p, companyInfo, couriers] = await Promise.all([
+      computeProfitAndLoss(range),
+      companyInfoOf(),
+      courierMoney().catch(() => null), // a courier being down must not break the report
+    ]);
     return successResponse(res, "Profit and loss report generated successfully", {
       period: { startDate: range.startDate, endDate: range.endDate, startDay: range.startDay, endDay: range.endDay },
       companyInfo,
+      courierMoney: couriers,
       ...p,
     });
   } catch (error) {

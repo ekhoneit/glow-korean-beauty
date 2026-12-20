@@ -33,7 +33,7 @@ export default function ThankYouClient() {
     fetch(`${apiUrl}/api/order/track-status/${encodeURIComponent(orderNumber)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        const o = j?.data;
+        const o = j?.data || j; // the API sends the order as the body itself
         if (o && o.orderNumber) {
           setOrder(o);
           setState("ok");

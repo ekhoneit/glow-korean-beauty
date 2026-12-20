@@ -41,6 +41,7 @@ import DateRangeFilter from "@/components/accounting/DateRangeFilter";
 import HeadModal from "@/components/accounting/HeadModal";
 import TransactionModal from "@/components/accounting/TransactionModal";
 import AccountingNavTabs from "@/components/accounting/AccountingNavTabs";
+import CourierMoneyCards from "@/components/accounting/CourierMoneyCards";
 import { useAccountingDashboard, useAccountingHeads } from "@/hooks/useAccounting";
 
 const PIE_COLORS = ["#8d2b3a", "#059669", "#d97706", "#2563eb", "#7c3aed", "#0891b2", "#e11d48", "#475569"];
@@ -355,6 +356,9 @@ export default function AccountingDashboardPage() {
                             />
                         </div>
                     </div>
+
+                    {/* Row 5: money sitting with the couriers right now */}
+                    <CourierMoneyCards />
 
                     {/* Charts Row */}
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

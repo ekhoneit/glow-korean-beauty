@@ -38,6 +38,16 @@ router.delete('/transactions/:id', accountingController.deleteTransaction);
 
 // Dashboard KPIs
 router.get('/dashboard-kpis', accountingController.getDashboardKPIs);
+// money held by couriers right now (live) and parcels still on the way
+router.get('/courier-money', async (req, res) => {
+    try {
+        const data = await require('../services/courier/courierMoney').courierMoney({ refresh: req.query.refresh === '1' });
+        return res.json({ success: true, data });
+    } catch (e) {
+        console.error('courier money:', e.message);
+        return res.status(500).json({ success: false, message: 'Could not read courier money' });
+    }
+});
 
 // Reports
 router.get('/reports/head-wise-expenses', accountingController.getHeadWiseExpenses);

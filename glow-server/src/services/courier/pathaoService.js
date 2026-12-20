@@ -244,10 +244,11 @@ class PathaoService extends BaseCourierService {
      * Get Pathao balance or account summary
      */
     async getBalance() {
+        // Pathao's merchant API has no balance endpoint: say so instead of reporting ৳0
         return {
-            success: true,
-            balance: 0,
-            raw: { note: "Pathao balance is managed through merchant bank settlement" }
+            success: false,
+            balance: null,
+            raw: { note: "Pathao does not share the merchant balance through its API. Check the Pathao merchant panel." }
         };
     }
 
@@ -258,6 +259,8 @@ class PathaoService extends BaseCourierService {
         if (!rawStatus) return 'Pending';
         const lower = String(rawStatus).toLowerCase().trim().replace(/[\s_-]+/g, '');
 
+        // "Payment Invoice": delivered and Pathao has paid the merchant for it
+        if (lower.includes('invoice')) return 'Delivered';
         if (lower.includes('return')) return 'Returned';
         if (lower.includes('cancel')) return 'Cancelled';
         // "Delivery Failed" / "Pickup Failed" contain "deliver"/"pick" but are NOT delivered

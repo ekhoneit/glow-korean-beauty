@@ -215,3 +215,13 @@ export const useSalesCollectionReport = (params = {}) => {
         mutate
     };
 };
+
+// Money sitting with the couriers right now (not tied to the date filter)
+export const useCourierMoney = () => {
+    const { data, error, isLoading, isValidating, mutate } = useSWR(
+        `${API_URL}/api/accounting/courier-money`,
+        fetcher,
+        { ...swrConfig, dedupingInterval: 30000 }
+    );
+    return { courierMoney: data || null, error, isLoading, isValidating, mutate };
+};
