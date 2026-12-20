@@ -26,6 +26,7 @@ import {
   trackPurchase,
   getMetaTracking
 } from "@/utils/dataLayer";
+import { getStoreContact } from "@/lib/storeContact";
 
 // Standalone safe helper to guarantee variant label formatting never throws ReferenceError
 function safeVariantDisplayLabel(v) {
@@ -545,6 +546,10 @@ export default function CheckoutClient({ initialContact = null }) {
             displayMsg = `আপনি ইতিমধ্যে একটি অর্ডার${response.orderNumber ? ` (নম্বর: #${response.orderNumber})` : ''} সম্পন্ন করেছেন যা বর্তমানে প্রসেসিং রয়েছে।`;
           }
 
+          const contact = await getStoreContact();
+          const contactBlock = contact.phone
+            ? `<a href="${contact.phoneHref}" class="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl border-2 border-emerald-200 bg-emerald-50 text-emerald-800 font-bold text-sm sm:text-base no-underline" style="text-decoration:none;">📞 যোগাযোগ করুন: ${contact.phone}</a>`
+            : "";
           const trackUrl = response.orderNumber
             ? `/track-order?orderId=${encodeURIComponent(response.orderNumber)}`
             : `/track-order`;
@@ -585,6 +590,7 @@ export default function CheckoutClient({ initialContact = null }) {
                 <p class="text-xs sm:text-sm text-slate-500 leading-normal text-center pt-1">
                   আপনার অর্ডারে কোনো তথ্য সংশোধন বা প্রশ্ন থাকলে অনুগ্রহ করে আমাদের কাস্টমার সাপোর্ট হেল্পলাইনে যোগাযোগ করুন।
                 </p>
+                ${contactBlock}
               </div>
             `,
             showCancelButton: true,
@@ -646,6 +652,17 @@ export default function CheckoutClient({ initialContact = null }) {
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem("last_order", JSON.stringify(orderData));
+          // what the customer typed, for the thank-you page on this device only
+          sessionStorage.setItem(
+            "last_checkout",
+            JSON.stringify({
+              orderNumber: orderData.orderNumber,
+              recipientName: data.recipientName || "",
+              phoneNumber: data.phoneNumber || "",
+              address: data.address || "",
+              placedAt: new Date().toISOString(),
+            })
+          );
           sessionStorage.setItem("last_order", JSON.stringify(orderData));
 
           const existingOrders = JSON.parse(
@@ -662,15 +679,8 @@ export default function CheckoutClient({ initialContact = null }) {
         clearCart();
       }
 
-      Swal.fire({
-        icon: "success",
-        title: "Order Placed Successfully!",
-        html: `<p class="text-sm text-gray-600">Your Order <b>#${orderData.orderNumber || orderData.id}</b> has been received. Our team will contact you shortly.</p>`,
-        confirmButtonText: "Continue Shopping",
-        confirmButtonColor: "#D48B80",
-      }).then(() => {
-        router.push("/");
-      });
+      // thank-you page with the full order (status, items, help contacts)
+      router.replace(`/thank-you?order=${encodeURIComponent(orderData.orderNumber || orderData.id)}`);
     } catch (error) {
       console.error("Checkout error:", error);
       toast.error(error.message || "Failed to place order");

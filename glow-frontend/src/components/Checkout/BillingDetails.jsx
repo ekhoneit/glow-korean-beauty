@@ -1057,7 +1057,9 @@ const BillingDetails = ({
               </div>
             </div>
 
-            <div>
+            {/* address type only for signed-in customers (it labels their saved address book) */}
+            {effectiveUser && (
+            <div className="md:col-span-2">
               <label className="block mb-1 font-medium text-xs md:text-sm text-gray-900">
                 Address Type
               </label>
@@ -1093,6 +1095,7 @@ const BillingDetails = ({
                 })}
               </div>
             </div>
+            )}
           </div>
 
           <div className="space-y-4 mb-6">

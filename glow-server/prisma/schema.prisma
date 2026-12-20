@@ -926,6 +926,8 @@ model ContactUs {
   youtube         String
   instagram       String
   twitter         String
+  // join link of the customers' Facebook group (thank-you page); empty = not shown
+  facebook_group  String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

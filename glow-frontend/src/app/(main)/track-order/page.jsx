@@ -2,8 +2,10 @@
 
 import Container from "@/components/Shared/Container";
 import Link from "next/link";
-import { useState, useEffect, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useState, useEffect, useRef, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import OrderItemsSummary from "@/components/Order/OrderItemsSummary";
+import { getStoreContact } from "@/lib/storeContact";
 import {
     Package,
     Truck,
@@ -30,6 +32,10 @@ import { trackPurchase } from "@/utils/dataLayer";
 
 function TrackOrderContent() {
     const searchParams = useSearchParams();
+    const router = useRouter();
+    const lastFetched = useRef('');
+    const [contact, setContact] = useState(null);
+    useEffect(() => { getStoreContact().then(setContact); }, []);
     const [orderNumber, setOrderNumber] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -176,6 +182,12 @@ function TrackOrderContent() {
             }
 
             setOrder(foundOrder);
+            // keep the order in the address so a refresh (or a shared link) shows it again
+            const ref = foundOrder.orderNumber || cleanInput;
+            lastFetched.current = ref;
+            if (searchParams.get('orderId') !== ref) {
+                router.replace(`/track-order?orderId=${encodeURIComponent(ref)}`, { scroll: false });
+            }
         } catch (error) {
             console.error('Error tracking order:', error);
             setError('Order not found. Please check your Order ID and try again.');
@@ -187,7 +199,8 @@ function TrackOrderContent() {
     // Auto-fetch if orderId or orderNumber parameter is present in URL
     useEffect(() => {
         const paramId = searchParams.get('orderId') || searchParams.get('orderNumber');
-        if (paramId) {
+        if (paramId && paramId !== lastFetched.current) {
+            lastFetched.current = paramId;
             setOrderNumber(paramId);
             fetchOrderByInput(paramId);
         }
@@ -305,7 +318,12 @@ function TrackOrderContent() {
         }));
     };
 
-    const timeline = order ? getOrderTimeline(order.status) : [];
+    const timeline = order ? getOrderTimeline(order.stage >= 0 ? ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered'][order.stage] : order.status) : [];
+    const newSearch = () => {
+        setOrder(null); setOrderNumber(''); setError('');
+        lastFetched.current = '';
+        router.replace('/track-order', { scroll: false });
+    };
     const completedSteps = timeline.filter(s => s.completed).length;
     const progressPercent = Math.max(((completedSteps - 1) / (timeline.length - 1)) * 100, 0);
 
@@ -317,6 +335,7 @@ function TrackOrderContent() {
             Shipped: 'bg-[#D48B80] text-white',
             Delivered: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
             Cancelled: 'bg-red-50 text-red-600 border border-red-200',
+            Returned: 'bg-red-50 text-red-600 border border-red-200',
         };
         return (
             <span className={`text-xs font-semibold tracking-wide px-3 py-1.5 rounded-full ${styles[status] || styles.Pending}`}>
@@ -407,7 +426,7 @@ function TrackOrderContent() {
                         <div className="flex items-center gap-3">
                             <StatusBadge status={order.status} />
                             <button
-                                onClick={() => { setOrder(null); setOrderNumber(''); setError(''); }}
+                                onClick={newSearch}
                                 className="text-xs font-bold text-[#D48B80] hover:underline transition-colors cursor-pointer"
                             >
                                 New Search
@@ -415,17 +434,19 @@ function TrackOrderContent() {
                         </div>
                     </div>
 
-                    {order.status === 'Cancelled' ? (
+                    {order.status === 'Cancelled' || order.status === 'Returned' ? (
                         /* Cancelled State */
                         <div className="border border-red-100 bg-red-50/50 rounded-2xl p-8 sm:p-12 text-center">
                             <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-                            <h3 className="text-xl font-bold text-gray-900 mb-2">Order Cancelled</h3>
-                            <p className="text-gray-600 text-sm max-w-md mx-auto mb-6">This order was cancelled. If you need assistance, please contact customer support.</p>
-                            <div className="flex justify-center gap-3">
-                                <Link href="/find-store" className="px-5 py-2.5 bg-[#D48B80] text-white text-xs font-bold uppercase rounded-lg hover:bg-[#BF756A] transition-colors">
-                                    Contact Support
-                                </Link>
-                            </div>
+                            <h3 className="text-xl font-bold text-gray-900 mb-2">{order.status === 'Returned' ? 'Order Returned' : 'Order Cancelled'}</h3>
+                            <p className="text-gray-600 text-sm max-w-md mx-auto mb-6">This order is closed. If you need help, please contact us.</p>
+                            {contact?.phone && (
+                                <div className="flex justify-center gap-3">
+                                    <a href={contact.phoneHref} className="px-5 py-2.5 bg-[#D48B80] text-white text-xs font-bold uppercase rounded-lg hover:bg-[#BF756A] transition-colors inline-flex items-center gap-2">
+                                        <Phone className="w-3.5 h-3.5" /> {contact.phone}
+                                    </a>
+                                </div>
+                            )}
                         </div>
                     ) : (
                         /* Active Order Layout */
@@ -497,92 +518,38 @@ function TrackOrderContent() {
                                 </div>
                             </div>
 
-                            {/* Right: Summary Sidebar
+                            {/* Right: items, money and delivery */}
                             <div className="lg:col-span-5">
-                                <div className="bg-gray-50 rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-2xs">
-                                    <h3 className="text-xs font-bold tracking-widest uppercase text-gray-400 mb-4 border-b border-gray-200 pb-3">Order Summary</h3>
+                                <div className="bg-gray-50 rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-2xs space-y-6">
+                                    <OrderItemsSummary order={order} />
 
-                                    
-                                    <div className="flex items-start gap-3 mb-6 pb-6 border-b border-gray-200">
-                                        <MapPin className="w-4 h-4 text-[#D48B80] mt-0.5 flex-shrink-0" />
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-1">Shipping Address</p>
-                                            <p className="text-xs sm:text-sm font-medium text-gray-800 leading-snug">
-                                                {getAddressString(order.shippingInfo || order.shippingAddress)}
-                                            </p>
-                                            <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-gray-500">
-                                                {(order.shippingInfo?.phone || order.phone || order.shippingAddress?.phone) && (
-                                                    <span className="flex items-center gap-1"><Phone className="w-3 h-3 text-gray-400" />{order.shippingInfo?.phone || order.phone || order.shippingAddress?.phone}</span>
-                                                )}
-                                                {(order.shippingInfo?.email || order.email || order.userEmail) && (
-                                                    <span className="flex items-center gap-1"><Mail className="w-3 h-3 text-gray-400" />{order.shippingInfo?.email || order.email || order.userEmail}</span>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                 
-                                    <div className="mb-6 pb-6 border-b border-gray-200">
-                                        <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-3">Items ({itemsList.length})</p>
-                                        <div className="space-y-3">
-                                            {itemsList.map((item, i) => {
-                                                const itemImg = getItemImage(item);
-                                                const variantLabel = getItemVariantLabel(item);
-
-                                                return (
-                                                    <div key={item.id || i} className="flex items-center gap-3">
-                                                        <div className="w-12 h-12 rounded-xl bg-white border border-gray-200 overflow-hidden flex-shrink-0 flex items-center justify-center">
-                                                            {itemImg ? (
-                                                                <img src={itemImg} alt="" className="w-full h-full object-cover" />
-                                                            ) : (
-                                                                <ShoppingBag className="w-4 h-4 text-[#D48B80]/40" />
-                                                            )}
-                                                        </div>
-                                                        <div className="flex-1 min-w-0">
-                                                            <p className="text-xs font-semibold text-gray-800 truncate">
-                                                                {item.product?.productName || item.productName || item.name || 'Product'}
-                                                                {variantLabel && (
-                                                                    <span className="ml-1 text-[#D48B80] font-semibold text-[11px]">
-                                                                        ({variantLabel})
-                                                                    </span>
-                                                                )}
-                                                            </p>
-                                                            <p className="text-[11px] text-gray-400">Qty: {item.quantity || 1}</p>
-                                                        </div>
-                                                        <p className="text-xs font-bold text-gray-900 tabular-nums">
-                                                            {formatPrice((item.unitPrice || item.price || 0) * (item.quantity || 1))}
-                                                        </p>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-
-                                   
-                                    {orderTotal > 0 && (
-                                        <div className="flex items-center justify-between mb-6">
-                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Grand Total</span>
-                                            <span className="text-xl font-bold text-[#D48B80]">{formatPrice(orderTotal)}</span>
+                                    {(order.shippingInfo || order.courier) && (
+                                        <div className="pt-5 border-t border-gray-200 space-y-2 text-xs sm:text-sm text-gray-700">
+                                            <p className="text-[10px] font-bold tracking-widest uppercase text-gray-400 mb-1">Delivery</p>
+                                            {order.shippingInfo?.recipientName && (
+                                                <p className="flex items-start gap-2"><MapPin className="w-4 h-4 text-[#D48B80] mt-0.5 shrink-0" />
+                                                    <span>{order.shippingInfo.recipientName}{order.shippingInfo.area ? `, ${order.shippingInfo.area}` : ''}</span>
+                                                </p>
+                                            )}
+                                            {order.shippingInfo?.phone && <p className="flex items-center gap-2"><Phone className="w-4 h-4 text-[#D48B80] shrink-0" />{order.shippingInfo.phone}</p>}
+                                            {order.courier?.name && (
+                                                <p className="flex items-center gap-2"><Truck className="w-4 h-4 text-[#D48B80] shrink-0" />
+                                                    {order.courier.name}{order.courier.trackingCode ? ` · ${order.courier.trackingCode}` : ''}
+                                                </p>
+                                            )}
                                         </div>
                                     )}
 
-                                   
-                                    <div className="space-y-2.5">
-                                        <Link
-                                            href="/"
-                                            className="w-full flex items-center justify-center gap-2 py-3 bg-white border border-gray-200 text-gray-800 text-xs font-bold rounded-xl hover:bg-gray-100 transition-colors uppercase tracking-wider"
-                                        >
-                                            Continue Shopping <ArrowRight className="w-3.5 h-3.5" />
-                                        </Link>
-                                        <button
-                                            onClick={() => { setOrder(null); setOrderNumber(''); setError(''); }}
-                                            className="w-full flex items-center justify-center gap-2 py-2.5 text-gray-500 text-xs font-semibold hover:text-[#D48B80] transition-colors cursor-pointer"
-                                        >
-                                            Track Another Order
-                                        </button>
-                                    </div>
+                                    {contact?.phone && (
+                                        <a href={contact.phoneHref} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-emerald-200 bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-bold">
+                                            <Phone className="w-4 h-4" /> Need help? {contact.phone}
+                                        </a>
+                                    )}
+                                    <Link href="/" className="w-full flex items-center justify-center gap-2 py-3 bg-white border border-gray-200 text-gray-800 text-xs font-bold rounded-xl hover:bg-gray-100 transition-colors uppercase tracking-wider">
+                                        Continue Shopping <ArrowRight className="w-3.5 h-3.5" />
+                                    </Link>
                                 </div>
-                            </div> */}
+                            </div>
                         </div>
                     )}
                 </div>

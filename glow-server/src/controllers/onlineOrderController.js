@@ -1527,26 +1527,98 @@ const getOrdersWithoutInvoice = async (req, res) => {
     }
 };
 
+// what the customer sees for each store status (Fake / Trash never shown as such)
+const PUBLIC_STAGE = {
+    Pending: { status: "Pending", stage: 0 },
+    Confirmed: { status: "Confirmed", stage: 1 },
+    Hold: { status: "Confirmed", stage: 1 },
+    ShipLater: { status: "Confirmed", stage: 1 },
+    PreOrder: { status: "Confirmed", stage: 1 },
+    Processing: { status: "Processing", stage: 2 },
+    ReadyToShip: { status: "Processing", stage: 2 },
+    InCourier: { status: "Shipped", stage: 3 },
+    Shipped: { status: "Shipped", stage: 3 },
+    Missing: { status: "Shipped", stage: 3 },
+    Lost: { status: "Shipped", stage: 3 },
+    Delivered: { status: "Delivered", stage: 4 },
+    Returned: { status: "Returned", stage: -1 },
+    Cancelled: { status: "Cancelled", stage: -1 },
+    Fake: { status: "Cancelled", stage: -1 },
+    Trash: { status: "Cancelled", stage: -1 },
+};
+const maskName = (n) => String(n || "").trim().split(/\s+/).filter(Boolean).map((w) => `${w[0]}${"*".repeat(Math.max(1, Math.min(4, w.length - 1)))}`).join(" ");
+const maskPhone = (p) => {
+    const d = String(p || "").replace(/\D/g, "");
+    return d.length >= 6 ? `${d.slice(0, 3)}*****${d.slice(-3)}` : "";
+};
+const firstImg = (images) => {
+    let v = images;
+    if (typeof v === "string") { try { v = JSON.parse(v); } catch { return v || null; } }
+    return Array.isArray(v) && v.length ? (typeof v[0] === "string" ? v[0] : v[0]?.url || null) : null;
+};
+
+// Public: order number → status, items and money. Personal details are masked (order numbers are easy to guess).
 const trackOrderStatus = async (req, res) => {
     try {
         const { orderNumber } = req.params;
 
         const order = await prisma.onlineOrder.findUnique({
-            where: { orderNumber: orderNumber },
+            where: { orderNumber: String(orderNumber || "").trim().toUpperCase() },
             select: {
-                orderNumber: true,
-                orderDate: true,
-                status: true,
-                createdAt: true,
-                updatedAt: true
-            }
+                orderNumber: true, orderDate: true, status: true, createdAt: true, updatedAt: true,
+                paymentMethod: true, totalAmount: true, discount: true, voucher_promo: true, shippingCost: true,
+                grandTotal: true, paidAmount: true, dueAmount: true,
+                shippingAddress: { select: { recipientName: true, phoneNumber: true, district: true, upazila: true } },
+                shipment: { select: { courier: true, trackingCode: true, consignmentId: true } },
+                orderItems: {
+                    select: {
+                        id: true, quantity: true, unitPrice: true, lineTotal: true,
+                        product: { select: { productName: true, images: true, slug: true } },
+                        productVariant: { select: { attributes: true, image: true } },
+                    },
+                },
+            },
         });
 
         if (!order) {
             return errorResponse(res, "Order not found", 404);
         }
 
-        return successResponse(res, order, "Order status retrieved");
+        const pub = PUBLIC_STAGE[order.status] || { status: "Confirmed", stage: 1 };
+        const a = order.shippingAddress || {};
+        const data = {
+            orderNumber: order.orderNumber,
+            orderDate: order.orderDate,
+            createdAt: order.createdAt,
+            updatedAt: order.updatedAt,
+            status: pub.status,
+            stage: pub.stage,
+            paymentMethod: order.paymentMethod,
+            subTotal: Number(order.totalAmount || 0),
+            discount: Number(order.discount || 0) + Number(order.voucher_promo || 0),
+            shippingCost: Number(order.shippingCost || 0),
+            grandTotal: Number(order.grandTotal || 0),
+            paidAmount: Number(order.paidAmount || 0),
+            dueAmount: order.dueAmount === null ? null : Number(order.dueAmount),
+            shippingInfo: {
+                recipientName: maskName(a.recipientName),
+                phone: maskPhone(a.phoneNumber),
+                area: [a.upazila, a.district].filter(Boolean).join(", "),
+            },
+            courier: order.shipment ? { name: order.shipment.courier, trackingCode: order.shipment.trackingCode || order.shipment.consignmentId || null } : null,
+            orderItems: order.orderItems.map((i) => ({
+                id: i.id,
+                productName: i.product?.productName || "Product",
+                slug: i.product?.slug || null,
+                image: i.productVariant?.image || firstImg(i.product?.images),
+                attributes: i.productVariant?.attributes || null,
+                quantity: i.quantity,
+                unitPrice: Number(i.unitPrice || 0),
+                lineTotal: Number(i.lineTotal || 0),
+            })),
+        };
+
+        return successResponse(res, data, "Order status retrieved");
     } catch (error) {
         return errorResponse(res, error.message, 500);
     }

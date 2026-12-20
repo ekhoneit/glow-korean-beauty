@@ -2,6 +2,13 @@
 const prisma = require('../utils/db');
 const { successResponse, errorResponse } = require('../utils/responseHandler');
 
+// Facebook group join link: only an http(s) facebook.com / fb.com link is kept; anything else = empty
+const cleanGroupLink = (v) => {
+    const t = String(v || '').trim();
+    if (!t) return null;
+    return /^https?:\/\/([\w-]+\.)?(facebook\.com|fb\.com|fb\.me)\//i.test(t) ? t.slice(0, 500) : null;
+};
+
 // Get All Contact Data (only first record since it's a singleton)
 const getContactData = async (req, res) => {
     try {
@@ -54,9 +61,13 @@ const createContactData = async (req, res) => {
             linkedIn,
             youtube,
             instagram,
-            twitter
+            twitter,
+            facebook_group
         } = req.body;
 
+        if (facebook_group && String(facebook_group).trim() && !cleanGroupLink(facebook_group)) {
+            return errorResponse(res, 'Facebook group link must be a facebook.com link', 400);
+        }
         // Check if contact data already exists
         const existingContact = await prisma.contactUs.findFirst();
         
@@ -79,7 +90,8 @@ const createContactData = async (req, res) => {
                 linkedIn: linkedIn || '',
                 youtube: youtube || '',
                 instagram: instagram || '',
-                twitter: twitter || ''
+                twitter: twitter || '',
+                facebook_group: cleanGroupLink(facebook_group)
             },
         });
 
@@ -110,9 +122,13 @@ const updateContactData = async (req, res) => {
             linkedIn,
             youtube,
             instagram,
-            twitter
+            twitter,
+            facebook_group
         } = req.body;
 
+        if (facebook_group && String(facebook_group).trim() && !cleanGroupLink(facebook_group)) {
+            return errorResponse(res, 'Facebook group link must be a facebook.com link', 400);
+        }
         // Check if contact exists
         const existingContact = await prisma.contactUs.findUnique({
             where: { id }
@@ -136,7 +152,8 @@ const updateContactData = async (req, res) => {
                 linkedIn: linkedIn !== undefined ? linkedIn : existingContact.linkedIn,
                 youtube: youtube !== undefined ? youtube : existingContact.youtube,
                 instagram: instagram !== undefined ? instagram : existingContact.instagram,
-                twitter: twitter !== undefined ? twitter : existingContact.twitter
+                twitter: twitter !== undefined ? twitter : existingContact.twitter,
+                facebook_group: facebook_group !== undefined ? cleanGroupLink(facebook_group) : existingContact.facebook_group
             },
         });
 

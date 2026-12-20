@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import Swal from "sweetalert2";
+import { getStoreContact } from "@/lib/storeContact";
 import { apiClient } from "@/lib/apiClient";
 import { trackBeginCheckout, trackPurchase, getMetaTracking } from "@/utils/dataLayer";
 import {
@@ -581,6 +582,16 @@ export default function LandingCheckoutSection({
           phone: cleanPhone,
           name: fullName.trim(),
         });
+        // same thank-you page as the shop checkout
+        try {
+          sessionStorage.setItem(
+            "last_checkout",
+            JSON.stringify({ orderNumber: orderNum, recipientName: fullName.trim(), phoneNumber: cleanPhone, address: fullAddress.trim(), placedAt: new Date().toISOString() })
+          );
+        } catch (_) {}
+        if (orderData.orderNumber || response.orderNumber) {
+          window.location.assign(`/thank-you?order=${encodeURIComponent(orderData.orderNumber || response.orderNumber)}`);
+        }
       } else {
         throw new Error(response.message || "Failed to create order");
       }
@@ -607,6 +618,10 @@ export default function LandingCheckoutSection({
           displayMsg = `আপনি ইতিমধ্যে একটি অর্ডার${err.orderNumber ? ` (নম্বর: #${err.orderNumber})` : ""} সম্পন্ন করেছেন যা বর্তমানে প্রসেসিং রয়েছে।`;
         }
 
+        const contact = await getStoreContact();
+        const contactBlock = contact.phone
+          ? `<a href="${contact.phoneHref}" class="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl border-2 border-emerald-200 bg-emerald-50 text-emerald-800 font-bold text-sm sm:text-base no-underline" style="text-decoration:none;">📞 যোগাযোগ করুন: ${contact.phone}</a>`
+          : "";
         const trackUrl = err.orderNumber
           ? `/track-order?orderId=${encodeURIComponent(err.orderNumber)}`
           : `/track-order`;
@@ -651,6 +666,7 @@ export default function LandingCheckoutSection({
                             <p class="text-xs sm:text-sm text-slate-500 leading-normal text-center pt-1">
                                 অর্ডারে কোনো পরিবর্তন করতে চাইলে বা তথ্য জানার থাকলে অনুগ্রহ করে আমাদের কাস্টমার সাপোর্ট হেল্পলাইনে যোগাযোগ করুন।
                             </p>
+                            ${contactBlock}
                         </div>
                     `,
           showCancelButton: true,
