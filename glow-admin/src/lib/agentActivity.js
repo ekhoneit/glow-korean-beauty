@@ -35,3 +35,9 @@ export function markOrderOpened(orderId, source = "MANAGE") {
     if (!orderId) return;
     apiClient("/api/agent-activity/open", { method: "POST", body: JSON.stringify({ orderId, source }) }).catch(() => {});
 }
+
+// a follow-up task was opened (Manage) to work on: same timer, keyed to its order when it has one
+export function markTaskOpened(taskId) {
+    if (!taskId) return;
+    apiClient("/api/agent-activity/open", { method: "POST", body: JSON.stringify({ taskId, source: "FOLLOW_UP" }) }).catch(() => {});
+}

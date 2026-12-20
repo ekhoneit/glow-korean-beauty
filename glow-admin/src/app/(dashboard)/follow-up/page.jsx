@@ -16,6 +16,7 @@ import { useStoreSetting } from "@/hooks/useStoreSetting";
 import OrderUpsellPanel from "@/components/modal/OrderModal/OrderUpsellPanel";
 import { FraudBadge, FraudCheckModal, useFraudSummaries, localPhone } from "@/components/shared/FraudCheck";
 import toast from "react-hot-toast";
+import { markTaskOpened } from "@/lib/agentActivity";
 import {
   PhoneCall,
   MessageSquare,
@@ -397,6 +398,7 @@ function FollowUpContent() {
       ? task
       : { ...task, assignedAgentName: agentDisplayName };
     setSelectedTask(claimed);
+    markTaskOpened(task.id); // Agent Performance: time from opening to the status change
     setDisposition("Busy - Call Back");
     setCallNote("");
     const defaultNext = new Date(Date.now() + 2 * 60 * 60 * 1000)

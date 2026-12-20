@@ -575,6 +575,7 @@ function AgentPerformance() {
                 <th className="py-3 px-4">Order #</th>
                 <th className="py-3 px-4">From Tab</th>
                 <th className="py-3 px-4">Result</th>
+                <th className="py-3 px-4" title="From opening the order (Manage / Details / Claim) to changing its status">Time Taken</th>
                 <th className="py-3 px-4 text-right">Amount</th>
                 <th className="py-3 px-4">Note</th>
               </tr>
@@ -582,7 +583,7 @@ function AgentPerformance() {
             {activity.length === 0 ? (
               <tbody>
                 <tr>
-                  <td colSpan={scopeAll ? 8 : 7} className="py-10 text-center text-gray-400">
+                  <td colSpan={scopeAll ? 9 : 8} className="py-10 text-center text-gray-400">
                     {loading ? "Loading…" : "No activity in this period"}
                   </td>
                 </tr>
@@ -626,6 +627,20 @@ function AgentPerformance() {
                               </span>
                             )}
                             <p className="text-[10px] text-gray-400 mt-0.5 whitespace-nowrap">{when(e.createdAt)}</p>
+                          </td>
+                          <td className={`${line} whitespace-nowrap`}>
+                            {e.handle ? (
+                              <div title={`Opened ${when(e.handle.openedAt)} → ${e.handle.toStatus || e.disposition} ${when(e.handle.closedAt)}`}>
+                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold tabular-nums ${e.handle.seconds > 900 ? "bg-rose-50 text-rose-700" : e.handle.seconds > 300 ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
+                                  <Clock size={11} /> {dur(e.handle.seconds)}
+                                </span>
+                                <p className="text-[10px] text-gray-400 mt-0.5">
+                                  {e.handle.fromStatus ? `${e.handle.fromStatus} → ${e.handle.toStatus || e.disposition}` : `→ ${e.handle.toStatus || e.disposition}`}
+                                </p>
+                              </div>
+                            ) : (
+                              <span className="text-gray-300">—</span>
+                            )}
                           </td>
                           <td className={`${line} text-right font-semibold text-gray-900 whitespace-nowrap`}>
                             {e.amount != null ? `${e.outcome === "confirmed" ? "" : "+"}${money(e.amount)}` : "—"}

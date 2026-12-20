@@ -1053,6 +1053,42 @@ const finishDelivery = (d) => {
 };
 
 // taskId -> { status key, order status, courier status, amount } for confirmed tasks
+// How long each action took: the agent's timer (order opened → status changed) that closed with this log line.
+// Only actions that change the status have one; older lines from before tracking started have none.
+async function handleTimesFor(groups) {
+  const out = new Map();
+  const entries = groups.flatMap((g) => g.entries.map((e) => ({ e, g })));
+  if (!entries.length) return out;
+  const agentIds = [...new Set(groups.map((g) => g.agentId).filter(Boolean))];
+  const orderIds = [...new Set(groups.map((g) => g.task?.orderId).filter(Boolean))];
+  const taskIds = [...new Set(groups.map((g) => g.task?.id).filter(Boolean))];
+  const times = entries.map(({ e }) => new Date(e.createdAt).getTime());
+  const rows = await prisma.orderHandleTime.findMany({
+    where: {
+      authId: { in: agentIds },
+      closedAt: { gte: new Date(Math.min(...times) - 5 * 60000), lte: new Date(Math.max(...times) + 5 * 60000) },
+      OR: [...(orderIds.length ? [{ orderId: { in: orderIds } }] : []), ...(taskIds.length ? [{ taskId: { in: taskIds } }] : [])],
+    },
+    select: { id: true, authId: true, orderId: true, taskId: true, openedAt: true, closedAt: true, seconds: true, source: true, fromStatus: true, toStatus: true },
+  });
+  const used = new Set();
+  for (const { e, g } of entries) {
+    const at = new Date(e.createdAt).getTime();
+    let best = null;
+    for (const r of rows) {
+      if (used.has(r.id) || r.authId !== g.agentId) continue;
+      if (!((g.task?.orderId && r.orderId === g.task.orderId) || r.taskId === g.task?.id)) continue;
+      const gap = Math.abs(new Date(r.closedAt).getTime() - at);
+      if (gap <= 2 * 60000 && (!best || gap < best.gap)) best = { r, gap };
+    }
+    if (best) {
+      used.add(best.r.id);
+      out.set(e.id, { seconds: best.r.seconds, openedAt: best.r.openedAt, closedAt: best.r.closedAt, source: best.r.source, fromStatus: best.r.fromStatus, toStatus: best.r.toStatus });
+    }
+  }
+  return out;
+}
+
 async function deliveryByTask(taskIds) {
   const map = new Map();
   if (!taskIds.length) return map;
@@ -1252,7 +1288,7 @@ exports.getAgentPerformance = async (req, res) => {
       where: activityWhere,
       include: {
         followUpTask: {
-          select: { id: true, taskCode: true, bucket: true, customerName: true, customerPhone: true, orderNumber: true, totalAmount: true, recoveredRevenue: true, status: true },
+          select: { id: true, taskCode: true, bucket: true, customerName: true, customerPhone: true, orderNumber: true, totalAmount: true, recoveredRevenue: true, status: true, orderId: true },
         },
       },
       orderBy: { createdAt: "desc" },
@@ -1281,6 +1317,7 @@ exports.getAgentPerformance = async (req, res) => {
     const groupList = [...groups.values()];
     const activityTotal = groupList.length;
     const pageGroups = groupList.slice((page - 1) * limit, page * limit);
+    const pageHandle = await handleTimesFor(pageGroups);
     const pageDelivery = await deliveryByTask([...new Set(pageGroups.flatMap((g) => g.entries.filter((e) => e.outcome === "confirmed").map((e) => e._taskId)))]);
     const activity = pageGroups.map((g) => {
       const entries = g.entries.reverse(); // oldest first inside the row
@@ -1293,7 +1330,10 @@ exports.getAgentPerformance = async (req, res) => {
         agentName: g.agentName,
         source,
         task: g.task,
-        entries: entries.map(({ _source, _taskId, ...e }) => (e.outcome === "confirmed" ? { ...e, delivery: pageDelivery.get(_taskId) || null } : e)),
+        entries: entries.map(({ _source, _taskId, ...e }) => {
+          const timed = { ...e, handle: pageHandle.get(e.id) || null };
+          return e.outcome === "confirmed" ? { ...timed, delivery: pageDelivery.get(_taskId) || null } : timed;
+        }),
       };
     });
 
