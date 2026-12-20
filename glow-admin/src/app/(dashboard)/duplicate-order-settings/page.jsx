@@ -122,7 +122,7 @@ export default function DuplicateOrderSettingsPage() {
                 </h2>
               </div>
               <p className="text-xs text-gray-500 leading-relaxed max-w-2xl">
-                When enabled, customers who already placed an order with the same phone number within your configured time window will be prevented from placing duplicate orders accidentally. It also synchronizes <code className="bg-gray-100 text-[#102D50] px-1.5 py-0.5 rounded text-[11px] font-mono">check_duplicate_order: 'Yes'</code> with BizMation.
+                When enabled, customers who already placed an order with the same phone number within your configured time window will be prevented from placing duplicate orders accidentally.
               </p>
             </div>
 
@@ -153,9 +153,6 @@ export default function DuplicateOrderSettingsPage() {
                 }`}
               />
               Status: {formData.checkDuplicateOrder ? "Active (Enabled)" : "Disabled"}
-            </span>
-            <span className="text-xs text-gray-400">
-              BizMation flag: <b>{formData.checkDuplicateOrder ? "Yes" : "No"}</b>
             </span>
           </div>
         </div>

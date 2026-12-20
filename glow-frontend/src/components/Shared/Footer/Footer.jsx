@@ -48,6 +48,20 @@ export default async function Footer() {
     storeSettings = settingsRes?.data || settingsRes || null;
   } catch (_) {}
 
+  // policies written in admin (Online Store → Policies); only those with text are linked
+  let policies = [];
+  try {
+    const r = await apiClient("/api/policies", { next: { revalidate: 60, tags: ["policies"] } });
+    policies = Array.isArray(r?.data) ? r.data : [];
+  } catch (_) {}
+
+  // one link per campaign type that is running now (Flash Deals, Deals Today, ...)
+  let campaignTypes = [];
+  try {
+    const r = await apiClient("/api/discount-campaign/live", { next: { revalidate: 60, tags: ["campaigns"] } });
+    campaignTypes = Array.isArray(r?.types) ? r.types : [];
+  } catch (_) {}
+
   const {
     address = "Jigatola, Dhanmondi, Dhaka",
     phone_number = "01901355995",
@@ -85,26 +99,19 @@ export default async function Footer() {
 
   const footerLinks = {
     shopping: [
-      { label: "New Arrivals", href: "/new-arrival" },
-      { label: "Flash Deals", href: "/discount-campaigns" },
-      { label: "Combo Packs", href: "/bundle-products" },
+      { label: "New Arrivals", href: "/product?sort=newest" },
+      ...campaignTypes.map((t) => ({ label: t.label, href: `/deals/${t.slug}` })),
       { label: "All Products", href: "/product" },
       { label: "Wishlist", href: "/wishlist" },
     ],
     customerCare: [
       { label: "Track Your Order", href: "/track-order" },
-      { label: "Help & FAQs", href: "/faqs" },
-      { label: "Find Store Locations", href: "/find-store" },
-      { label: "Corporate Enquiries", href: "/corporate-enquiries" },
+      { label: "Corporate Enquiries", href: "/contact-us" },
       { label: "Contact Us", href: "/contact-us" },
     ],
-    policies: [
-      { label: "Terms & Conditions", href: "/terms" },
-      { label: "Privacy Policy", href: "/privacy-policy" },
-      { label: "Return & Refund Policy", href: "/return-policy" },
-      { label: "Shipping Policy", href: "/shipping-policy" },
-    ],
+    policies: policies.map((p) => ({ label: p.title, href: `/${p.slug}` })),
   };
+  const SHORT = { terms: "Terms", "privacy-policy": "Privacy", "return-policy": "Return Policy", "shipping-policy": "Shipping" };
 
   const socialLinks = [
     {
@@ -248,6 +255,7 @@ export default async function Footer() {
           </div>
 
           {/* Column 3: Policies & Legal */}
+          {footerLinks.policies.length > 0 && (
           <div>
             <h4 className="text-[11px] font-semibold text-[#FAF7F2] tracking-[0.22em] uppercase pb-3.5 mb-4 border-b border-[#D48B80]/20">
               Policies & Legal
@@ -269,6 +277,7 @@ export default async function Footer() {
               ))}
             </ul>
           </div>
+          )}
 
           {/* Column 4: Contact Info */}
           <div>
@@ -309,28 +318,18 @@ export default async function Footer() {
       <div className="border-t border-[#D48B80]/20 py-6 bg-[#181212]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#C4B3AB]">
           <p>© {new Date().getFullYear()} Glow Korean Beauty. All Rights Reserved.</p>
-          <div className="flex items-center gap-5 text-[11px] uppercase tracking-wider text-[#C4B3AB]">
-            <Link
-              href="/terms"
-              className="hover:text-[#FAF7F2] transition-colors"
-            >
-              Terms
-            </Link>
-            <span>•</span>
-            <Link
-              href="/privacy-policy"
-              className="hover:text-[#FAF7F2] transition-colors"
-            >
-              Privacy
-            </Link>
-            <span>•</span>
-            <Link
-              href="/return-policy"
-              className="hover:text-[#FAF7F2] transition-colors"
-            >
-              Return Policy
-            </Link>
-          </div>
+          {policies.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] uppercase tracking-wider text-[#C4B3AB]">
+              {policies.map((p, i) => (
+                <span key={p.slug} className="flex items-center gap-5">
+                  {i > 0 && <span>•</span>}
+                  <Link href={`/${p.slug}`} className="hover:text-[#FAF7F2] transition-colors">
+                    {SHORT[p.slug] || p.title}
+                  </Link>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </footer>

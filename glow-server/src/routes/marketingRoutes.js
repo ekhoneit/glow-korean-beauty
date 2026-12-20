@@ -38,8 +38,8 @@ router.post('/links', anyOf(...ENTRY), m.createLinks);
 router.patch('/links/:id', anyOf(...ENTRY), m.updateLink);
 router.delete('/links/:id', anyOf(...ENTRY), m.deleteLink);
 router.post('/sync', anyOf(...ENTRY, 'marketing.pnl_view'), m.syncNow);
-router.get('/ad-rate', anyOf(...ENTRY, 'marketing.pnl_view'), m.getAdRate);
-router.put('/ad-rate', anyOf('marketing.ad_spend_manage'), m.setAdRate);
+router.get('/ad-rate', anyOf(...ENTRY, 'marketing.pnl_view', 'marketing.ads_manager_view', 'marketing.ads_manager_connect'), m.getAdRate);
+router.put('/ad-rate', anyOf('marketing.ad_spend_manage', 'marketing.ads_manager_connect'), m.setAdRate);
 router.get('/confirmations', anyOf('marketing.agent_confirmations_view'), m.getConfirmations);
 
 module.exports = router;

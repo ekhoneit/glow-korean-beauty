@@ -341,7 +341,7 @@ export const useCoupons = () => {
 // ---------------------- DISCOUNT CAMPAIGN --------------------------
 export const useDiscountCampaign = () => {
     const { data, error, isLoading, isValidating, mutate } = useSWR(
-        `${API_URL}/api/discount-campaign`, fetcher);
+        `${API_URL}/api/discount-campaign?limit=500`, fetcher, { revalidateOnFocus: true });
 
     return {
         data,

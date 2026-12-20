@@ -2,7 +2,9 @@ const prisma = require('../utils/db.js');
 const { errorResponse, successResponse } = require("../utils/responseHandler.js");
 
 const parseDecimal = (value) => (value !== undefined && value !== null ? Number(value) : null);
-const parseInt_ = (value) => (value !== undefined && value !== null ? parseInt(value) : null);
+const parseInt_ = (value) => (value !== undefined && value !== null && value !== '' ? parseInt(value) : null);
+const pricing = require('../services/campaignPricing');
+const CAMPAIGN_TYPES = Object.keys(pricing.TYPES);
 
 
 // ============================================
@@ -14,7 +16,7 @@ const createDiscountCampaign = async (req, res) => {
             campaignCode,
             name,
             description,
-            CampaignType,
+            campaignType = 'FlashDeal',
             discountType,
             discountValue,
             maxDiscountAmount,
@@ -45,6 +47,10 @@ const createDiscountCampaign = async (req, res) => {
 
         if (!['Fixed', 'Percentage'].includes(discountType)) {
             return errorResponse(res, "Discount type must be 'Fixed' or 'Percentage'", 400);
+        }
+
+        if (!CAMPAIGN_TYPES.includes(campaignType)) {
+            return errorResponse(res, "Invalid campaign type", 400);
         }
 
         const discountVal = parseDecimal(discountValue);
@@ -78,7 +84,7 @@ const createDiscountCampaign = async (req, res) => {
             campaignCode: campaignCode.toUpperCase(),
             name,
             description: description || null,
-            CampaignType,
+            campaignType,
             status,
             discountType,
             discountValue: discountVal,
@@ -169,6 +175,7 @@ const createDiscountCampaign = async (req, res) => {
             },
         });
 
+        pricing.invalidate();
         return successResponse(res, campaign, "Discount campaign created successfully", 201);
     } catch (error) {
         console.error("Create Discount Campaign Error:", error);
@@ -198,22 +205,28 @@ const getAllDiscountCampaigns = async (req, res) => {
         } = req.query;
 
         const where = { isDeleted: false };
+        const now = new Date();
 
-        if (status) where.status = status;
+        // status is worked out from the dates and the on/off switch, not the saved value
+        if (status === 'Active') Object.assign(where, pricing.liveWhere(now));
+        else if (status === 'Scheduled') Object.assign(where, { active: true, startAt: { gt: now } });
+        else if (status === 'Expired') Object.assign(where, { endAt: { lt: now } });
+        else if (status === 'Paused') where.active = false;
+        else if (status) where.status = status;
         if (campaignType) where.campaignType = campaignType;
         if (active !== undefined) where.active = active === 'true';
         if (isFeatured !== undefined) where.isFeatured = isFeatured === 'true';
 
         if (search) {
             where.OR = [
-                { name: { contains: search, } },
-                { campaignCode: { contains: search, } },
-                { description: { contains: search, } },
+                { name: { contains: search, mode: 'insensitive' } },
+                { campaignCode: { contains: search, mode: 'insensitive' } },
+                { description: { contains: search, mode: 'insensitive' } },
             ];
         }
 
-        const skip = (parseInt(page) - 1) * parseInt(limit);
-        const take = parseInt(limit);
+        const take = Math.min(Math.max(parseInt(limit) || 20, 1), 500);
+        const skip = (Math.max(parseInt(page) || 1, 1) - 1) * take;
 
         const [campaigns, totalCount] = await Promise.all([
             prisma.discountCampaign.findMany({
@@ -285,12 +298,12 @@ const getAllDiscountCampaigns = async (req, res) => {
         ]);
 
         return successResponse(res, {
-            campaigns,
+            campaigns: campaigns.map((c) => ({ ...c, status: pricing.liveStatus(c, now) })),
             pagination: {
                 total: totalCount,
-                page: parseInt(page),
-                limit: parseInt(limit),
-                totalPages: Math.ceil(totalCount / parseInt(limit))
+                page: parseInt(page) || 1,
+                limit: take,
+                totalPages: Math.ceil(totalCount / take)
             }
         });
     } catch (error) {
@@ -308,23 +321,7 @@ const getActiveCampaigns = async (req, res) => {
         const now = new Date();
 
         const campaigns = await prisma.discountCampaign.findMany({
-            where: {
-                active: true,
-                isDeleted: false,
-                status: 'Active',
-                OR: [
-                    { startAt: null },
-                    { startAt: { lte: now } }
-                ],
-                AND: [
-                    {
-                        OR: [
-                            { endAt: null },
-                            { endAt: { gte: now } }
-                        ]
-                    }
-                ]
-            },
+            where: pricing.liveWhere(now),
             orderBy: [
                 { isFeatured: 'desc' },
                 { priority: 'desc' },
@@ -463,13 +460,7 @@ const getCampaignById = async (req, res) => {
             return errorResponse(res, "Campaign not found", 404);
         }
 
-        // Increment view count
-        await prisma.discountCampaign.update({
-            where: { id: parseInt(id) },
-            data: { viewCount: { increment: 1 } }
-        });
-
-        return successResponse(res, campaign);
+        return successResponse(res, { ...campaign, status: pricing.liveStatus(campaign) });
     } catch (error) {
         console.error("Get Campaign Error:", error);
         return errorResponse(res, error.message || "Failed to fetch campaign", 500);
@@ -541,7 +532,13 @@ const updateDiscountCampaign = async (req, res) => {
             }
         }
 
-        if (startAt && endAt && new Date(startAt) >= new Date(endAt)) {
+        if (campaignType && !CAMPAIGN_TYPES.includes(campaignType)) {
+            return errorResponse(res, "Invalid campaign type", 400);
+        }
+
+        const finalStart = startAt !== undefined ? startAt : existingCampaign.startAt;
+        const finalEnd = endAt !== undefined ? endAt : existingCampaign.endAt;
+        if (finalStart && finalEnd && new Date(finalStart) >= new Date(finalEnd)) {
             return errorResponse(res, "Start date must be before end date", 400);
         }
 
@@ -562,7 +559,6 @@ const updateDiscountCampaign = async (req, res) => {
             ...(name && { name }),
             ...(description !== undefined && { description: description || null }),
             ...(campaignType && { campaignType }),
-            ...(status && { status }),
             ...(discountType && { discountType }),
             ...(discountValue !== undefined && { discountValue: parseDecimal(discountValue) }),
             ...(maxDiscountAmount !== undefined && { maxDiscountAmount: parseDecimal(maxDiscountAmount) }),
@@ -670,6 +666,9 @@ const updateDiscountCampaign = async (req, res) => {
             },
         });
 
+        updatedCampaign.status = pricing.liveStatus(updatedCampaign);
+        await prisma.discountCampaign.update({ where: { id: updatedCampaign.id }, data: { status: updatedCampaign.status === 'Deleted' ? 'Expired' : updatedCampaign.status } });
+        pricing.invalidate();
         return successResponse(res, updatedCampaign, "Campaign updated successfully");
     } catch (error) {
         console.error("Update Campaign Error:", error);
@@ -707,6 +706,7 @@ const deleteCampaign = async (req, res) => {
             }
         });
 
+        pricing.invalidate();
         return successResponse(res, { id: parseInt(id) }, "Campaign deleted successfully");
     } catch (error) {
         console.error("Delete Campaign Error:", error);
@@ -726,7 +726,9 @@ const toggleCampaignStatus = async (req, res) => {
             return errorResponse(res, "Active status is required", 400);
         }
 
-        const newStatus = active ? 'Active' : 'Paused';
+        const current = await prisma.discountCampaign.findUnique({ where: { id: parseInt(id) } });
+        if (!current || current.isDeleted) return errorResponse(res, "Campaign not found", 404);
+        const newStatus = pricing.liveStatus({ ...current, active: Boolean(active) });
 
         const updatedCampaign = await prisma.discountCampaign.update({
             where: { id: parseInt(id) },
@@ -742,6 +744,7 @@ const toggleCampaignStatus = async (req, res) => {
                 status: true,
             }
         });
+        pricing.invalidate();
 
         return successResponse(
             res,
@@ -760,6 +763,27 @@ const toggleCampaignStatus = async (req, res) => {
 };
 
 
+
+// ============================================
+// LIVE CAMPAIGNS (PUBLIC) — footer links + deals pages
+// ============================================
+const getLiveCampaigns = async (req, res) => {
+    try {
+        const campaigns = await pricing.liveCampaigns();
+        const { slug } = req.query;
+        const type = slug ? pricing.typeOfSlug(slug) : null;
+        if (slug && !type) return successResponse(res, { campaigns: [], types: [] });
+        const list = type ? campaigns.filter((c) => c.campaignType === type) : campaigns;
+        // one footer link per campaign type that has a live campaign
+        const types = [];
+        for (const c of campaigns) if (!types.some((t) => t.type === c.campaignType)) types.push({ type: c.campaignType, slug: c.slug, label: c.label });
+        res.set('Cache-Control', 'no-store');
+        return successResponse(res, { campaigns: list, types });
+    } catch (error) {
+        console.error("Live Campaigns Error:", error);
+        return errorResponse(res, "Failed to fetch campaigns", 500);
+    }
+};
 
 // ============================================
 // GET CATEGORY PRODUCTS WITH DISCOUNT
@@ -1206,6 +1230,6 @@ module.exports = {
     deleteCampaign,
     toggleCampaignStatus,
     getActiveCampaigns,
-    getCategoryDiscountProducts
-
+    getCategoryDiscountProducts,
+    getLiveCampaigns,
 };

@@ -11,12 +11,12 @@ import { PageHeader, DateRangePicker, initialRange, btn, input, label } from "@/
 import { rangeLabel } from "@/lib/inventory";
 import { useStoreSetting } from "@/hooks/useStoreSetting";
 import { usePermission } from "@/context/PermissionProvider";
+import { apiClient } from "@/lib/apiClient";
 import MetaAdsView from "@/components/adsManager/MetaAdsView";
 import GoogleAdsView from "@/components/adsManager/GoogleAdsView";
 import { STATUS } from "@/components/adsManager/shared";
 import { downloadAdsManagerExcel } from "@/lib/adsManagerExcel";
 
-const RATE_KEY = "ads_manager_usd_rate";
 const PLATFORMS = [
     { id: "meta", label: "Facebook & Instagram", sub: "Meta Ads" },
     { id: "google", label: "Google & YouTube", sub: "Google Ads" },
@@ -50,21 +50,31 @@ export default function AdsManagerPage() {
     const [exporting, setExporting] = useState(false);
     const [glossary, setGlossary] = useState(false);
 
+    // one dollar rate for the whole admin (store setting): the same one Ad Spend, Ads P&L and accounting use
+    const canSetRate = hasPermission("marketing.ad_spend_manage") || hasPermission("marketing.ads_manager_connect");
     useEffect(() => {
-        const saved = Number(localStorage.getItem(RATE_KEY));
-        if (saved > 0 && saved < 1000) {
-            setRate(saved);
-            setRateDraft(String(saved));
-        }
+        apiClient("/api/marketing/ad-rate")
+            .then((r) => {
+                const n = Number(r?.data?.rate);
+                if (n > 0) { setRate(n); setRateDraft(String(n)); }
+            })
+            .catch(() => {});
     }, []);
-    const applyRate = () => {
+    const applyRate = async () => {
         const n = Number(rateDraft);
+        if (n === rate) return;
         if (!(n > 0 && n < 1000)) {
             setRateDraft(String(rate));
             return toast.error("Enter the dollar rate in taka, for example 130");
         }
-        setRate(n);
-        localStorage.setItem(RATE_KEY, String(n));
+        try {
+            const r = await apiClient("/api/marketing/ad-rate", { method: "PUT", body: JSON.stringify({ rate: n }) });
+            setRate(n);
+            toast.success(r?.message || "Dollar rate saved");
+        } catch (e) {
+            setRateDraft(String(rate));
+            toast.error(e.message || "Could not save the dollar rate");
+        }
     };
 
     const onMeta = useCallback((d) => setMetaData(d), []);
@@ -141,8 +151,8 @@ export default function AdsManagerPage() {
                     <div>
                         <label className={label}>Dollar rate (৳ for $1)</label>
                         <input type="number" min="1" step="0.01" value={rateDraft} onChange={(e) => setRateDraft(e.target.value)} onBlur={applyRate}
-                            onKeyDown={(e) => e.key === "Enter" && applyRate()} className={input} />
-                        <p className="text-[11px] text-gray-400 mt-1">Used only to show dollar amounts in taka.</p>
+                            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} disabled={!canSetRate} className={`${input} disabled:bg-gray-50`} />
+                        <p className="text-[11px] text-gray-400 mt-1">Same rate as Ad Spend — changing it here changes it there too (new days).</p>
                     </div>
                 </div>
 

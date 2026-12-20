@@ -2,7 +2,7 @@
 
 // Product ↔ campaign links. The dollars come from Meta / Google by themselves, day by day:
 // a marketer only says which campaigns run for which product.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import Swal from "sweetalert2";
@@ -13,6 +13,19 @@ import { query, rangeLabel } from "@/lib/inventory";
 import { confirmAction } from "@/lib/confirm";
 import { Card, LoadingBlock, EmptyState, Pill, btn, input, label, th, td } from "@/components/inventory/InventoryUI";
 import ProductPicker, { Thumb } from "./ProductPicker";
+import Pagination from "@/components/shared/pagination";
+
+const PAGE_SIZE = 5;
+// the server sends one page of each list: { page, pages, total, pageSize }
+function Pager({ meta, onPage, label: what }) {
+    if (!meta || meta.total <= meta.pageSize) return null;
+    const first = (meta.page - 1) * meta.pageSize;
+    return (
+        <Pagination currentPage={meta.page} totalPages={meta.pages} onPageChange={onPage} totalRecords={meta.total}
+            indexOfFirstRecord={first} indexOfLastRecord={Math.min(first + meta.pageSize, meta.total)} pageSize={meta.pageSize}
+            hideSize label={what} className="border-t border-gray-100 px-4 py-3" />
+    );
+}
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 const usd = (n) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -23,9 +36,18 @@ const PLATFORM_PILL = { META: "bg-blue-50 text-blue-700 border-blue-200", GOOGLE
 const STATUS_PILL = { active: "bg-emerald-50 text-emerald-700 border-emerald-200", paused: "bg-gray-100 text-gray-600 border-gray-200", ended: "bg-gray-100 text-gray-500 border-gray-200" };
 
 export default function CampaignLinks({ range, products, canEnter, canManage, onChanged }) {
-    const key = `${API_URL}/api/marketing/spend-overview${query({ start: range.start, end: range.end })}`;
+    const [linksPage, setLinksPage] = useState(1);
+    const [unlinkedPage, setUnlinkedPage] = useState(1);
+    const [productsPage, setProductsPage] = useState(1);
+    useEffect(() => {
+        setLinksPage(1);
+        setUnlinkedPage(1);
+        setProductsPage(1);
+    }, [range.start, range.end]);
+    const key = `${API_URL}/api/marketing/spend-overview${query({ start: range.start, end: range.end, pageSize: PAGE_SIZE, linksPage, unlinkedPage, productsPage })}`;
     const { data, isLoading, mutate } = useSWR(key, fetcher, { revalidateOnFocus: false, keepPreviousData: true });
     const ov = data?.data;
+    const hasManual = (ov?.totals?.manualUsd || 0) > 0;
     const status = ov?.status || [];
     const connected = status.filter((s) => s.connected);
 
@@ -148,7 +170,7 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
             <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">
                 {canEnter && <LinkForm products={products} connected={connected} onSaved={() => { mutate(); onChanged?.(); }} />}
 
-                {/* spend per product */}
+                {/* spend per product — the Manual column only while old manual entries exist */}
                 <Card className={canEnter ? "xl:col-span-3" : "xl:col-span-5"} title="Ad cost per product" subtitle={`${rangeLabel(range)} · from linked campaigns${ov?.products?.some((p) => p.manual) ? " and manual entries" : ""}`}>
                     {isLoading && !ov ? <LoadingBlock /> : !(ov?.products || []).length ? (
                         <EmptyState icon={Link2} title="No ad cost in this period" text="Link a product's campaigns: what they spend each day shows here and goes to the Ads P&L and accounting." />
@@ -159,7 +181,7 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                                     <tr>
                                         <th className={th}>Product</th>
                                         <th className={`${th} text-right`}>From campaigns</th>
-                                        <th className={`${th} text-right`}>Manual</th>
+                                        {hasManual && <th className={`${th} text-right`}>Manual</th>}
                                         <th className={`${th} text-right`}>Total</th>
                                     </tr>
                                 </thead>
@@ -168,7 +190,7 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                                         <tr key={p.productId} className="hover:bg-gray-50/70">
                                             <td className={td}><div className="flex items-center gap-2.5"><Thumb src={p.image} /><span className="font-medium text-gray-900 truncate max-w-[260px]">{p.name}</span></div></td>
                                             <td className={`${td} text-right tabular-nums`}>{usd(p.auto)}</td>
-                                            <td className={`${td} text-right tabular-nums`}>{p.manual ? usd(p.manual) : "—"}</td>
+                                            {hasManual && <td className={`${td} text-right tabular-nums`}>{p.manual ? usd(p.manual) : "—"}</td>}
                                             <td className={`${td} text-right tabular-nums`}><p className="font-bold text-gray-900">{usd(p.usd)}</p><p className="text-[11px] text-gray-500">{tk(p.bdt)}</p></td>
                                         </tr>
                                     ))}
@@ -177,13 +199,14 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                                     <tr className="bg-gray-50 border-t-2 border-gray-200 font-bold text-gray-900">
                                         <td className={td}>Total</td>
                                         <td className={`${td} text-right tabular-nums`}>{usd(ov.totals.linkedUsd)}</td>
-                                        <td className={`${td} text-right tabular-nums`}>{usd(ov.totals.usd - ov.totals.linkedUsd)}</td>
+                                        {hasManual && <td className={`${td} text-right tabular-nums`}>{usd(ov.totals.usd - ov.totals.linkedUsd)}</td>}
                                         <td className={`${td} text-right tabular-nums`}><p>{usd(ov.totals.usd)}</p><p className="text-[11px] text-gray-500 font-normal">{tk(ov.totals.bdt)}</p></td>
                                     </tr>
                                 </tfoot>
                             </table>
                         </div>
                     )}
+                    <Pager meta={ov?.pages?.products} onPage={setProductsPage} label="products" />
                     {(ov?.accounts || []).map((a) => (
                         <p key={a.platform} className="px-5 py-2.5 border-t border-gray-100 text-[11px] text-gray-500">
                             Whole {a.label} account spent <b className="text-gray-800">{usd(a.usd)}</b> in this period; <b className="text-gray-800">{usd(ov.totals.linkedUsd)}</b> of all accounts is linked to products. Only linked spend is counted.
@@ -192,9 +215,9 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                 </Card>
             </div>
 
-            {(ov?.unlinked || []).length > 0 && (
-                <Card title="Campaigns not linked to any product" subtitle="They spent money in this period but are not counted in the Ads P&L or accounting until you link them">
-                    <div className="overflow-x-auto max-h-80">
+            {(ov?.pages?.unlinked?.total || 0) > 0 && (
+                <Card title={`Campaigns not linked to any product (${ov.pages.unlinked.total})`} subtitle="They spent money in this period but are not counted in the Ads P&L or accounting until you link them">
+                    <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead className="bg-gray-50 border-b border-gray-100 sticky top-0">
                                 <tr><th className={th}>Campaign</th><th className={th}>Platform</th><th className={`${th} text-right`}>Days</th><th className={`${th} text-right`}>Spent</th></tr>
@@ -211,10 +234,11 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                             </tbody>
                         </table>
                     </div>
+                    <Pager meta={ov.pages.unlinked} onPage={setUnlinkedPage} label="campaigns" />
                 </Card>
             )}
 
-            <Card title={ov?.seesAll ? "Linked campaigns" : "My linked campaigns"} subtitle={`Spend shown for ${rangeLabel(range)}`}>
+            <Card title={`${ov?.seesAll ? "Linked campaigns" : "My linked campaigns"}${ov?.pages?.links?.total ? ` (${ov.pages.links.total})` : ""}`} subtitle={`Spend shown for ${rangeLabel(range)}`}>
                 {isLoading && !ov ? <LoadingBlock /> : !(ov?.links || []).length ? (
                     <EmptyState icon={Link2} title="No campaign linked yet" text="Choose a product and its campaigns above." />
                 ) : (
@@ -255,6 +279,7 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                                 ))}
                             </tbody>
                         </table>
+                        <Pager meta={ov.pages?.links} onPage={setLinksPage} label="links" />
                     </div>
                 )}
             </Card>

@@ -282,6 +282,17 @@ const createProduct = async (req, res) => {
     }
 };
 
+// product ids covered by the running campaigns of one type; null = every product
+async function campaignProductIds(slug) {
+    const pricing = require('../services/campaignPricing');
+    const type = pricing.typeOfSlug(slug);
+    if (!type) return [];
+    const idx = await pricing.index();
+    const list = idx.list.filter((c) => c.info.campaignType === type);
+    if (list.some((c) => c.all)) return null;
+    return Array.from(new Set(list.flatMap((c) => Array.from(c.ids))));
+}
+
 const getAllProduct = async (req, res) => {
     try {
         const {
@@ -310,6 +321,12 @@ const getAllProduct = async (req, res) => {
             isArchived: false,
             visibility: { not: "unpublish" },
         };
+
+        // ?campaign=<deals slug>: only products a running campaign of that type covers (deals pages)
+        if (req.query.campaign) {
+            const ids = await campaignProductIds(String(req.query.campaign));
+            if (ids !== null) where.id = { in: ids };
+        }
 
         if (status !== undefined) {
             where.status = status === "true";

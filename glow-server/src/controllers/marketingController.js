@@ -146,7 +146,7 @@ const listEntries = async (req, res) => {
             success: true,
             data,
             totals: { entries: data.length, usd: round2(data.reduce((t, e) => t + e.usdAmount, 0)), bdt: round2(data.reduce((t, e) => t + e.bdtAmount, 0)) },
-            meta: { seesAll: all, lastRate: DEFAULT_RATE, today: bdToday(), periods: PERIODS, platforms: PLATFORMS },
+            meta: { seesAll: all, lastRate: await adSync.getRate(), today: bdToday(), periods: PERIODS, platforms: PLATFORMS },
         });
     } catch (err) {
         return handle(res, err, "ad spend list");
@@ -428,6 +428,25 @@ const getSpendOverview = async (req, res) => {
         const products = [...perProduct.values()].map(round).sort((a, b) => b.bdt - a.bdt);
         const linkedUsd = products.reduce((t, p) => t + p.auto, 0);
 
+        // lists come a page at a time (?pageSize=5&linksPage=1&unlinkedPage=1&productsPage=1); totals cover everything
+        const pageSize = Math.min(Math.max(parseInt(req.query.pageSize) || 5, 1), 100);
+        const paged = (list, pageParam) => {
+            const total = list.length;
+            const pages = Math.max(1, Math.ceil(total / pageSize));
+            const page = Math.min(Math.max(parseInt(req.query[pageParam]) || 1, 1), pages);
+            return { rows: list.slice((page - 1) * pageSize, page * pageSize), meta: { page, pages, total, pageSize } };
+        };
+        const linkRows = links
+            .map((l) => {
+                const s = perLink.get(l.id);
+                return { ...linkOut(l, req.user?.id), spentUsd: round2(s?.usd || 0), spentBdt: round2(s?.bdt || 0), daysWithSpend: s ? s.days.size : 0, sharedWith: s && s.split > 1 ? s.split : 1 };
+            })
+            .sort((a, b) => b.spentUsd - a.spentUsd);
+        const linkPage = paged(linkRows, "linksPage");
+        const unlinkedAll = all ? [...(spend.unlinked || [])].sort((a, b) => (b.usd || 0) - (a.usd || 0)) : [];
+        const unlinkedPage = paged(unlinkedAll, "unlinkedPage");
+        const productPage = paged(products, "productsPage");
+
         return res.json({
             success: true,
             data: {
@@ -436,14 +455,12 @@ const getSpendOverview = async (req, res) => {
                 seesAll: all,
                 status,
                 syncErrors: sync.errors || [],
-                links: links.map((l) => {
-                    const s = perLink.get(l.id);
-                    return { ...linkOut(l, req.user?.id), spentUsd: round2(s?.usd || 0), spentBdt: round2(s?.bdt || 0), daysWithSpend: s ? s.days.size : 0, sharedWith: s && s.split > 1 ? s.split : 1 };
-                }),
-                products,
-                totals: { usd: round2(products.reduce((t, p) => t + p.usd, 0)), bdt: round2(products.reduce((t, p) => t + p.bdt, 0)), linkedUsd: round2(linkedUsd) },
+                links: linkPage.rows,
+                products: productPage.rows,
+                pages: { links: linkPage.meta, unlinked: unlinkedPage.meta, products: productPage.meta },
+                totals: { usd: round2(products.reduce((t, p) => t + p.usd, 0)), bdt: round2(products.reduce((t, p) => t + p.bdt, 0)), linkedUsd: round2(linkedUsd), manualUsd: round2(products.reduce((t, p) => t + p.manual, 0)) },
                 accounts: Object.values(accountTotals).map((t) => ({ ...t, usd: round2(t.usd), bdt: round2(t.bdt), spend: round2(t.spend) })),
-                unlinked: all ? spend.unlinked : [],
+                unlinked: unlinkedPage.rows,
                 daily: [...days.values()].map(round).sort((a, b) => a.date.localeCompare(b.date)),
             },
         });

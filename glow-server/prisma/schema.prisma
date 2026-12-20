@@ -933,6 +933,19 @@ model ContactUs {
   updatedAt DateTime @updatedAt
 }
 
+// Store policies written in admin (Online Store → Policies) and shown on the website pages
+// slug: terms | privacy-policy | return-policy | shipping-policy
+model StorePolicy {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique
+  title       String
+  content     String   @default("") @db.Text
+  isPublished Boolean  @default(true)
+  updatedBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 model AboutUs {
   id          Int         @id @default(autoincrement())
   title       String
@@ -1199,7 +1212,7 @@ enum CampaignType {
   NewArrival
   BrandPromo
   DealsToday
-  SpicialOffer
+  SpecialOffer
 }
 
 enum CampaignStatus {
