@@ -9,6 +9,8 @@ import { useSWRConfig } from "swr";
 import { currentSessionOwner } from "@/lib/auth-helpers";
 
 const STORAGE_KEY = "vg_swr_cache_v1";
+// saved data belongs to one build: a new deploy may change what the API sends, so old data is dropped
+const BUILD = process.env.NEXT_PUBLIC_BUILD_ID || "dev";
 const MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
 const MAX_ENTRY_CHARS = 1_500_000;          // skip unusually large responses
 const MAX_TOTAL_CHARS = 4_000_000;          // stay well inside localStorage quota
@@ -21,7 +23,7 @@ export default function SWRPersist() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
       const owner = currentSessionOwner();
-      if (raw && owner && raw.owner === owner && Date.now() - raw.savedAt < MAX_AGE_MS && Array.isArray(raw.entries)) {
+      if (raw && owner && raw.owner === owner && raw.build === BUILD && Date.now() - raw.savedAt < MAX_AGE_MS && Array.isArray(raw.entries)) {
         for (const [key, data] of raw.entries) {
           if (cache.get(key)?.data === undefined) mutate(key, data, { revalidate: false });
         }
@@ -49,7 +51,7 @@ export default function SWRPersist() {
         entries.push([key, state.data]);
       }
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ owner, savedAt: Date.now(), entries }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ owner, build: BUILD, savedAt: Date.now(), entries }));
       } catch {
         try { localStorage.removeItem(STORAGE_KEY); } catch {}
       }

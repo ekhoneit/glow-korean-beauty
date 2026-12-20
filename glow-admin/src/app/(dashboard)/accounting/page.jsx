@@ -47,7 +47,7 @@ const PIE_COLORS = ["#8d2b3a", "#059669", "#d97706", "#2563eb", "#7c3aed", "#089
 
 export default function AccountingDashboardPage() {
     const [filter, setFilter] = useState({
-        period: "yesterday",
+        period: "this_month",
         startDate: "",
         endDate: "",
         status: "all"
@@ -133,7 +133,7 @@ export default function AccountingDashboardPage() {
                 period={filter.period}
                 startDate={filter.startDate}
                 endDate={filter.endDate}
-                defaultPeriod="yesterday"
+                defaultPeriod="this_month"
                 showStatus={false}
                 onFilterChange={handleFilterChange}
             />
