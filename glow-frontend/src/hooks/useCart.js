@@ -152,6 +152,10 @@ export const useCart = () => {
                 productVariants: product.productVariants || [],
             };
             localStorage.setItem(BUY_NOW_KEY, JSON.stringify(buyNowItem));
+            // Buy Now is also an add to cart for Meta / GTM
+            try {
+                trackAddToCart(buyNowItem, quantity);
+            } catch (_) { /* tracking never blocks checkout */ }
             return true;
         } catch (_) {
             return false;

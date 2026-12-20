@@ -13,6 +13,7 @@ import VariantSelector from "./VariantSelector";
 import Container from "@/components/Shared/Container";
 import toast from "react-hot-toast";
 import { useCart } from "@/hooks/useCart";
+import { trackViewItem } from "@/utils/dataLayer";
 import { useWishlist } from "@/hooks/useWishlist";
 import { useContact } from "@/lib/dataFetch";
 import {
@@ -146,6 +147,22 @@ export default function ProductDetailsClient({
   }
 
   const hasItemDiscount = baseRegularPrice > discountedPrice;
+
+  // ViewContent / view_item once per product page (Meta Pixel + Conversions API, GTM)
+  const viewTrackedFor = useRef(null);
+  useEffect(() => {
+    if (!product?.id || viewTrackedFor.current === product.id) return;
+    viewTrackedFor.current = product.id;
+    trackViewItem({
+      id: product.id,
+      productName: product.productName || product.name,
+      price: discountedPrice,
+      regularPrice: baseRegularPrice,
+      category: product.subCategory?.category?.name || product.category?.categoryName || "Korean Beauty & Skincare",
+      brand: product.brand,
+      sku: product.sku,
+    });
+  }, [product?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isPreOrder =
     String(product?.stockStatus || "").toUpperCase() === "PRE_ORDER";
