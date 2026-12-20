@@ -1,7 +1,7 @@
 // app/dashboard/page.jsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import DateRangeSelect, { inCustomRange } from "@/components/ui/DateRangeSelect";
 
 import {
@@ -55,6 +55,9 @@ import {
 import Link from "next/link";
 import LoadingSpinner from "@/components/LoadingSpinner/LoadingSpinner";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
+import { usePermission } from "@/context/PermissionProvider";
+import { homePathFor } from "@/lib/homePath";
+import { useRouter } from "next/navigation";
 import {
   useDashboardSummary,
   useMainCategories,
@@ -145,7 +148,35 @@ export const isSalesMetricStatus = (status) => {
   return ['pending', 'confirmed', 'processing', 'hold', 'readytoship', 'incourier', 'shiplater', 'preorder', 'shipped', 'delivered'].includes(s);
 };
 
+// Only users with dashboard.view see the dashboard; everyone else goes to their own first page
+// (Follow-up, then Packaging, then the first menu page they may open). Its data is not even loaded for them.
 export default function Dashboard() {
+  const { hasPermission, loading, user } = usePermission();
+  const router = useRouter();
+  const allowed = !loading && user && hasPermission("dashboard.view");
+  const target = !loading && user && !allowed ? homePathFor(hasPermission) : null;
+  useEffect(() => {
+    if (target) router.replace(target);
+  }, [target, router]);
+  if (allowed) return <DashboardContent />;
+  if (!loading && user && !target) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center text-center p-6">
+        <div>
+          <h1 className="text-lg font-bold text-gray-900">No page is open for your account yet</h1>
+          <p className="text-sm text-gray-500 mt-1">Ask an admin to give your role a permission.</p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center">
+      <LoadingSpinner />
+    </div>
+  );
+}
+
+function DashboardContent() {
   const { data: dashboardData, isLoading: summaryLoading } = useDashboardSummary();
   const [ordersByHourPeriod, setOrdersByHourPeriod] = useState("all");
   const [ordersByHourRange, setOrdersByHourRange] = useState({ start: "", end: "" });

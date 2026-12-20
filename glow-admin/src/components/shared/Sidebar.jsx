@@ -77,7 +77,7 @@ const activeSubHref = (subItems = [], pathname = "") => {
 
 // Menu order follows how a store team works day-to-day:
 // sell -> manage catalog -> ship -> market -> storefront -> finance -> admin.
-const NAVIGATION_ITEMS = [
+export const NAVIGATION_ITEMS = [
   // ----- OVERVIEW -----
   { id: "dashboard", name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, section: "Overview", permission: "dashboard.view" },
 
