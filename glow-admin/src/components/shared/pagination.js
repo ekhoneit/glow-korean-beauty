@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-export const PAGE_SIZE_OPTIONS = [10, 20, 30, 50, 100, 250, 500, 1000];
+export const PAGE_SIZE_OPTIONS = [5, 10, 20, 30, 50, 100, 250, 500, 1000];
 export const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 1000;
 

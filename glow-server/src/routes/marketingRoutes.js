@@ -37,6 +37,7 @@ router.get('/spend-overview', anyOf(...ENTRY, 'marketing.pnl_view'), m.getSpendO
 router.post('/links', anyOf(...ENTRY), m.createLinks);
 router.patch('/links/:id', anyOf(...ENTRY), m.updateLink);
 router.delete('/links/:id', anyOf(...ENTRY), m.deleteLink);
+router.post('/links/unlink', anyOf(...ENTRY), m.deleteLinks);
 router.post('/sync', anyOf(...ENTRY, 'marketing.pnl_view'), m.syncNow);
 router.get('/ad-rate', anyOf(...ENTRY, 'marketing.pnl_view', 'marketing.ads_manager_view', 'marketing.ads_manager_connect'), m.getAdRate);
 router.put('/ad-rate', anyOf('marketing.ad_spend_manage', 'marketing.ads_manager_connect'), m.setAdRate);

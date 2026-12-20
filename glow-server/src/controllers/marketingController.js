@@ -368,6 +368,21 @@ const deleteLink = async (req, res) => {
     }
 };
 
+// POST /marketing/links/unlink { ids: [..] }  unlink many at once (one re-post at the end)
+const deleteLinks = async (req, res) => {
+    try {
+        const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map((x) => parseInt(x)).filter((x) => x > 0))];
+        if (!ids.length) fail(400, "Choose the campaigns to unlink");
+        if (ids.length > 500) fail(400, "Unlink at most 500 at a time");
+        for (const id of ids) await editableLink(req, id); // same rule as one: your own links, or all with manage
+        const r = await prisma.adCampaignLink.deleteMany({ where: { id: { in: ids } } });
+        await adSync.repostAll().catch((e) => console.error("[ads] repost after unlink:", e.message));
+        return res.json({ success: true, message: `${r.count} campaign link${r.count === 1 ? "" : "s"} removed`, data: { count: r.count } });
+    } catch (err) {
+        return handle(res, err, "unlink campaigns");
+    }
+};
+
 // GET /marketing/spend-overview?start&end  links, spend per product and campaign, account totals, unlinked spend
 const getSpendOverview = async (req, res) => {
     try {
@@ -428,9 +443,10 @@ const getSpendOverview = async (req, res) => {
         const products = [...perProduct.values()].map(round).sort((a, b) => b.bdt - a.bdt);
         const linkedUsd = products.reduce((t, p) => t + p.auto, 0);
 
-        // lists come a page at a time (?pageSize=5&linksPage=1&unlinkedPage=1&productsPage=1); totals cover everything
-        const pageSize = Math.min(Math.max(parseInt(req.query.pageSize) || 5, 1), 100);
+        // lists come a page at a time (?linksPage=1&linksSize=5, unlinked…, products…); totals cover everything
         const paged = (list, pageParam) => {
+            const sizeParam = pageParam.replace(/Page$/, "Size");
+            const pageSize = Math.min(Math.max(parseInt(req.query[sizeParam]) || parseInt(req.query.pageSize) || 5, 1), 500);
             const total = list.length;
             const pages = Math.max(1, Math.ceil(total / pageSize));
             const page = Math.min(Math.max(parseInt(req.query[pageParam]) || 1, 1), pages);
@@ -1034,6 +1050,6 @@ const getMyResults = async (req, res) => {
 
 module.exports = {
     listProducts, listEntries, createEntry, updateEntry, deleteEntry, getPnl, getConfirmations, getMyResults,
-    listCampaigns, createLinks, updateLink, deleteLink, getSpendOverview, getAdRate, setAdRate, syncNow,
+    listCampaigns, createLinks, updateLink, deleteLink, deleteLinks, getSpendOverview, getAdRate, setAdRate, syncNow,
     _test: { periodRange, isConfirmed, finish, bdDayOf, returnStats, computePnl },
 };

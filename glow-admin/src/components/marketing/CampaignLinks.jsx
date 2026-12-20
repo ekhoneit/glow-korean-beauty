@@ -16,14 +16,14 @@ import ProductPicker, { Thumb } from "./ProductPicker";
 import Pagination from "@/components/shared/pagination";
 
 const PAGE_SIZE = 5;
-// the server sends one page of each list: { page, pages, total, pageSize }
-function Pager({ meta, onPage, label: what }) {
-    if (!meta || meta.total <= meta.pageSize) return null;
+// the server sends one page of each list: { page, pages, total, pageSize }; rows per page can be changed (5, 10, 20… or any number)
+function Pager({ meta, onPage, onSize, label: what }) {
+    if (!meta || meta.total <= 5) return null;
     const first = (meta.page - 1) * meta.pageSize;
     return (
         <Pagination currentPage={meta.page} totalPages={meta.pages} onPageChange={onPage} totalRecords={meta.total}
-            indexOfFirstRecord={first} indexOfLastRecord={Math.min(first + meta.pageSize, meta.total)} pageSize={meta.pageSize}
-            hideSize label={what} className="border-t border-gray-100 px-4 py-3" />
+            indexOfFirstRecord={meta.total ? first + 1 : 0} indexOfLastRecord={Math.min(first + meta.pageSize, meta.total)} pageSize={meta.pageSize}
+            onPageSizeChange={(n) => { onSize(n); onPage(1); }} label={what} className="border-t border-gray-100 px-4 py-3" />
     );
 }
 
@@ -39,12 +39,15 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
     const [linksPage, setLinksPage] = useState(1);
     const [unlinkedPage, setUnlinkedPage] = useState(1);
     const [productsPage, setProductsPage] = useState(1);
+    const [linksSize, setLinksSize] = useState(PAGE_SIZE);
+    const [unlinkedSize, setUnlinkedSize] = useState(PAGE_SIZE);
+    const [productsSize, setProductsSize] = useState(PAGE_SIZE);
     useEffect(() => {
         setLinksPage(1);
         setUnlinkedPage(1);
         setProductsPage(1);
     }, [range.start, range.end]);
-    const key = `${API_URL}/api/marketing/spend-overview${query({ start: range.start, end: range.end, pageSize: PAGE_SIZE, linksPage, unlinkedPage, productsPage })}`;
+    const key = `${API_URL}/api/marketing/spend-overview${query({ start: range.start, end: range.end, linksPage, linksSize, unlinkedPage, unlinkedSize, productsPage, productsSize })}`;
     const { data, isLoading, mutate } = useSWR(key, fetcher, { revalidateOnFocus: false, keepPreviousData: true });
     const ov = data?.data;
     const hasManual = (ov?.totals?.manualUsd || 0) > 0;
@@ -117,6 +120,30 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
             onChanged?.();
         } catch (e) {
             toast.error(e.message || "Could not save");
+        }
+    };
+
+    // tick several links and unlink them together
+    const [sel, setSel] = useState([]);
+    const pageLinks = (ov?.links || []).filter((l) => l.mine || canManage);
+    const allOnPage = pageLinks.length > 0 && pageLinks.every((l) => sel.includes(l.id));
+    const toggleSel = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+    const togglePage = () => setSel((s) => (allOnPage ? s.filter((id) => !pageLinks.some((l) => l.id === id)) : [...new Set([...s, ...pageLinks.map((l) => l.id)])]));
+    const unlinkSelected = async () => {
+        const ok = await confirmAction({
+            title: `Unlink ${sel.length} campaign${sel.length === 1 ? "" : "s"}?`,
+            text: "Their spend leaves these products' ad cost, the Ads P&L and the accounting expense.",
+            confirmText: "Unlink",
+        });
+        if (!ok) return;
+        try {
+            const r = await apiClient("/api/marketing/links/unlink", { method: "POST", body: JSON.stringify({ ids: sel }) });
+            toast.success(r?.message || "Unlinked");
+            setSel([]);
+            mutate();
+            onChanged?.();
+        } catch (e) {
+            toast.error(e.message || "Could not unlink");
         }
     };
 
@@ -206,7 +233,7 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                             </table>
                         </div>
                     )}
-                    <Pager meta={ov?.pages?.products} onPage={setProductsPage} label="products" />
+                    <Pager meta={ov?.pages?.products} onPage={setProductsPage} onSize={setProductsSize} label="products" />
                     {(ov?.accounts || []).map((a) => (
                         <p key={a.platform} className="px-5 py-2.5 border-t border-gray-100 text-[11px] text-gray-500">
                             Whole {a.label} account spent <b className="text-gray-800">{usd(a.usd)}</b> in this period; <b className="text-gray-800">{usd(ov.totals.linkedUsd)}</b> of all accounts is linked to products. Only linked spend is counted.
@@ -215,8 +242,11 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                 </Card>
             </div>
 
-            {(ov?.pages?.unlinked?.total || 0) > 0 && (
-                <Card title={`Campaigns not linked to any product (${ov.pages.unlinked.total})`} subtitle="They spent money in this period but are not counted in the Ads P&L or accounting until you link them">
+            {ov?.seesAll && (
+                <Card title={`Campaigns not linked to any product (${ov.pages?.unlinked?.total || 0})`} subtitle="They spent money in this period but are not counted in the Ads P&L or accounting until you link them">
+                    {!(ov.unlinked || []).length ? (
+                        <EmptyState icon={CheckCircle2} title="Every campaign is linked" text={`All campaigns that spent in ${rangeLabel(range)} are linked to a product.`} />
+                    ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead className="bg-gray-50 border-b border-gray-100 sticky top-0">
@@ -234,11 +264,18 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                             </tbody>
                         </table>
                     </div>
-                    <Pager meta={ov.pages.unlinked} onPage={setUnlinkedPage} label="campaigns" />
+                    )}
+                    <Pager meta={ov.pages?.unlinked} onPage={setUnlinkedPage} onSize={setUnlinkedSize} label="campaigns" />
                 </Card>
             )}
 
-            <Card title={`${ov?.seesAll ? "Linked campaigns" : "My linked campaigns"}${ov?.pages?.links?.total ? ` (${ov.pages.links.total})` : ""}`} subtitle={`Spend shown for ${rangeLabel(range)}`}>
+            <Card title={`${ov?.seesAll ? "Linked campaigns" : "My linked campaigns"}${ov?.pages?.links?.total ? ` (${ov.pages.links.total})` : ""}`} subtitle={`Spend shown for ${rangeLabel(range)}`}
+                actions={sel.length > 0 && (
+                    <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => setSel([])} className={btn.ghost}>Clear ({sel.length})</button>
+                        <button type="button" onClick={unlinkSelected} className={btn.danger}><Unlink size={13} /> Unlink selected ({sel.length})</button>
+                    </div>
+                )}>
                 {isLoading && !ov ? <LoadingBlock /> : !(ov?.links || []).length ? (
                     <EmptyState icon={Link2} title="No campaign linked yet" text="Choose a product and its campaigns above." />
                 ) : (
@@ -246,6 +283,9 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                         <table className="w-full">
                             <thead className="bg-gray-50 border-b border-gray-100">
                                 <tr>
+                                    <th className={`${th} w-10`}>
+                                        {pageLinks.length > 0 && <input type="checkbox" checked={allOnPage} onChange={togglePage} className="accent-secound cursor-pointer" title="Select all on this page" />}
+                                    </th>
                                     <th className={th}>Product</th>
                                     <th className={th}>Campaign</th>
                                     <th className={th}>Counts on</th>
@@ -256,7 +296,10 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                             </thead>
                             <tbody className="divide-y divide-gray-100">
                                 {ov.links.map((l) => (
-                                    <tr key={l.id} className="hover:bg-gray-50/70">
+                                    <tr key={l.id} className={`hover:bg-gray-50/70 ${sel.includes(l.id) ? "bg-amber-50/60" : ""}`}>
+                                        <td className={`${td} w-10`}>
+                                            {(l.mine || canManage) && <input type="checkbox" checked={sel.includes(l.id)} onChange={() => toggleSel(l.id)} className="accent-secound cursor-pointer" />}
+                                        </td>
                                         <td className={td}><div className="flex items-center gap-2.5"><Thumb src={l.productImage} /><span className="font-medium text-gray-900 truncate max-w-[220px]">{l.productName}</span></div></td>
                                         <td className={td}>
                                             <div className="flex items-center gap-2"><Pill className={PLATFORM_PILL[l.platform]}>{l.platform === "META" ? "Meta" : "Google"}</Pill><span className="text-gray-900 truncate max-w-[260px]" title={l.campaignName}>{l.campaignName}</span></div>
@@ -279,7 +322,7 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                                 ))}
                             </tbody>
                         </table>
-                        <Pager meta={ov.pages?.links} onPage={setLinksPage} label="links" />
+                        <Pager meta={ov.pages?.links} onPage={setLinksPage} onSize={setLinksSize} label="links" />
                     </div>
                 )}
             </Card>
