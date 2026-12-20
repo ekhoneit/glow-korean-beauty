@@ -135,6 +135,8 @@ export function buildPnlStatement(p = {}) {
         ],
     });
 
+    // a balance, not a cost: show a real minus sign instead of the (brackets) used for costs
+    const signedTk = (n) => `${n < 0 ? "-" : ""}৳${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
     // money sitting with the couriers at the moment the report is opened (not tied to the period)
     const cm = p.courierMoney;
     if (cm && Array.isArray(cm.couriers) && cm.couriers.length) {
@@ -147,10 +149,10 @@ export function buildPnlStatement(p = {}) {
                     const how = !c.connected ? "not connected" : c.source === "courier" ? "live balance from courier" : "from your orders, not yet paid by courier";
                     const sign = has && num(c.balance) < 0 ? " · negative = you owe the courier" : "";
                     return has
-                        ? { label: `Held by ${c.name}`, note: how + sign, amount: num(c.balance), kind: "info" }
+                        ? { label: `Held by ${c.name}`, note: how + sign, amount: num(c.balance), value: signedTk(num(c.balance)), negative: num(c.balance) < 0, kind: "info" }
                         : { label: `Held by ${c.name}`, value: c.note || how, kind: "info" };
                 }),
-                { label: "Total held by couriers", amount: num(cm.held), kind: "subtotal" },
+                { label: "Total held by couriers", amount: num(cm.held), value: signedTk(num(cm.held)), negative: num(cm.held) < 0, kind: "subtotal" },
             ],
         });
     }

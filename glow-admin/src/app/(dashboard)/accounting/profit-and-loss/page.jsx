@@ -205,7 +205,7 @@ function Line({ r, pct, info = false }) {
                 {r.note && <p className={`text-[10.5px] font-normal leading-snug ${r.kind === "grand" ? "text-amber-700" : "text-gray-400"} ${strong ? "" : "pl-2"}`}>{r.note}</p>}
             </div>
             <div className="flex items-center gap-4 sm:gap-10 text-right shrink-0">
-                <span className={`${info ? "min-w-24 sm:min-w-28" : "w-24 sm:w-28"} tabular-nums whitespace-nowrap ${r.amount < 0 && !info ? "text-rose-700" : ""}`}>
+                <span className={`${info ? "min-w-24 sm:min-w-28" : "w-24 sm:w-28"} tabular-nums whitespace-nowrap ${(r.amount < 0 && !info) || r.negative ? "text-rose-700" : ""}`}>
                     {r.value !== undefined ? r.value : r.empty ? "—" : money(r.amount)}
                 </span>
                 {!info && <span className="w-12 sm:w-14 text-gray-500 font-mono text-[11px]">{r.empty ? "" : pct(r.amount)}</span>}

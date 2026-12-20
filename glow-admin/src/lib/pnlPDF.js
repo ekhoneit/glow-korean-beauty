@@ -209,7 +209,7 @@ export function generatePnLPDF({
       const style = rowStyle(r);
       tableBody.push([
         { content: label(r), styles: style },
-        { content: r.value !== undefined ? pdfText(String(r.value)) : formatCurrency(r.amount), styles: style },
+        { content: r.value !== undefined ? pdfText(String(r.value)) : formatCurrency(r.amount), styles: r.negative ? { ...style, textColor: [190, 18, 60] } : style },
         { content: "", styles: style },
       ]);
     });
@@ -257,7 +257,7 @@ export function generatePnLPDF({
       const style = rowStyle(r);
       infoBody.push([
         { content: label(r), styles: style },
-        { content: r.value !== undefined ? pdfText(String(r.value)) : formatCurrency(r.amount), styles: style },
+        { content: r.value !== undefined ? pdfText(String(r.value)) : formatCurrency(r.amount), styles: r.negative ? { ...style, textColor: [190, 18, 60] } : style },
         { content: "", styles: style },
       ]);
     });
