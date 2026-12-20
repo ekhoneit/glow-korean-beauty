@@ -31,6 +31,15 @@ router.post('/ad-spend', anyOf(...ENTRY), m.createEntry);
 router.put('/ad-spend/:id', anyOf(...ENTRY), m.updateEntry);
 router.delete('/ad-spend/:id', anyOf(...ENTRY), m.deleteEntry);
 router.get('/pnl', anyOf('marketing.pnl_view'), m.getPnl);
+// Meta / Google campaigns linked to products: their daily spend comes automatically
+router.get('/campaigns', anyOf(...ENTRY), m.listCampaigns);
+router.get('/spend-overview', anyOf(...ENTRY, 'marketing.pnl_view'), m.getSpendOverview);
+router.post('/links', anyOf(...ENTRY), m.createLinks);
+router.patch('/links/:id', anyOf(...ENTRY), m.updateLink);
+router.delete('/links/:id', anyOf(...ENTRY), m.deleteLink);
+router.post('/sync', anyOf(...ENTRY, 'marketing.pnl_view'), m.syncNow);
+router.get('/ad-rate', anyOf(...ENTRY, 'marketing.pnl_view'), m.getAdRate);
+router.put('/ad-rate', anyOf('marketing.ad_spend_manage'), m.setAdRate);
 router.get('/confirmations', anyOf('marketing.agent_confirmations_view'), m.getConfirmations);
 
 module.exports = router;

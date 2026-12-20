@@ -1,6 +1,7 @@
 "use client";
 
-// Ads P&L: ad spend entered by marketers against the store's own orders, cost and delivery data.
+// Ads P&L: spend of the campaigns linked to each product (plus manual entries) against the store's own orders,
+// cost, courier results and each product's real return ratio.
 import { useMemo, useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import {
     ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
     PieChart, Pie, Cell, BarChart, Bar, ReferenceLine,
 } from "recharts";
-import { TrendingUp, TrendingDown, Megaphone, Users, ShoppingBag, Percent, Info, Plus, Package, FileSpreadsheet, Loader2, ArrowUpRight, ArrowDownRight, AlertTriangle, Clock, Gauge, Filter, Sparkles, ChevronRight } from "lucide-react";
+import { TrendingUp, TrendingDown, Megaphone, Users, ShoppingBag, Percent, Info, Plus, Package, FileSpreadsheet, Loader2, RefreshCw, Truck, Undo2, PackageCheck, ArrowUpRight, ArrowDownRight, AlertTriangle, Clock, Gauge, Filter, Sparkles, ChevronRight } from "lucide-react";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import { usePermission } from "@/context/PermissionProvider";
 import { fetcher } from "@/utils/authHeader";
@@ -48,11 +49,15 @@ const fmt2 = (n) => (n === null || n === undefined ? "—" : Number(n).toLocaleS
 const dayLabel = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
 const signCls = (n) => (Number(n) < 0 ? "text-rose-600" : Number(n) > 0 ? "text-emerald-600" : "text-gray-700");
 const hourLabel = (h) => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? "am" : "pm"}`;
+// what happened to every fresh lead (confirmed ones split by courier result)
 const LEAD_STATUS = [
-    { key: "confirmed", name: "Confirmed", fill: "#059669" },
+    { key: "delivered", name: "Delivered", fill: "#059669" },
+    { key: "open", name: "Confirmed, not finished", fill: "#2563eb" },
+    { key: "returned", name: "Returned", fill: "#e11d48" },
+    { key: "lost", name: "Lost / missing", fill: "#7c2d12" },
     { key: "pending", name: "Pending", fill: "#f59e0b" },
-    { key: "cancelled", name: "Cancelled", fill: "#e11d48" },
-    { key: "fake", name: "Fake", fill: "#64748b" },
+    { key: "cancelled", name: "Cancelled", fill: "#94a3b8" },
+    { key: "fake", name: "Fake", fill: "#475569" },
 ];
 
 /** change vs the previous period; invert = a rise is bad (costs) */
@@ -127,20 +132,24 @@ function ChartTip({ active, payload, label: l, money = true }) {
 export default function AdsPnlPage() {
     const { hasPermission } = usePermission();
     const { settings: storeSettings } = useStoreSetting();
-    const [range, setRange] = useState(initialRange("last_7"));
+    const [range, setRange] = useState(initialRange("yesterday"));
     const [productId, setProductId] = useState("");
-    // 0 by default: a cancel / return ratio is applied only when someone enters one
-    const [cancelRatio, setCancelRatio] = useState(0);
-    const [ratioDraft, setRatioDraft] = useState("0");
-    const applyRatio = () => {
-        const n = Math.min(100, Math.max(0, Number(ratioDraft)));
-        if (!Number.isFinite(n)) return setRatioDraft(String(cancelRatio));
-        setCancelRatio(n);
-        setRatioDraft(String(n));
-    };
 
-    const key = `${API_URL}/api/marketing/pnl${query({ start: range.start, end: range.end, productId, cancelRatio })}`;
-    const { data, isLoading } = useSWR(key, fetcher, { revalidateOnFocus: false, keepPreviousData: true });
+    const key = `${API_URL}/api/marketing/pnl${query({ start: range.start, end: range.end, productId })}`;
+    const { data, isLoading, mutate } = useSWR(key, fetcher, { revalidateOnFocus: false, keepPreviousData: true });
+    const [refreshing, setRefreshing] = useState(false);
+    const refresh = async () => {
+        setRefreshing(true);
+        try {
+            const r = await fetcher(`${API_URL}/api/marketing/pnl${query({ start: range.start, end: range.end, productId, refresh: 1 })}`);
+            await mutate(r, { revalidate: false });
+            toast.success("Read again from the ad accounts");
+        } catch (e) {
+            toast.error(e.message || "Could not refresh");
+        } finally {
+            setRefreshing(false);
+        }
+    };
     const { data: productData } = useSWR(`${API_URL}/api/marketing/products`, fetcher, { revalidateOnFocus: false });
     const pnl = data?.data;
     const t = pnl?.totals || {};
@@ -154,18 +163,18 @@ export default function AdsPnlPage() {
     const leadPie = LEAD_STATUS.map((s) => ({ name: s.name, value: t[s.key] || 0, fill: s.fill })).filter((d) => d.value > 0);
     const hours = (pnl?.hours || []).map((h) => ({ ...h, label: hourLabel(h.hour) }));
     const busiest = [...(pnl?.hours || [])].sort((a, b) => b.leads - a.leads)[0];
-    const bestDay = [...series].filter((d) => d.leads).sort((a, b) => b.profitAfterCancel - a.profitAfterCancel)[0];
-    const byProfit = [...products].sort((a, b) => b.profitAfterCancel - a.profitAfterCancel);
+    const bestDay = [...series].filter((d) => d.leads).sort((a, b) => b.expectedProfit - a.expectedProfit)[0];
+    const byProfit = [...products].sort((a, b) => b.expectedProfit - a.expectedProfit);
     const confirmHref = (pid) => !hasPermission("marketing.agent_confirmations_view") ? null : `/marketing/pnl/confirmations${query({ productId: pid, start: range.start, end: range.end })}`;
     const platformPie = (pnl?.platforms || []).map((p) => ({ name: p.name, value: p.bdt, fill: PLATFORM_COLORS[p.name] || PLATFORM_COLORS.Other }));
-    const bars = products.map((p) => ({ name: p.name.length > 26 ? `${p.name.slice(0, 25)}…` : p.name, full: p.name, profit: p.profitAfterCancel }));
+    const bars = products.map((p) => ({ name: p.name.length > 26 ? `${p.name.slice(0, 25)}…` : p.name, full: p.name, profit: p.expectedProfit }));
 
     const [exporting, setExporting] = useState(false);
     const exportExcel = async () => {
         if (!pnl || !products.length) return toast.error("Nothing to export for this period");
         try {
             setExporting(true);
-            await downloadAdsPnlExcel({ storeName: storeSettings?.siteTitle || "Glow Korean Beauty", pnl, cancelRatio, rangeText: rangeLabel(range) });
+            await downloadAdsPnlExcel({ storeName: storeSettings?.siteTitle || "Glow Korean Beauty", pnl, rangeText: rangeLabel(range) });
             toast.success("Excel downloaded");
         } catch (e) {
             console.error(e);
@@ -175,19 +184,25 @@ export default function AdsPnlPage() {
         }
     };
 
-    const profitUp = (t.profitAfterCancel || 0) >= 0;
+    const profitUp = (t.expectedProfit || 0) >= 0;
+    const syncErrors = pnl?.sync?.errors || [];
+    const unlinked = pnl?.unlinked || [];
+    const unlinkedUsd = unlinked.reduce((a, u) => a + u.usd, 0);
 
     return (
         <ProtectedRoute requiredPermission="marketing.pnl_view">
             <div className="pb-14 text-gray-800">
-                <PageHeader icon={TrendingUp} title="Ads Profit & Loss" subtitle="What each taka spent on ads brought back — leads, confirmed orders, cost and profit per product">
+                <PageHeader icon={TrendingUp} title="Ads Profit & Loss" subtitle="What each taka spent on ads brought back: leads, confirmed, delivered and returned orders, and profit per product">
+                    <button type="button" onClick={refresh} disabled={refreshing} className={btn.ghost} title="Read the newest spend from Meta / Google">
+                        {refreshing ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Refresh
+                    </button>
                     {hasPermission("marketing.pnl_export") && (
                         <button type="button" onClick={exportExcel} disabled={exporting || !products.length} className={`${btn.outline} disabled:opacity-50`}>
                             {exporting ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} />} Export Excel
                         </button>
                     )}
                     {hasPermission(["marketing.ad_spend_create", "marketing.ad_spend_manage"]) && (
-                        <Link href="/marketing/ad-spend" className={btn.primary}><Plus size={14} /> Add ad spend</Link>
+                        <Link href="/marketing/ad-spend" className={btn.primary}><Plus size={14} /> Link campaigns</Link>
                     )}
                 </PageHeader>
 
@@ -204,20 +219,9 @@ export default function AdsPnlPage() {
                             {(productData?.data || []).map((p) => <option key={p.id} value={p.id}>{p.productName}</option>)}
                         </select>
                     </div>
-                    <div>
-                        <label className={label}>Cancel / return ratio</label>
-                        <div className="flex gap-2">
-                            <div className="relative flex-1">
-                                <input type="number" min="0" max="100" step="0.5" value={ratioDraft} onChange={(e) => setRatioDraft(e.target.value)} onBlur={applyRatio} onKeyDown={(e) => e.key === "Enter" && applyRatio()} className={`${input} pr-8 tabular-nums`} />
-                                <Percent size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                            </div>
-                            {t.returnRate !== null && t.returnRate !== undefined && (
-                                <button type="button" onClick={() => { setRatioDraft(String(t.returnRate)); setCancelRatio(t.returnRate); }} className={btn.ghost} title="Use the real return rate of these orders">
-                                    Use actual {t.returnRate}%
-                                </button>
-                            )}
-                        </div>
-                        <p className="text-[11px] text-gray-400 mt-1">Optional. Share of confirmed orders expected to come back from the courier; 0 = not applied</p>
+                    <div className="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2 text-[11px] text-gray-500 leading-relaxed self-end">
+                        <b className="text-gray-700">Return ratio is automatic:</b> each product&apos;s returned ÷ finished parcels from the courier in the last {pnl?.returnWindow?.days || 90} days (ads and website orders).
+                        {pnl?.storeReturnRatio != null && <> Whole store: <b className="text-gray-700">{pnl.storeReturnRatio}%</b>.</>}
                     </div>
                 </div>
 
@@ -225,40 +229,63 @@ export default function AdsPnlPage() {
                     <LoadingBlock text="Working out the P&L…" />
                 ) : !products.length ? (
                     <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
-                        <EmptyState icon={Megaphone} title="No ad spend in this period" text={`Nothing was entered for ${rangeLabel(range)}. The P&L appears once a marketer enters ad spend.`} />
+                        <EmptyState icon={Megaphone} title="No ad spend in this period" text={`No linked campaign spent and no manual entry for ${rangeLabel(range)}. Link each product to its campaigns on the Ad Spend page.`} />
                     </div>
                 ) : (
                     <>
+                        {syncErrors.length > 0 && (
+                            <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
+                                <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-500" />
+                                <p>Could not read new spend from the ad account: {syncErrors.map((e) => e.message).join(" · ")}. Saved numbers are shown.</p>
+                            </div>
+                        )}
+                        {unlinkedUsd > 0 && !productId && (
+                            <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
+                                <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-500" />
+                                <p>
+                                    <b>{unlinked.length} campaign{unlinked.length === 1 ? "" : "s"} spent {usd(unlinkedUsd)} but {unlinked.length === 1 ? "is" : "are"} not linked to a product</b>, so {unlinked.length === 1 ? "it is" : "they are"} not counted here or in accounting.{" "}
+                                    <Link href="/marketing/ad-spend" className="underline font-semibold">Link them</Link>
+                                </p>
+                            </div>
+                        )}
                         {pnl.missingDays?.length > 0 && (
                             <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
                                 <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-500" />
                                 <p>
-                                    <b>No ad spend entered for {pnl.missingDays.length} day{pnl.missingDays.length === 1 ? "" : "s"}:</b>{" "}
+                                    <b>No ad cost for {pnl.missingDays.length} day{pnl.missingDays.length === 1 ? "" : "s"}:</b>{" "}
                                     {pnl.missingDays.slice(0, 8).map(dayLabel).join(", ")}{pnl.missingDays.length > 8 ? ` and ${pnl.missingDays.length - 8} more` : ""}.
-                                    <span className="text-amber-800/80"> Those days count as $0 ad cost. If ads were running, ask the marketer to enter them.</span>
+                                    <span className="text-amber-800/80"> Those days count as $0. If ads were running, check that the campaigns are linked to the product.</span>
                                 </p>
                             </div>
                         )}
 
                         {/* KPIs */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-2">
-                            <Kpi title="Ad spend" value={usd(t.usd)} delta={<Delta cur={t.usd} prev={prev.usd} invert show={hasPrev} />} sub={`${tk(t.adBdt)} · ${pnl.entries} entr${pnl.entries === 1 ? "y" : "ies"}`} icon={Megaphone} accent={C.ad} />
+                            <Kpi title="Ad spend" value={usd(t.usd)} delta={<Delta cur={t.usd} prev={prev.usd} invert show={hasPrev} />} sub={`${tk(t.adBdt)} · ${(pnl.platforms || []).map((x) => x.name).join(", ") || "—"}`} icon={Megaphone} accent={C.ad} />
                             <Kpi title="Fresh leads → confirmed" value={<span>{t.leads} <span className="text-gray-300">→</span> {t.confirmed}</span>} delta={<Delta cur={t.confirmed} prev={prev.confirmed} show={hasPrev} />} sub={`${t.confirmRate}% confirm rate`} icon={Users} accent={C.sales}>
                                 <div className="mt-3 h-1.5 rounded-full bg-gray-100 overflow-hidden">
                                     <div className="h-full rounded-full" style={{ width: `${Math.min(100, t.confirmRate || 0)}%`, background: C.sales }} />
                                 </div>
                             </Kpi>
-                            <Kpi title="Sales (confirmed)" value={tk(t.sales)} delta={<Delta cur={t.sales} prev={prev.sales} show={hasPrev} />} sub={t.roas !== null ? `${fmt2(t.roas)}x return on ad spend` : "—"} icon={ShoppingBag} accent={C.cost} />
+                            <Kpi title="Sales (confirmed)" value={tk(t.sales)} delta={<Delta cur={t.sales} prev={prev.sales} show={hasPrev} />} sub={t.roas !== null ? `${fmt2(t.roas)}x ROAS · delivered ${t.realRoas !== null ? `${fmt2(t.realRoas)}x` : "—"}` : "—"} icon={ShoppingBag} accent={C.cost} />
                             <Kpi
-                                title={cancelRatio ? `Profit · ${cancelRatio}% cancel` : "Profit"}
-                                value={<span className={signCls(t.profitAfterCancel)}>{tk(t.profitAfterCancel)}</span>}
-                                delta={<Delta cur={t.profitAfterCancel} prev={prev.profitAfterCancel} show={hasPrev} />}
-                                sub={cancelRatio ? `Before cancel ratio ${tk(t.profit)}${t.returnLoss ? ` · return courier ${tk(t.returnLoss)}` : ""}` : t.margin !== null ? `${fmt2(t.margin)}% of sales` : "No cancel / return ratio applied"}
+                                title="Expected profit"
+                                value={<span className={signCls(t.expectedProfit)}>{tk(t.expectedProfit)}</span>}
+                                delta={<Delta cur={t.expectedProfit} prev={prev.expectedProfit} show={hasPrev} />}
+                                sub={`Realized so far ${tk(t.realizedProfit)}${t.open ? ` · ${t.open} open at ${t.returnRateUsed ?? 0}% return` : ""}`}
                                 icon={profitUp ? TrendingUp : TrendingDown}
                                 accent={profitUp ? C.profit : C.loss}
                             />
                         </div>
                         <p className="text-[11px] text-gray-400 mb-6">{hasPrev ? `Arrows compare with the ${prevDays} days before (${dayLabel(pnl.previous.range.start)} – ${dayLabel(pnl.previous.range.end)}).` : "No ads in the period before, so there is nothing to compare with yet."}</p>
+
+                        {/* courier result of the confirmed orders */}
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                            <Kpi title="Delivered" value={t.delivered || 0} sub={`${t.deliveryRate ?? 0}% of confirmed · ${tk(t.deliveredSales)} sales`} icon={PackageCheck} accent={C.profit} />
+                            <Kpi title="Returned" value={t.returned || 0} sub={t.returnLoss ? `Courier cost ${tk(t.returnLoss)}${t.returnFee ? ` · fee got ${tk(t.returnFee)}` : ""}` : "No return courier cost"} icon={Undo2} accent={C.loss} />
+                            <Kpi title="Return ratio" value={t.returnRate !== null && t.returnRate !== undefined ? `${fmt2(t.returnRate)}%` : "—"} sub={`Of these orders · products' 90-day ratio ${t.returnRateUsed ?? pnl.storeReturnRatio ?? 0}%`} icon={Percent} accent="#be123c" />
+                            <Kpi title="Not finished yet" value={t.open || 0} sub={`${tk(t.openValue)} in sales${t.lost ? ` · ${t.lost} lost` : ""}`} icon={Truck} accent={C.sales} />
+                        </div>
 
                         {/* break-even + funnel + quick stats */}
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
@@ -269,7 +296,7 @@ export default function AdsPnlPage() {
                                     ["Per lead", usd(t.perLeadUsd), "ad cost", <Delta key="d" cur={t.perLeadUsd} prev={prev.perLeadUsd} invert show={hasPrev} />],
                                     ["Per confirmed", usd(t.perConfirmUsd), "ad cost", <Delta key="d" cur={t.perConfirmUsd} prev={prev.perConfirmUsd} invert show={hasPrev} />],
                                     ["Avg order", tk(t.aov), "sales per order", <Delta key="d" cur={t.aov} prev={prev.aov} show={hasPrev} />],
-                                    ["Profit / order", <span key="p" className={signCls(t.perOrderProfitAfterCancel)}>{tk(t.perOrderProfitAfterCancel)}</span>, cancelRatio ? `with ${cancelRatio}% cancel` : "after ads", null],
+                                    ["Profit / order", <span key="p" className={signCls(t.perOrderProfitAfterCancel)}>{tk(t.perOrderProfitAfterCancel)}</span>, "expected, after ads", null],
                                     ["Delivery profit", tk(t.deliveryProfit), t.deliveryPending ? `${t.deliveryPending} waiting for courier` : "from courier bills", null],
                                     ["Waiting calls", t.pending || 0, "leads still Pending", null],
                                 ].map(([a, b, c, d]) => (
@@ -286,7 +313,7 @@ export default function AdsPnlPage() {
 
                         {/* trend + lead status */}
                         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
-                            <Card className="xl:col-span-2 rounded-xl" title="Daily trend" subtitle="Ad cost, sales and profit (with cancel ratio) per day, in taka">
+                            <Card className="xl:col-span-2 rounded-xl" title="Daily trend" subtitle="Ad cost, sales and expected profit per day, in taka">
                                 <div className="h-80 px-2 py-4">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <LineChart data={series} margin={{ top: 8, right: 18, left: 4, bottom: 0 }}>
@@ -298,13 +325,13 @@ export default function AdsPnlPage() {
                                             <ReferenceLine y={0} stroke={C.axis} strokeWidth={1} />
                                             <Line type="monotone" dataKey="sales" name="Sales" stroke={C.sales} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
                                             <Line type="monotone" dataKey="adBdt" name="Ad cost" stroke={C.ad} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-                                            <Line type="monotone" dataKey="profitAfterCancel" name="Profit" stroke={C.profit} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+                                            <Line type="monotone" dataKey="expectedProfit" name="Expected profit" stroke={C.profit} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
                                         </LineChart>
                                     </ResponsiveContainer>
                                 </div>
                             </Card>
 
-                            <Card className="rounded-xl" title="Lead to confirm" subtitle="What happened to every fresh lead">
+                            <Card className="rounded-xl" title="Lead to delivery" subtitle="What happened to every fresh lead, returns included">
                                 <div className="relative h-56">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <PieChart>
@@ -317,6 +344,7 @@ export default function AdsPnlPage() {
                                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                                         <span className="text-3xl font-bold tabular-nums text-gray-900">{t.confirmRate}%</span>
                                         <span className="text-[11px] text-gray-500">confirmed</span>
+                                        {t.returned > 0 && <span className="text-[11px] font-semibold text-rose-600">{fmt2(t.returnRate)}% returned</span>}
                                     </div>
                                 </div>
                                 <div className="px-5 pb-5 space-y-1.5">
@@ -336,7 +364,7 @@ export default function AdsPnlPage() {
 
                         {/* product profit + platform split */}
                         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
-                            <Card className="xl:col-span-2 rounded-xl" title="Profit by product" subtitle={`${cancelRatio ? `With ${cancelRatio}% cancel ratio · ` : ""}green earns, red loses`}>
+                            <Card className="xl:col-span-2 rounded-xl" title="Profit by product" subtitle="Expected profit (open orders at the product's return ratio) · green earns, red loses">
                                 <div className="px-2 py-4" style={{ height: Math.max(220, bars.length * 44 + 40) }}>
                                     <ResponsiveContainer width="100%" height="100%">
                                         <BarChart data={bars} layout="vertical" margin={{ top: 4, right: 24, left: 8, bottom: 4 }} barCategoryGap={10}>
@@ -396,16 +424,16 @@ export default function AdsPnlPage() {
                             <Card className="rounded-xl" title="Highlights" subtitle="Worth a look in this period">
                                 <ul className="px-5 py-4 space-y-3.5 text-sm">
                                     {byProfit[0] && (
-                                        <Insight icon={Sparkles} tone="emerald" title="Best earner" text={<><b>{byProfit[0].name}</b> made {tk(byProfit[0].profitAfterCancel)} at {usd(byProfit[0].perConfirmUsd)} ad cost per order</>} />
+                                        <Insight icon={Sparkles} tone="emerald" title="Best earner" text={<><b>{byProfit[0].name}</b> expected {tk(byProfit[0].expectedProfit)} at {usd(byProfit[0].perConfirmUsd)} ad cost per order</>} />
                                     )}
-                                    {byProfit.length > 1 && byProfit[byProfit.length - 1].profitAfterCancel < 0 && (
-                                        <Insight icon={TrendingDown} tone="rose" title="Losing money" text={<><b>{byProfit[byProfit.length - 1].name}</b> lost {tk(Math.abs(byProfit[byProfit.length - 1].profitAfterCancel))}</>} />
+                                    {byProfit.length > 1 && byProfit[byProfit.length - 1].expectedProfit < 0 && (
+                                        <Insight icon={TrendingDown} tone="rose" title="Losing money" text={<><b>{byProfit[byProfit.length - 1].name}</b> expected loss {tk(Math.abs(byProfit[byProfit.length - 1].expectedProfit))}</>} />
                                     )}
                                     {busiest?.leads > 0 && (
                                         <Insight icon={Clock} tone="blue" title="Busiest hour" text={<>{hourLabel(busiest.hour)} to {hourLabel((busiest.hour + 1) % 24)} brought {busiest.leads} lead{busiest.leads === 1 ? "" : "s"}</>} />
                                     )}
                                     {bestDay && (
-                                        <Insight icon={TrendingUp} tone="violet" title="Best day" text={<>{dayLabel(bestDay.date)}: {tk(bestDay.profitAfterCancel)} profit from {bestDay.confirmed} order{bestDay.confirmed === 1 ? "" : "s"}</>} />
+                                        <Insight icon={TrendingUp} tone="violet" title="Best day" text={<>{dayLabel(bestDay.date)}: {tk(bestDay.expectedProfit)} expected profit from {bestDay.confirmed} order{bestDay.confirmed === 1 ? "" : "s"}</>} />
                                     )}
                                     {t.pending > 0 && (
                                         <Insight icon={AlertTriangle} tone="amber" title="Leads waiting" text={<>{t.pending} lead{t.pending === 1 ? " is" : "s are"} still Pending. Call them before they go cold.</>} />
@@ -425,8 +453,8 @@ export default function AdsPnlPage() {
                                             <th className="px-3 py-3 text-center whitespace-nowrap">Signal</th>
                                             {[
                                                 "Fresh leads", "Confirm", "Confirm %", "Per lead $", "Per confirm $", "Ad cost $", "Ad cost ৳",
-                                                "Product cost ৳", "Total cost ৳", "Sales ৳", "Delivery profit ৳", "Profit / loss ৳",
-                                                `With ${cancelRatio}% cancel ৳`, "Per order ৳", "Per order (cancel) ৳",
+                                                "Product cost ৳", "Total cost ৳", "Sales ৳", "Delivery profit ৳", "Delivered", "Returned", "Return %",
+                                                "Product return % (90d)", "Open", "If all delivered ৳", "Realized ৳", "Expected profit ৳", "Expected / order ৳",
                                             ].map((h) => <th key={h} className="px-3 py-3 text-right whitespace-nowrap">{h}</th>)}
                                         </tr>
                                     </thead>
@@ -448,10 +476,10 @@ export default function AdsPnlPage() {
                             <p>
                                 <b>Fresh leads</b> are orders placed for the product (any status but Trash); <b>confirmed</b> are orders the team confirmed or that went further.
                                 <b> Signal</b>: ad cost per confirmed order against <b>break-even</b> (what one order earns before ads, in dollars). Up to 60% is Scale, up to 100% Watch, above that Cut. Click a <b>Confirm %</b> to see who confirmed those orders.
-                                <b> Ad cost</b> is each entry&apos;s dollars × its dollar rate; weekly and monthly entries are spread evenly over their days.
-                                <b> Product cost</b> is units × the landed cost price from Inventory (purchase price with carriage).
-                                <b> Sales</b> is the product price of confirmed orders after their discount. <b>Delivery profit</b> is the delivery charge minus what the courier billed, for parcels the courier has reported.
-                                <b> Profit</b> = sales + delivery profit − ad cost − product cost. The <b>cancel ratio</b> is the share of confirmed orders that come back from the courier: a returned order brings no sale and its product goes back to stock, but the courier still bills the parcel and the ad money is spent. So <b>profit with cancel ratio</b> = (sales + delivery profit − product cost) × (100 − ratio)% − return courier charges − ad cost.
+                                <b> Ad cost</b> is the daily spend of the Meta / Google campaigns linked to the product (a campaign on several products is split equally), turned into taka at the dollar rate, plus manual entries for other platforms.
+                                <b> Product cost</b> is units × the landed cost price from Inventory. <b>Sales</b> is the product price of confirmed orders after their discount. <b>Delivery profit</b> is the delivery charge minus what the courier billed, for parcels the courier has reported.
+                                <b> If all delivered</b> = sales + delivery profit − ad cost − product cost. <b>Realized</b> counts only finished parcels: delivered orders earn their sale + delivery charge − courier charge − product cost, returned orders cost the courier charge (less any paid-return fee; the product goes back to stock), lost parcels cost the product and the courier charge; then all ad cost is taken off.
+                                <b> Expected profit</b> adds the orders not finished yet at each product&apos;s own <b>return ratio</b>: returned ÷ finished parcels of that product from the courier in the last {pnl.returnWindow?.days || 90} days, ads and website orders alike (* = under 5 parcels, the store&apos;s ratio is used). A courier charge not billed yet uses the store&apos;s average courier charge.
                             </p>
                         </div>
                     </>
@@ -473,7 +501,14 @@ function Row({ r, total = false, href }) {
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             {r.image ? <img src={r.image} alt="" className="w-full h-full object-cover" /> : <Package size={14} className="text-gray-300" />}
                         </span>
-                        <span className="font-medium text-gray-900 max-w-[220px] truncate" title={r.name}>{r.name}</span>
+                        <span className="min-w-0">
+                            <span className="block font-medium text-gray-900 max-w-[220px] truncate" title={r.name}>{r.name}</span>
+                            {r.campaigns?.length > 0 && (
+                                <span className="block text-[10.5px] text-gray-400 max-w-[220px] truncate" title={r.campaigns.map((c) => `${c.name}: $${c.usd}`).join("\n")}>
+                                    {r.campaigns.length} campaign{r.campaigns.length === 1 ? "" : "s"} · {r.campaigns[0].name}
+                                </span>
+                            )}
+                        </span>
                     </div>
                 )}
             </td>
@@ -493,9 +528,20 @@ function Row({ r, total = false, href }) {
             <td className={cell}>{tk(r.totalCost)}</td>
             <td className={cell}>{tk(r.sales)}</td>
             <td className={cell}>{tk(r.deliveryProfit)}</td>
-            <td className={`${cell} font-semibold ${signCls(r.profit)}`}>{tk(r.profit)}</td>
-            <td className={`${cell} font-semibold ${signCls(r.profitAfterCancel)}`}>{tk(r.profitAfterCancel)}</td>
-            <td className={`${cell} ${signCls(r.perOrderProfit)}`}>{r.perOrderProfit === null ? "—" : fmt2(r.perOrderProfit)}</td>
+            <td className={cell}>{r.delivered}</td>
+            <td className={`${cell} ${r.returned ? "text-rose-600" : ""}`}>{r.returned}</td>
+            <td className={cell}>{r.returnRate === null || r.returnRate === undefined ? "—" : `${fmt2(r.returnRate)}%`}</td>
+            <td className={cell}>
+                {total ? (r.returnRateUsed === null || r.returnRateUsed === undefined ? "—" : `${fmt2(r.returnRateUsed)}%`) : r.returnRatio ? (
+                    <span title={`${r.returnRatio.returned} returned of ${r.returnRatio.finished} finished parcels${r.returnRatio.source === "store" ? " (under 5 parcels: store ratio used)" : ""}`} className={`cursor-help ${r.returnRatio.used >= 30 ? "text-rose-600 font-semibold" : r.returnRatio.used >= 15 ? "text-amber-600 font-semibold" : "text-emerald-700"}`}>
+                        {fmt2(r.returnRatio.used)}%{r.returnRatio.source === "store" ? "*" : ""}
+                    </span>
+                ) : "—"}
+            </td>
+            <td className={cell}>{r.open}</td>
+            <td className={`${cell} ${signCls(r.profit)}`}>{tk(r.profit)}</td>
+            <td className={`${cell} font-semibold ${signCls(r.realizedProfit)}`}>{tk(r.realizedProfit)}</td>
+            <td className={`${cell} font-semibold ${signCls(r.expectedProfit)}`}>{tk(r.expectedProfit)}</td>
             <td className={`${cell} ${signCls(r.perOrderProfitAfterCancel)}`}>{r.perOrderProfitAfterCancel === null ? "—" : fmt2(r.perOrderProfitAfterCancel)}</td>
         </tr>
     );

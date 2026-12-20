@@ -75,6 +75,32 @@ process.on('uncaughtException', (err) => {
   console.log(`[followup-auto-sync] enabled — every ${minutes} min`);
 })();
 
+// ---- Ad spend auto-sync: reads the last days from Meta / Google and posts the daily ad expense ----
+// Interval via ADS_AUTO_SYNC_MINUTES (default 60). Set to 0 to disable.
+(() => {
+  const minutes = Number(process.env.ADS_AUTO_SYNC_MINUTES ?? 60);
+  if (!(minutes > 0)) return console.log('[ads-auto-sync] disabled');
+  const adSync = require('./services/adSpendSync');
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const today = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+      const from = new Date(Date.now() + 6 * 3600 * 1000 - 3 * 86400000).toISOString().slice(0, 10);
+      const r = await adSync.ensureSynced(from, today);
+      if (r.errors?.length) console.error('[ads-auto-sync]', r.errors.map((e) => `${e.platform}: ${e.message}`).join(' | '));
+    } catch (e) {
+      console.error('[ads-auto-sync] failed:', e.message);
+    } finally {
+      running = false;
+    }
+  };
+  setTimeout(tick, 3 * 60 * 1000);
+  setInterval(tick, minutes * 60 * 1000);
+  console.log(`[ads-auto-sync] enabled — every ${minutes} min`);
+})();
+
 // ---- Make sure newer permissions (e.g. packaging.*) exist on every deployed store ----
 require('./utils/defaultAccountHeads')
   .ensureAccountHeads(require('./utils/db'))

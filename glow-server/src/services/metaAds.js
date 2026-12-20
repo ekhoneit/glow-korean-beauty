@@ -613,4 +613,6 @@ function clearCache() {
 module.exports = {
     NOT_CONNECTED, view, save, remove, revealToken, test, overview, breakdown, clearCache,
     _internal: { metricsOf, finish, statusGroup, resultOf, resolveRange, previousOf, pick },
+    // used by adSpendSync (daily spend per campaign) and the campaign picker
+    raw: { connection, graphAll, statusGroup, LIST_STATUSES },
 };

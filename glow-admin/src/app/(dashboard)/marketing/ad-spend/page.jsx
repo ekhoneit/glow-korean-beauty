@@ -1,11 +1,14 @@
 "use client";
 
-// Marketer's page: enter what was spent on ads, per product. No sales, cost or profit here.
+// Marketer's page: link each product to the Meta / Google campaigns running for it (their spend comes by itself),
+// and enter by hand only what no connected account reports (TikTok, other platforms).
 import { useEffect, useMemo, useRef, useState } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import Swal from "sweetalert2";
-import { Megaphone, Search, X, Pencil, Trash2, CalendarDays, DollarSign, Save, RotateCcw, Package, ChevronDown, Info } from "lucide-react";
+import { Megaphone, Search, X, Pencil, Trash2, CalendarDays, DollarSign, Save, RotateCcw, Info } from "lucide-react";
+import CampaignLinks from "@/components/marketing/CampaignLinks";
+import ProductPicker, { Thumb } from "@/components/marketing/ProductPicker";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import { usePermission } from "@/context/PermissionProvider";
 import { fetcher } from "@/utils/authHeader";
@@ -13,7 +16,6 @@ import { apiClient } from "@/lib/apiClient";
 import { query, fmtDateTime } from "@/lib/inventory";
 import Pagination from "@/components/shared/pagination";
 import { usePagination } from "@/hooks/usePagination";
-import SpendInsights from "@/components/marketing/SpendInsights";
 import MarketerResults from "@/components/marketing/MarketerResults";
 import { PageHeader, Card, DateRangePicker, initialRange, LoadingBlock, EmptyState, Pill, btn, input, label, th, td } from "@/components/inventory/InventoryUI";
 
@@ -25,6 +27,8 @@ const PERIODS = [
     { id: "MONTHLY", label: "Monthly", hint: "The whole month" },
 ];
 const PLATFORMS = ["Facebook", "Instagram", "TikTok", "Google", "YouTube", "Other"];
+// platforms a connected ad account already reports: no manual entry for them
+const COVERED_BY = { Facebook: "META", Instagram: "META", Google: "GOOGLE", YouTube: "GOOGLE" };
 const PERIOD_PILL = {
     DAILY: "bg-sky-50 text-sky-700 border-sky-200",
     WEEKLY: "bg-violet-50 text-violet-700 border-violet-200",
@@ -38,7 +42,7 @@ const fmtDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { d
 const usd = (n) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const tk = (n) => `৳${Math.round(Number(n || 0)).toLocaleString("en-US")}`;
 
-const emptyForm = (rate) => ({ id: null, period: "DAILY", date: bdDay(-1), productId: "", platform: "Facebook", usdAmount: "", usdRate: rate ? String(rate) : "", note: "" });
+const emptyForm = (rate) => ({ id: null, period: "DAILY", date: bdDay(-1), productId: "", platform: "TikTok", usdAmount: "", usdRate: rate ? String(rate) : "", note: "" });
 
 function rangeOf(period, date) {
     if (!date) return null;
@@ -50,86 +54,13 @@ function rangeOf(period, date) {
     return { start: date, end: date };
 }
 
-function ProductPicker({ products, value, onChange }) {
-    const [open, setOpen] = useState(false);
-    const [q, setQ] = useState("");
-    const ref = useRef(null);
-    const chosen = products.find((p) => p.id === Number(value));
-
-    useEffect(() => {
-        if (!open) return;
-        const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-        document.addEventListener("mousedown", close);
-        return () => document.removeEventListener("mousedown", close);
-    }, [open]);
-
-    const list = useMemo(() => {
-        const t = q.trim().toLowerCase();
-        return (t ? products.filter((p) => `${p.productName} ${p.sku}`.toLowerCase().includes(t)) : products).slice(0, 80);
-    }, [products, q]);
-
-    return (
-        <div className="relative" ref={ref}>
-            <button type="button" onClick={() => setOpen((v) => !v)} className={`${input} flex items-center gap-2.5 text-left cursor-pointer`}>
-                {chosen ? (
-                    <>
-                        <Thumb src={chosen.image} />
-                        <span className="flex-1 min-w-0 truncate font-medium">{chosen.productName}</span>
-                    </>
-                ) : (
-                    <span className="flex-1 text-gray-400">Choose the advertised product</span>
-                )}
-                <ChevronDown size={15} className="text-gray-400 shrink-0" />
-            </button>
-            {open && (
-                <div className="absolute z-30 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-xl overflow-hidden">
-                    <div className="p-2 border-b border-gray-100 relative">
-                        <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product or SKU" className={`${input} pl-9! py-1.5`} />
-                    </div>
-                    <div className="max-h-72 overflow-y-auto">
-                        {list.length === 0 ? (
-                            <p className="p-4 text-xs text-gray-400 text-center">No product found</p>
-                        ) : (
-                            list.map((p) => (
-                                <button
-                                    type="button"
-                                    key={p.id}
-                                    onClick={() => { onChange(String(p.id)); setOpen(false); setQ(""); }}
-                                    className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-gray-50 cursor-pointer ${p.id === Number(value) ? "bg-secound/5" : ""}`}
-                                >
-                                    <Thumb src={p.image} />
-                                    <span className="flex-1 min-w-0">
-                                        <span className="block truncate text-gray-900">{p.productName}</span>
-                                        {p.sku && <span className="block text-[11px] text-gray-400">{p.sku}</span>}
-                                    </span>
-                                    {!p.active && <span className="text-[10px] text-gray-400">hidden</span>}
-                                </button>
-                            ))
-                        )}
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-}
-
-function Thumb({ src }) {
-    return (
-        <span className="w-8 h-8 rounded-md border border-gray-100 bg-gray-50 overflow-hidden shrink-0 inline-flex items-center justify-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {src ? <img src={src} alt="" className="w-full h-full object-cover" /> : <Package size={14} className="text-gray-300" />}
-        </span>
-    );
-}
-
 export default function AdSpendPage() {
     const { hasPermission } = usePermission();
     const canEnter = hasPermission(["marketing.ad_spend_create", "marketing.ad_spend_manage"]);
     const canManage = hasPermission("marketing.ad_spend_manage");
 
     // one filter bar on top drives the charts, the results and the entry list
-    const [range, setRange] = useState(initialRange("last_7"));
+    const [range, setRange] = useState(initialRange("yesterday"));
     const [filterProduct, setFilterProduct] = useState("");
     const [search, setSearch] = useState("");
     const listKey = `${API_URL}/api/marketing/ad-spend${query({ start: range.start, end: range.end, productId: filterProduct })}`;
@@ -137,6 +68,9 @@ export default function AdSpendPage() {
     const { data: productData } = useSWR(`${API_URL}/api/marketing/products`, fetcher, { revalidateOnFocus: false });
     const products = productData?.data || [];
     const meta = data?.meta || {};
+    const { data: ovData } = useSWR(`${API_URL}/api/marketing/spend-overview${query({ start: range.start, end: range.end })}`, fetcher, { revalidateOnFocus: false, keepPreviousData: true });
+    const connectedSet = new Set((ovData?.data?.status || []).filter((s) => s.connected).map((s) => s.platform));
+    const manualPlatforms = PLATFORMS.filter((p) => !connectedSet.has(COVERED_BY[p]));
 
     const [form, setForm] = useState(() => emptyForm());
     const [saving, setSaving] = useState(false);
@@ -218,7 +152,7 @@ export default function AdSpendPage() {
     return (
         <ProtectedRoute requiredPermission={["marketing.ad_spend_create", "marketing.ad_spend_manage", "marketing.pnl_view"]}>
             <div className="pb-12 text-gray-800">
-                <PageHeader icon={Megaphone} title="Ad Spend Entry" subtitle="Enter the dollars spent on ads for each product — best done after midnight for the day that just ended" />
+                <PageHeader icon={Megaphone} title="Ad Spend" subtitle="Link each product to its Meta / Google campaigns: their daily spend comes by itself. Enter by hand only other platforms." />
 
                 <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-6 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-4 items-start">
                     <div>
@@ -235,12 +169,13 @@ export default function AdSpendPage() {
                     <p className="text-[11px] text-gray-400 md:max-w-[220px] md:self-center">Charts, results and the entry list all follow this period and product.</p>
                 </div>
 
-                <SpendInsights entries={data?.data || []} range={range} today={meta.today || bdDay()} mine={!meta.seesAll} />
+                <CampaignLinks range={range} products={products} canEnter={canEnter} canManage={canManage} onChanged={() => mutate()} />
+
                 <MarketerResults range={range} productId={filterProduct} />
 
                 <div className="grid grid-cols-1 xl:grid-cols-5 gap-6 items-start">
                     {canEnter && (
-                        <Card className="xl:col-span-2 xl:sticky xl:top-4" title={form.id ? "Edit entry" : "New entry"} subtitle={period?.hint}
+                        <Card className="xl:col-span-2 xl:sticky xl:top-4" title={form.id ? "Edit manual entry" : "Manual entry"} subtitle={`Only for platforms no connected account reports (${manualPlatforms.filter((p) => p !== "Other").join(", ") || "none"}, Other) · ${period?.hint}`}
                             actions={form.id && (
                                 <button type="button" onClick={() => setForm(emptyForm(form.usdRate))} className={btn.ghost}>
                                     <RotateCcw size={13} /> Cancel edit
@@ -288,7 +223,7 @@ export default function AdSpendPage() {
                                 <div>
                                     <label className={label}>Platform</label>
                                     <select value={form.platform} onChange={(e) => set("platform", e.target.value)} className={`${input} cursor-pointer`}>
-                                        {PLATFORMS.map((p) => <option key={p} value={p}>{p}</option>)}
+                                        {(manualPlatforms.includes(form.platform) ? manualPlatforms : [form.platform, ...manualPlatforms]).map((p) => <option key={p} value={p}>{p}</option>)}
                                     </select>
                                 </div>
 
@@ -321,7 +256,7 @@ export default function AdSpendPage() {
                                 </button>
                                 <p className="flex items-start gap-1.5 text-[11px] text-gray-400">
                                     <Info size={12} className="mt-px shrink-0" />
-                                    One entry per product, platform and day. A weekly or monthly entry can not overlap a daily one for the same product and platform.
+                                    One entry per product, platform and day. Manual entries go to the Ads P&L and the accounting expense the same way as linked campaigns.
                                 </p>
                             </form>
                         </Card>
@@ -329,7 +264,7 @@ export default function AdSpendPage() {
 
                     <Card
                         className={canEnter ? "xl:col-span-3" : "xl:col-span-5"}
-                        title={meta.seesAll ? "All entries" : "My entries"}
+                        title={meta.seesAll ? "Manual entries" : "My manual entries"}
                         subtitle={data?.totals ? `${data.totals.entries} entr${data.totals.entries === 1 ? "y" : "ies"} · ${usd(data.totals.usd)} · ${tk(data.totals.bdt)}` : ""}
                     >
                         <div className="p-4 border-b border-gray-100">

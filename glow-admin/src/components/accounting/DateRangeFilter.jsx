@@ -5,6 +5,7 @@ import { Calendar, Filter, RotateCcw } from "lucide-react";
 
 export default function DateRangeFilter({
     period = "this_month",
+    defaultPeriod = "this_month",
     startDate = "",
     endDate = "",
     status = "all",
@@ -74,7 +75,7 @@ export default function DateRangeFilter({
     };
 
     const handleReset = () => {
-        setLocalPeriod("this_month");
+        setLocalPeriod(defaultPeriod);
         setLocalStart("");
         setLocalEnd("");
         setLocalStatus("all");
@@ -82,7 +83,7 @@ export default function DateRangeFilter({
             onReset();
         } else if (onFilterChange) {
             onFilterChange({
-                period: "this_month",
+                period: defaultPeriod,
                 startDate: "",
                 endDate: "",
                 status: "all",

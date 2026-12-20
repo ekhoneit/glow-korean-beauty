@@ -219,4 +219,4 @@ async function overview({ start, end } = {}) {
     }
 }
 
-module.exports = { overview, _internal: { resolveRange, NETWORK } };
+module.exports = { overview, _internal: { resolveRange, NETWORK }, raw: { run, gaError, notSetFilter } };

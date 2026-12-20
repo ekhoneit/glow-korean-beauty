@@ -50,7 +50,7 @@ const Layout = ({ children }) => {
                 onCloseMobile={closeMobileSidebar}
             />
             <div
-                className={`transition-all duration-300 ${sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
+                className={`transition-all duration-300 ${sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-72'
                     }`}
                 onClick={closeUserMenu}>
                 <Topbar

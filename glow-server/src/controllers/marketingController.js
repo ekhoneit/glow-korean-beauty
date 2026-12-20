@@ -1,33 +1,34 @@
 /**
  * Ads P&L (Marketing).
  *
- * A marketer enters the dollars spent on ads per product (daily by default, or a whole
- * week / month that is spread evenly over its days). The P&L puts that next to what the
- * store's own data says for the same days and products:
+ * Ad spend per product comes from the Meta / Google campaigns linked to it (Marketing -> Ad
+ * Spend; see services/adSpendSync.js). Manual entries remain for platforms that are not
+ * connected (TikTok, other). The P&L puts that next to the store's own orders:
  *
  *   Leads            orders placed for the product (any status except Trash)
  *   Confirmed        orders the team confirmed (Confirmed and every later stage)
- *   Ad cost (BDT)    USD x the dollar rate of each entry
+ *   Ad cost (BDT)    campaign spend x the dollar rate of each day
  *   Product cost     units x landed cost price (purchase cost incl. carriage, from Inventory)
  *   Sales            product price of confirmed orders, after their order discount share
- *   Delivery profit  delivery charge the customer pays - what the courier billed
- *                    (only parcels whose charge the courier has reported)
- *   Profit           sales + delivery profit - ad cost - product cost
- *   Order margin     sales + delivery profit - product cost (what the orders themselves earn)
- *   Cancel ratio     share of confirmed orders that come back from the courier (returns)
- *   Return loss      returned parcels x average courier charge (the courier bills them,
- *                    the customer pays no delivery charge)
- *   With cancel %    order margin x (100 - cancel ratio)% - return loss - ad cost
- *                    (a returned order earns nothing and its product goes back to stock,
- *                    but the ad money and the courier charge are spent anyway)
+ *   Delivered        delivered orders: sale (units kept in a partial delivery) + delivery charge
+ *                    - courier charge - product cost
+ *   Returned         came back from the courier: the product is back in stock, the courier
+ *                    charge is lost (less any delivery fee the customer paid)
+ *   Lost / Missing   product cost + courier charge lost
+ *   Still open       confirmed, not yet delivered or returned: expected at the product's return
+ *                    ratio (its last 90 days of finished parcels, all orders incl. non-ad ones;
+ *                    the store's ratio when the product has fewer than 5)
+ *   Expected profit  delivered + returned + lost + expected open - ad cost
+ *   Courier charge   the courier's own bill when known, else the store's average
  *
  * Permissions:
- *   marketing.ad_spend_create  enter spend; sees and edits only own entries, no money results
- *   marketing.ad_spend_manage  sees, edits and deletes every entry
+ *   marketing.ad_spend_create  link campaigns / enter spend; sees only own, no money results
+ *   marketing.ad_spend_manage  every link and entry, and the dollar rate
  *   marketing.pnl_view         the full P&L dashboard
  */
 const prisma = require("../utils/db");
 const { helpers } = require("./inventoryController");
+const adSync = require("../services/adSpendSync");
 
 const { nextNo, round2, num, int, fail, handle, bdStart, bdEnd, bdToday } = helpers;
 
@@ -163,7 +164,13 @@ async function readEntry(body, ignoreId) {
     const { start, end } = periodRange(period, String(body.date || ""));
     if (start > bdToday()) fail(400, "The date can not be in the future");
 
-    const platform = PLATFORMS.includes(body.platform) ? body.platform : "Facebook";
+    const platform = PLATFORMS.includes(body.platform) ? body.platform : "Other";
+    // Facebook / Instagram (Google / YouTube) spend comes from the connected account itself
+    const covering = adSync.COVERED_BY[platform];
+    if (covering) {
+        const st = (await adSync.syncStatus()).find((x) => x.platform === covering);
+        if (st?.connected) fail(400, `${adSync.LABEL[covering]} is connected, so its spend comes automatically. Link the campaign to the product instead of entering it by hand.`);
+    }
     const usdAmount = round2(num(body.usdAmount));
     if (!(usdAmount > 0)) fail(400, "Enter the dollar amount spent (more than 0)");
     if (usdAmount > 1000000) fail(400, "That dollar amount is too large");
@@ -202,6 +209,7 @@ const createEntry = async (req, res) => {
             data: { ...data, entryNo: await nextNo(tx, "ADS"), createdBy: me.name, createdByAuthId: req.user?.id || null },
             include: { product: { select: { productName: true, images: true } } },
         }));
+        await adSync.postAdExpenses(dayStr(entry.startDate), dayStr(entry.endDate)).catch(() => {});
         return res.status(201).json({ success: true, message: "Ad spend saved", data: { ...entryOut(entry), mine: true } });
     } catch (err) {
         return handle(res, err, "ad spend create");
@@ -220,13 +228,16 @@ async function editable(req, id) {
 const updateEntry = async (req, res) => {
     try {
         const id = int(req.params.id);
-        const { me } = await editable(req, id);
+        const { me, entry: before } = await editable(req, id);
         const data = await readEntry(req.body || {}, id);
         const entry = await prisma.adSpend.update({
             where: { id },
             data: { ...data, updatedBy: me.name },
             include: { product: { select: { productName: true, images: true } } },
         });
+        const s0 = [dayStr(before.startDate), dayStr(entry.startDate)].sort()[0];
+        const s1 = [dayStr(before.endDate), dayStr(entry.endDate)].sort()[1];
+        await adSync.postAdExpenses(s0, s1).catch(() => {});
         return res.json({ success: true, message: "Ad spend updated", data: { ...entryOut(entry), mine: entry.createdByAuthId === req.user?.id } });
     } catch (err) {
         return handle(res, err, "ad spend update");
@@ -236,11 +247,242 @@ const updateEntry = async (req, res) => {
 const deleteEntry = async (req, res) => {
     try {
         const id = int(req.params.id);
-        await editable(req, id);
+        const { entry } = await editable(req, id);
         await prisma.adSpend.delete({ where: { id } });
+        await adSync.postAdExpenses(dayStr(entry.startDate), dayStr(entry.endDate)).catch(() => {});
         return res.json({ success: true, message: "Entry deleted" });
     } catch (err) {
         return handle(res, err, "ad spend delete");
+    }
+};
+
+// ------------------------------------------------------------------ campaigns linked to products
+const LINK_PLATFORMS = ["META", "GOOGLE"];
+const linkOut = (l, myId) => ({
+    id: l.id, productId: l.productId, productName: l.product?.productName || "", productImage: firstImage(l.product?.images), sku: l.product?.sku || "",
+    platform: l.platform, platformLabel: adSync.LABEL[l.platform] || l.platform, campaignId: l.campaignId, campaignName: l.campaignName,
+    fromDate: l.fromDate ? dayStr(l.fromDate) : null, toDate: l.toDate ? dayStr(l.toDate) : null,
+    createdBy: l.createdBy, updatedBy: l.updatedBy || null, createdAt: l.createdAt, mine: Boolean(myId && l.createdByAuthId === myId),
+});
+const optDay = (v, what) => {
+    if (v === undefined || v === null || v === "") return null;
+    if (!DATE_RE.test(String(v))) fail(400, `${what} must be a date`);
+    return asDate(String(v));
+};
+
+// GET /marketing/campaigns?platform=META|GOOGLE  campaigns to pick from, with the products they are linked to
+const listCampaigns = async (req, res) => {
+    try {
+        const platform = String(req.query.platform || "META").toUpperCase();
+        if (!LINK_PLATFORMS.includes(platform)) fail(400, "Choose Meta or Google");
+        let list = [];
+        try {
+            list = platform === "META" ? await adSync.metaCampaigns() : await adSync.googleCampaigns();
+        } catch (e) {
+            fail(e.notConnected ? 400 : e.status || 502, e.message);
+        }
+        const links = await prisma.adCampaignLink.findMany({ where: { platform }, select: { campaignId: true, product: { select: { productName: true } } } });
+        const linked = new Map();
+        for (const l of links) linked.set(l.campaignId, [...(linked.get(l.campaignId) || []), l.product?.productName || ""]);
+        return res.json({ success: true, data: list.map((c) => ({ ...c, linkedTo: linked.get(c.id) || [] })) });
+    } catch (err) {
+        return handle(res, err, "ad campaigns");
+    }
+};
+
+// POST /marketing/links { productId, platform, campaigns: [{ id, name }], fromDate?, toDate? }
+const createLinks = async (req, res) => {
+    try {
+        const me = await whoIs(req);
+        const b = req.body || {};
+        const productId = int(b.productId);
+        if (!productId) fail(400, "Choose a product");
+        const product = await prisma.product.findUnique({ where: { id: productId }, select: { id: true } });
+        if (!product) fail(400, "That product does not exist");
+        const platform = String(b.platform || "").toUpperCase();
+        if (!LINK_PLATFORMS.includes(platform)) fail(400, "Choose Meta or Google");
+        const list = (Array.isArray(b.campaigns) ? b.campaigns : [])
+            .map((c) => ({ id: String(c?.id || "").trim(), name: String(c?.name || "").trim().slice(0, 250) }))
+            .filter((c) => /^[\w-]{3,40}$/.test(c.id));
+        if (!list.length) fail(400, "Choose at least one campaign");
+        const fromDate = optDay(b.fromDate, "From date");
+        const toDate = optDay(b.toDate, "To date");
+        if (fromDate && toDate && fromDate > toDate) fail(400, "From date is after the To date");
+
+        let created = 0;
+        let updated = 0;
+        for (const c of list) {
+            const where = { productId_platform_campaignId: { productId, platform, campaignId: c.id } };
+            const exists = await prisma.adCampaignLink.findUnique({ where });
+            if (exists) {
+                await prisma.adCampaignLink.update({ where, data: { campaignName: c.name || exists.campaignName, fromDate, toDate, updatedBy: me.name } });
+                updated++;
+            } else {
+                await prisma.adCampaignLink.create({
+                    data: { productId, platform, campaignId: c.id, campaignName: c.name || `Campaign ${c.id}`, fromDate, toDate, createdBy: me.name, createdByAuthId: req.user?.id || null },
+                });
+                created++;
+            }
+        }
+        await adSync.repostAll().catch((e) => console.error("[ads] repost after link:", e.message));
+        return res.status(201).json({ success: true, message: `${created} campaign${created === 1 ? "" : "s"} linked${updated ? `, ${updated} updated` : ""}` });
+    } catch (err) {
+        return handle(res, err, "link campaigns");
+    }
+};
+
+async function editableLink(req, id) {
+    const me = await whoIs(req);
+    const link = await prisma.adCampaignLink.findUnique({ where: { id } });
+    if (!link) fail(404, "Link not found");
+    const own = link.createdByAuthId && link.createdByAuthId === req.user?.id;
+    if (!own && !me.perms.has("marketing.ad_spend_manage")) fail(403, "You can change only the links you made");
+    return { me, link };
+}
+
+// PATCH /marketing/links/:id { fromDate?, toDate? }
+const updateLink = async (req, res) => {
+    try {
+        const id = int(req.params.id);
+        const { me } = await editableLink(req, id);
+        const fromDate = optDay(req.body?.fromDate, "From date");
+        const toDate = optDay(req.body?.toDate, "To date");
+        if (fromDate && toDate && fromDate > toDate) fail(400, "From date is after the To date");
+        await prisma.adCampaignLink.update({ where: { id }, data: { fromDate, toDate, updatedBy: me.name } });
+        await adSync.repostAll().catch((e) => console.error("[ads] repost after link:", e.message));
+        return res.json({ success: true, message: "Dates saved" });
+    } catch (err) {
+        return handle(res, err, "update link");
+    }
+};
+
+const deleteLink = async (req, res) => {
+    try {
+        const id = int(req.params.id);
+        await editableLink(req, id);
+        await prisma.adCampaignLink.delete({ where: { id } });
+        await adSync.repostAll().catch((e) => console.error("[ads] repost after unlink:", e.message));
+        return res.json({ success: true, message: "Campaign unlinked" });
+    } catch (err) {
+        return handle(res, err, "unlink campaign");
+    }
+};
+
+// GET /marketing/spend-overview?start&end  links, spend per product and campaign, account totals, unlinked spend
+const getSpendOverview = async (req, res) => {
+    try {
+        const me = await whoIs(req);
+        const all = seesAll(me.perms);
+        const today = bdToday();
+        const end = DATE_RE.test(req.query.end || "") ? req.query.end : addDays(today, -1);
+        const start = DATE_RE.test(req.query.start || "") ? req.query.start : end;
+        if (start > end) fail(400, "The start date is after the end date");
+        if (daysBetween(start, end) > 1200) fail(400, "Choose a shorter period");
+
+        const sync = await adSync.ensureSynced(start, end, { force: req.query.refresh === "1" }).catch((e) => ({ errors: [{ message: e.message }] }));
+        const mineOnly = all ? null : req.user?.id || "__none__";
+        const [links, spend, account, status, rate] = await Promise.all([
+            prisma.adCampaignLink.findMany({
+                where: mineOnly ? { createdByAuthId: mineOnly } : {},
+                include: { product: { select: { productName: true, images: true, sku: true } } },
+                orderBy: [{ productId: "asc" }, { platform: "asc" }, { campaignName: "asc" }],
+            }),
+            adSync.productSpend(start, end, { createdByAuthId: mineOnly }),
+            all ? adSync.accountDaily(start, end) : Promise.resolve([]),
+            adSync.syncStatus(),
+            adSync.getRate(),
+        ]);
+
+        // spend per product, and per link (campaign on that product)
+        const perProduct = new Map();
+        const perLink = new Map();
+        const days = new Map();
+        for (const r of spend.rows) {
+            const p = perProduct.get(r.productId) || { productId: r.productId, name: r.product?.productName || `#${r.productId}`, image: firstImage(r.product?.images), usd: 0, bdt: 0, auto: 0, manual: 0 };
+            p.usd += r.usd;
+            p.bdt += r.bdt;
+            p[r.source] += r.usd;
+            perProduct.set(r.productId, p);
+            if (r.linkId) {
+                const l = perLink.get(r.linkId) || { usd: 0, bdt: 0, days: new Set(), split: 1 };
+                l.usd += r.usd;
+                l.bdt += r.bdt;
+                l.days.add(r.date);
+                l.split = Math.max(l.split, r.split || 1);
+                perLink.set(r.linkId, l);
+            }
+            const d = days.get(r.date) || { date: r.date, usd: 0, bdt: 0 };
+            d.usd += r.usd;
+            d.bdt += r.bdt;
+            days.set(r.date, d);
+        }
+        const accountTotals = {};
+        for (const a of account) {
+            const t = accountTotals[a.platform] || { platform: a.platform, label: adSync.LABEL[a.platform], usd: 0, bdt: 0, spend: 0, currency: a.currency };
+            t.usd += a.usd;
+            t.bdt += a.bdt;
+            t.spend += a.spend;
+            accountTotals[a.platform] = t;
+        }
+        const round = (o) => ({ ...o, usd: round2(o.usd), bdt: round2(o.bdt), ...(o.auto !== undefined ? { auto: round2(o.auto), manual: round2(o.manual) } : {}) });
+        const products = [...perProduct.values()].map(round).sort((a, b) => b.bdt - a.bdt);
+        const linkedUsd = products.reduce((t, p) => t + p.auto, 0);
+
+        return res.json({
+            success: true,
+            data: {
+                range: { start, end, days: daysBetween(start, end) },
+                rate,
+                seesAll: all,
+                status,
+                syncErrors: sync.errors || [],
+                links: links.map((l) => {
+                    const s = perLink.get(l.id);
+                    return { ...linkOut(l, req.user?.id), spentUsd: round2(s?.usd || 0), spentBdt: round2(s?.bdt || 0), daysWithSpend: s ? s.days.size : 0, sharedWith: s && s.split > 1 ? s.split : 1 };
+                }),
+                products,
+                totals: { usd: round2(products.reduce((t, p) => t + p.usd, 0)), bdt: round2(products.reduce((t, p) => t + p.bdt, 0)), linkedUsd: round2(linkedUsd) },
+                accounts: Object.values(accountTotals).map((t) => ({ ...t, usd: round2(t.usd), bdt: round2(t.bdt), spend: round2(t.spend) })),
+                unlinked: all ? spend.unlinked : [],
+                daily: [...days.values()].map(round).sort((a, b) => a.date.localeCompare(b.date)),
+            },
+        });
+    } catch (err) {
+        return handle(res, err, "ad spend overview");
+    }
+};
+
+// GET / PUT /marketing/ad-rate  the taka rate for 1 US dollar
+const getAdRate = async (req, res) => {
+    try {
+        return res.json({ success: true, data: { rate: await adSync.getRate() } });
+    } catch (err) {
+        return handle(res, err, "ad rate");
+    }
+};
+const setAdRate = async (req, res) => {
+    try {
+        const from = DATE_RE.test(req.body?.from || "") ? req.body.from : null;
+        const r = await adSync.setRate(req.body?.rate, from);
+        return res.json({ success: true, message: from ? `Dollar rate ${r.rate} saved and used from ${from}` : `Dollar rate ${r.rate} saved for new days`, data: r });
+    } catch (err) {
+        return handle(res, err, "ad rate");
+    }
+};
+
+// POST /marketing/sync { start, end }  read these days again from Meta / Google
+const syncNow = async (req, res) => {
+    try {
+        const today = bdToday();
+        const end = DATE_RE.test(req.body?.end || "") ? req.body.end : today;
+        const start = DATE_RE.test(req.body?.start || "") ? req.body.start : addDays(end, -6);
+        if (start > end) fail(400, "The start date is after the end date");
+        if (daysBetween(start, end) > 1200) fail(400, "Choose a shorter period");
+        const r = await adSync.ensureSynced(start, end, { force: true });
+        if (r.errors?.length && !r.synced?.length) fail(502, r.errors.map((e) => e.message).join(" · "));
+        return res.json({ success: true, message: r.synced?.length ? `Updated from ${r.synced.map((p) => adSync.LABEL[p]).join(" and ")}` : "No ad account is connected", data: r });
+    } catch (err) {
+        return handle(res, err, "ad sync");
     }
 };
 
@@ -248,52 +490,106 @@ const deleteEntry = async (req, res) => {
 const blank = () => ({
     usd: 0, adBdt: 0, leads: 0, confirmed: 0, units: 0, sales: 0, productCost: 0,
     deliveryCharged: 0, courierCharge: 0, deliveryProfit: 0, deliveryKnown: 0, deliveryPending: 0,
-    delivered: 0, returned: 0, shipped: 0, pending: 0, cancelled: 0, fake: 0,
+    delivered: 0, returned: 0, lost: 0, open: 0, shipped: 0, pending: 0, cancelled: 0, fake: 0,
+    // what really happened to the confirmed orders
+    deliveredSales: 0, realized: 0, returnLoss: 0, returnFee: 0, lostLoss: 0, openValue: 0, openExpected: 0, ratioOpenSum: 0,
 });
 const add = (a, b) => { for (const k of Object.keys(a)) a[k] += b[k] || 0; };
 
-function finish(row, cancelRatio) {
+function finish(row) {
     const r = { ...row };
-    for (const k of ["usd", "adBdt", "sales", "productCost", "deliveryCharged", "courierCharge", "deliveryProfit"]) r[k] = round2(r[k]);
+    for (const k of ["usd", "adBdt", "sales", "productCost", "deliveryCharged", "courierCharge", "deliveryProfit", "deliveredSales", "realized", "returnLoss", "returnFee", "lostLoss", "openValue", "openExpected"]) r[k] = round2(r[k]);
     r.totalCost = round2(r.adBdt + r.productCost);
+    // if every confirmed order were delivered
     r.profit = round2(r.sales + r.deliveryProfit - r.totalCost);
     r.orderMargin = round2(r.sales + r.deliveryProfit - r.productCost);
-    // average courier charge per parcel: the courier's own bills when known, else what customers were charged
-    const avgCharge = r.deliveryKnown ? r.courierCharge / r.deliveryKnown : r.confirmed ? r.deliveryCharged / r.confirmed : 0;
-    r.returnLoss = round2(r.confirmed * (cancelRatio / 100) * avgCharge);
-    r.profitAfterCancel = round2(r.orderMargin * (1 - cancelRatio / 100) - r.returnLoss - r.adBdt);
+    // delivered orders earned, returned / lost ones cost, open ones are expected at the product's return ratio
+    r.realizedProfit = round2(r.realized - r.adBdt);
+    r.expectedProfit = round2(r.realized + r.openExpected - r.adBdt);
+    r.profitAfterCancel = r.expectedProfit;
+    r.returnRate = r.delivered + r.returned ? round2((r.returned / (r.delivered + r.returned)) * 100) : null;
+    r.returnRateUsed = r.open ? round2((r.ratioOpenSum / r.open) * 100) : null;
     r.confirmRate = r.leads ? round2((r.confirmed / r.leads) * 100) : 0;
+    r.deliveryRate = r.confirmed ? round2((r.delivered / r.confirmed) * 100) : null;
     r.perLeadUsd = r.leads ? round2(r.usd / r.leads) : null;
     r.perConfirmUsd = r.confirmed ? round2(r.usd / r.confirmed) : null;
+    r.perDeliveredUsd = r.delivered ? round2(r.usd / r.delivered) : null;
     r.perOrderProfit = r.confirmed ? round2(r.profit / r.confirmed) : null;
-    r.perOrderProfitAfterCancel = r.confirmed ? round2(r.profitAfterCancel / r.confirmed) : null;
+    r.perOrderProfitAfterCancel = r.confirmed ? round2(r.expectedProfit / r.confirmed) : null;
     r.roas = r.adBdt ? round2(r.sales / r.adBdt) : null;
-    r.returnRate = r.delivered + r.returned ? round2((r.returned / (r.delivered + r.returned)) * 100) : null;
+    r.realRoas = r.adBdt ? round2(r.deliveredSales / r.adBdt) : null;
     r.aov = r.confirmed ? round2(r.sales / r.confirmed) : null;
     r.margin = r.sales ? round2((r.profit / r.sales) * 100) : null;
-    // the most ad money one confirmed order can carry before it makes a loss
     const rate = r.usd ? r.adBdt / r.usd : DEFAULT_RATE;
     r.marginPerOrder = r.confirmed ? round2(r.orderMargin / r.confirmed) : null;
     r.breakEvenCpaUsd = r.confirmed ? round2(r.orderMargin / r.confirmed / rate) : null;
     r.breakEvenRoas = r.orderMargin > 0 ? round2(r.sales / r.orderMargin) : null;
+    delete r.ratioOpenSum;
     return r;
 }
 
 const SHIPPED = new Set(["InCourier", "Shipped", "Delivered", "Returned", "Missing", "Lost"]);
 const bdHourOf = (date) => new Date(new Date(date).getTime() + 6 * 3600 * 1000).getUTCHours();
+const isReturned = (o) => o.status === "Returned" || (o.status === "Cancelled" && Boolean(o.shipment));
+const RATIO_DAYS = 90; // return ratio of a product = its last 90 days of finished parcels
+const RATIO_MIN = 5; // fewer finished parcels than this: use the whole store's ratio
+const knownCharge = (o) => {
+    const info = o.shipment?.metadata?.chargeInfo || null;
+    return o.shipment && o.shipment.courierCharge !== null && ["courier", "manual", "booking"].includes(info?.source) && num(o.shipment.courierCharge) > 0
+        ? num(o.shipment.courierCharge) : null;
+};
 
-async function computePnl({ start, end, cancelRatio, onlyProduct }) {
+/**
+ * Return ratio per product (and the whole store) from the last 90 days of parcels that
+ * finished (delivered or came back), every order of the product: ads, website, follow-up.
+ * Also the average courier charge, to estimate parcels the courier has not billed yet.
+ */
+async function returnStats(productIds, end) {
+    const from = addDays(end, -(RATIO_DAYS - 1));
+    const finished = await prisma.onlineOrder.findMany({
+        where: {
+            orderDate: { gte: bdStart(from), lte: bdEnd(end) },
+            OR: [{ status: { in: ["Delivered", "Returned"] } }, { status: "Cancelled", shipment: { isNot: null } }],
+        },
+        select: { status: true, shipment: { select: { id: true, courierCharge: true, metadata: true } }, orderItems: { select: { productId: true } } },
+    });
+    const store = { delivered: 0, returned: 0 };
+    const per = new Map(productIds.map((id) => [id, { delivered: 0, returned: 0 }]));
+    let chargeSum = 0;
+    let chargeN = 0;
+    for (const o of finished) {
+        const ret = isReturned(o);
+        store[ret ? "returned" : "delivered"] += 1;
+        const c = knownCharge(o);
+        if (c !== null) { chargeSum += c; chargeN += 1; }
+        const seen = new Set();
+        for (const i of o.orderItems) {
+            if (!per.has(i.productId) || seen.has(i.productId)) continue;
+            seen.add(i.productId);
+            per.get(i.productId)[ret ? "returned" : "delivered"] += 1;
+        }
+    }
+    const ratio = (x) => (x.delivered + x.returned ? x.returned / (x.delivered + x.returned) : 0);
+    const storeRatio = ratio(store);
+    const out = new Map();
+    for (const [id, x] of per) {
+        const n = x.delivered + x.returned;
+        const own = n >= RATIO_MIN;
+        out.set(id, { ...x, finished: n, ratio: own ? ratio(x) : storeRatio, source: own ? "product" : "store" });
+    }
+    return {
+        window: { start: from, end, days: RATIO_DAYS },
+        store: { ...store, ratio: storeRatio },
+        perProduct: out,
+        avgCharge: chargeN ? chargeSum / chargeN : null,
+    };
+}
+
+async function computePnl({ start, end, onlyProduct }) {
         const today = bdToday();
 
-        // ---- ad spend, spread over its days, inside the range
-        const spends = await prisma.adSpend.findMany({
-            where: {
-                startDate: { lte: asDate(end) },
-                endDate: { gte: asDate(start) },
-                ...(onlyProduct ? { productId: onlyProduct } : {}),
-            },
-            include: { product: { select: { productName: true, images: true, sku: true } } },
-        });
+        // ---- ad spend per product per day: linked Meta / Google campaigns + manual entries
+        const { rows: spendRows, unlinked } = await adSync.productSpend(start, end, { productId: onlyProduct });
 
         const days = [];
         for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
@@ -305,49 +601,46 @@ async function computePnl({ start, end, cancelRatio, onlyProduct }) {
             return byProduct.get(pid);
         };
         const platforms = new Map();
+        const campaigns = new Map(); // productId -> Map(campaign -> usd)
 
-        for (const s of spends) {
-            const s0 = dayStr(s.startDate);
-            const s1 = dayStr(s.endDate);
-            const n = daysBetween(s0, s1);
-            const from = s0 > start ? s0 : start;
-            const to = s1 < end ? s1 : end;
-            const inside = daysBetween(from, to);
-            const usd = (num(s.usdAmount) / n) * inside;
-            const bdt = (num(s.bdtAmount) / n) * inside;
+        for (const s of spendRows) {
             productInfo.set(s.productId, { name: s.product?.productName || `#${s.productId}`, sku: s.product?.sku || "", image: firstImage(s.product?.images) });
             const p = rowOf(s.productId);
-            p.usd += usd;
-            p.adBdt += bdt;
-            platforms.set(s.platform, round2((platforms.get(s.platform) || 0) + bdt));
-            for (let d = from; d <= to; d = addDays(d, 1)) {
-                const day = byDay.get(d);
-                day.usd += num(s.usdAmount) / n;
-                day.adBdt += num(s.bdtAmount) / n;
-            }
+            p.usd += s.usd;
+            p.adBdt += s.bdt;
+            platforms.set(s.platform, (platforms.get(s.platform) || 0) + s.bdt);
+            const day = byDay.get(s.date);
+            if (day) { day.usd += s.usd; day.adBdt += s.bdt; }
+            if (!campaigns.has(s.productId)) campaigns.set(s.productId, new Map());
+            const ck = s.source === "auto" ? `${s.platform}: ${s.campaignName || s.campaignId}` : `${s.platform} (manual)`;
+            campaigns.get(s.productId).set(ck, (campaigns.get(s.productId).get(ck) || 0) + s.usd);
         }
 
         const productIds = [...byProduct.keys()];
         let orders = [];
+        let ratios = { perProduct: new Map(), store: { ratio: 0, delivered: 0, returned: 0 }, avgCharge: null, window: null };
         if (productIds.length) {
-            orders = await prisma.onlineOrder.findMany({
-                where: {
-                    orderDate: { gte: bdStart(start), lte: bdEnd(end) },
-                    status: { not: "Trash" },
-                    orderItems: { some: { productId: { in: productIds } } },
-                },
-                select: {
-                    id: true, orderDate: true, status: true, discount: true, voucher_promo: true, shippingCost: true,
-                    shipment: { select: { id: true, courierCharge: true, metadata: true } },
-                    orderItems: {
-                        select: {
-                            productId: true, quantity: true, lineTotal: true,
-                            product: { select: { costPrice: true } },
-                            productVariant: { select: { costPrice: true } },
+            [orders, ratios] = await Promise.all([
+                prisma.onlineOrder.findMany({
+                    where: {
+                        orderDate: { gte: bdStart(start), lte: bdEnd(end) },
+                        status: { not: "Trash" },
+                        orderItems: { some: { productId: { in: productIds } } },
+                    },
+                    select: {
+                        id: true, orderDate: true, status: true, discount: true, voucher_promo: true, shippingCost: true,
+                        shipment: { select: { id: true, status: true, courierCharge: true, metadata: true } },
+                        orderItems: {
+                            select: {
+                                productId: true, quantity: true, returnedQty: true, lineTotal: true,
+                                product: { select: { costPrice: true } },
+                                productVariant: { select: { costPrice: true } },
+                            },
                         },
                     },
-                },
-            });
+                }),
+                returnStats(productIds, end),
+            ]);
         }
 
         const scope = new Set(productIds);
@@ -362,21 +655,28 @@ async function computePnl({ start, end, cancelRatio, onlyProduct }) {
             const itemsValue = items.reduce((t, i) => t + num(i.lineTotal), 0);
             const orderDiscount = num(o.discount) + num(o.voucher_promo);
             const shipping = num(o.shippingCost);
-            const info = o.shipment?.metadata?.chargeInfo || null;
-            const charge = o.shipment && o.shipment.courierCharge !== null && ["courier", "manual", "booking"].includes(info?.source)
-                ? num(o.shipment.courierCharge) : null;
+            const charge = knownCharge(o);
+            const estCharge = charge !== null ? charge : ratios.avgCharge !== null ? ratios.avgCharge : shipping;
+            const settlement = o.shipment?.metadata?.settlement || null;
             const delivered = o.status === "Delivered";
-            const returned = o.status === "Returned" || (o.status === "Cancelled" && Boolean(o.shipment));
+            const returned = isReturned(o);
+            const lost = o.status === "Missing" || o.status === "Lost";
+            const returnFee = returned && settlement?.outcome === "PAID_RETURN" ? num(settlement.collectedAmount) : 0;
 
             // the order's value per advertised product (an order can hold more than one)
             const perProduct = new Map();
             for (const i of items) {
                 if (!scope.has(i.productId)) continue;
-                const cur = perProduct.get(i.productId) || { value: 0, qty: 0, cost: 0 };
+                const cur = perProduct.get(i.productId) || { value: 0, soldValue: 0, qty: 0, soldQty: 0, cost: 0, soldCost: 0 };
                 const unitCost = num(i.productVariant?.costPrice) || num(i.product?.costPrice);
+                const q = int(i.quantity) || 0;
+                const sold = Math.max(0, q - (int(i.returnedQty) || 0)); // units kept in a partial delivery
                 cur.value += num(i.lineTotal);
-                cur.qty += int(i.quantity) || 0;
-                cur.cost += unitCost * (int(i.quantity) || 0);
+                cur.soldValue += q ? (num(i.lineTotal) * sold) / q : 0;
+                cur.qty += q;
+                cur.soldQty += sold;
+                cur.cost += unitCost * q;
+                cur.soldCost += unitCost * sold;
                 perProduct.set(i.productId, cur);
             }
 
@@ -391,11 +691,14 @@ async function computePnl({ start, end, cancelRatio, onlyProduct }) {
                 }
                 if (confirmed && (o.shipment || SHIPPED.has(o.status))) add1.shipped = 1;
                 if (confirmed) {
+                    const sale = v.value - orderDiscount * share;
+                    const ship = shipping * share;
+                    const ch = estCharge * share;
                     add1.confirmed = 1;
                     add1.units = v.qty;
-                    add1.sales = v.value - orderDiscount * share;
+                    add1.sales = sale;
                     add1.productCost = v.cost;
-                    add1.deliveryCharged = shipping * share;
+                    add1.deliveryCharged = ship;
                     if (charge !== null) {
                         add1.courierCharge = charge * share;
                         add1.deliveryProfit = (shipping - charge) * share;
@@ -403,8 +706,30 @@ async function computePnl({ start, end, cancelRatio, onlyProduct }) {
                     } else {
                         add1.deliveryPending = 1;
                     }
-                    if (delivered) add1.delivered = 1;
-                    if (returned) add1.returned = 1;
+                    if (delivered) {
+                        const soldSale = v.value ? sale * (v.soldValue / v.value) : 0;
+                        add1.delivered = 1;
+                        add1.deliveredSales = soldSale;
+                        add1.realized = soldSale + ship - ch - v.soldCost;
+                    } else if (returned) {
+                        // the product came back to stock; the courier still billed the trip
+                        add1.returned = 1;
+                        add1.returnFee = returnFee * share;
+                        add1.returnLoss = ch - returnFee * share;
+                        add1.realized = -(ch - returnFee * share);
+                    } else if (lost) {
+                        add1.lost = 1;
+                        add1.lostLoss = v.cost + ch;
+                        add1.realized = -(v.cost + ch);
+                    } else {
+                        // still with us or the courier: expected at the product's return ratio
+                        const r = ratios.perProduct.get(pid)?.ratio ?? ratios.store.ratio ?? 0;
+                        const margin = sale + ship - ch - v.cost;
+                        add1.open = 1;
+                        add1.openValue = sale;
+                        add1.openExpected = (1 - r) * margin - r * ch;
+                        add1.ratioOpenSum = r;
+                    }
                 }
                 add(rowOf(pid), add1);
                 if (day) add(day, add1);
@@ -412,46 +737,58 @@ async function computePnl({ start, end, cancelRatio, onlyProduct }) {
         }
 
         const products = [...byProduct.entries()]
-            .map(([pid, row]) => ({ productId: pid, ...(productInfo.get(pid) || { name: `#${pid}` }), ...finish(row, cancelRatio) }))
+            .map(([pid, row]) => {
+                const rs = ratios.perProduct.get(pid);
+                return {
+                    productId: pid,
+                    ...(productInfo.get(pid) || { name: `#${pid}` }),
+                    ...finish(row),
+                    returnRatio: rs ? { used: round2(rs.ratio * 100), source: rs.source, delivered: rs.delivered, returned: rs.returned, finished: rs.finished } : null,
+                    campaigns: [...(campaigns.get(pid) || new Map()).entries()].map(([name, usd]) => ({ name, usd: round2(usd) })).sort((a, b) => b.usd - a.usd),
+                };
+            })
             .sort((a, b) => b.adBdt - a.adBdt);
         const totalRow = blank();
         for (const r of byProduct.values()) add(totalRow, r);
-        const series = days.map((d) => ({ date: d, ...finish(byDay.get(d), cancelRatio) }));
+        const series = days.map((d) => ({ date: d, ...finish(byDay.get(d)) }));
 
         return {
             range: { start, end, days: days.length },
-            cancelRatio,
-            totals: finish(totalRow, cancelRatio),
+            totals: finish(totalRow),
             products,
             series,
             hours,
-            // finished days with no ad spend entered at all (marketer missed the entry?)
+            returnWindow: ratios.window,
+            storeReturnRatio: ratios.store ? round2((ratios.store.ratio || 0) * 100) : null,
+            // finished days with no ad spend at all (campaign not linked, or entry missed?)
             missingDays: days.filter((d) => d < today && !(byDay.get(d).usd > 0)),
-            platforms: [...platforms.entries()].map(([name, bdt]) => ({ name, bdt })).sort((a, b) => b.bdt - a.bdt),
-            entries: spends.length,
+            platforms: [...platforms.entries()].map(([name, bdt]) => ({ name, bdt: round2(bdt) })).sort((a, b) => b.bdt - a.bdt),
+            unlinked,
+            entries: spendRows.length,
         };
 }
 
 const getPnl = async (req, res) => {
     try {
         const today = bdToday();
-        const end = DATE_RE.test(req.query.end || "") ? req.query.end : today;
-        const start = DATE_RE.test(req.query.start || "") ? req.query.start : addDays(end, -6);
+        const end = DATE_RE.test(req.query.end || "") ? req.query.end : addDays(today, -1);
+        const start = DATE_RE.test(req.query.start || "") ? req.query.start : end;
         if (start > end) fail(400, "The start date is after the end date");
         if (daysBetween(start, end) > 366) fail(400, "Choose at most one year");
-        const askedRatio = num(req.query.cancelRatio ?? 0);
-        const cancelRatio = Number.isFinite(askedRatio) ? Math.min(100, Math.max(0, askedRatio)) : 0;
         const onlyProduct = int(req.query.productId);
 
         // the same number of days just before, for the "vs previous period" change
         const len = daysBetween(start, end);
         const prevEnd = addDays(start, -1);
         const prevStart = addDays(prevEnd, -(len - 1));
-        const [current, previous] = await Promise.all([
-            computePnl({ start, end, cancelRatio, onlyProduct }),
-            computePnl({ start: prevStart, end: prevEnd, cancelRatio, onlyProduct }),
+        // read any missing days from Meta / Google first (a failure keeps the saved numbers)
+        const sync = await adSync.ensureSynced(prevStart, end, { force: req.query.refresh === "1" }).catch((e) => ({ errors: [{ message: e.message }] }));
+        const [current, previous, status] = await Promise.all([
+            computePnl({ start, end, onlyProduct }),
+            computePnl({ start: prevStart, end: prevEnd, onlyProduct }),
+            adSync.syncStatus(),
         ]);
-        return res.json({ success: true, data: { ...current, previous: { range: previous.range, totals: previous.totals, entries: previous.entries } } });
+        return res.json({ success: true, data: { ...current, previous: { range: previous.range, totals: previous.totals, entries: previous.entries }, sync: { status, errors: sync.errors || [] } } });
     } catch (err) {
         return handle(res, err, "ads pnl");
     }
@@ -464,8 +801,8 @@ const getConfirmations = async (req, res) => {
     try {
         const productId = int(req.query.productId); // none = every product advertised in the range
         const today = bdToday();
-        const end = DATE_RE.test(req.query.end || "") ? req.query.end : today;
-        const start = DATE_RE.test(req.query.start || "") ? req.query.start : addDays(end, -6);
+        const end = DATE_RE.test(req.query.end || "") ? req.query.end : addDays(today, -1);
+        const start = DATE_RE.test(req.query.start || "") ? req.query.start : end;
         if (start > end) fail(400, "The start date is after the end date");
         if (daysBetween(start, end) > 366) fail(400, "Choose at most one year");
 
@@ -476,11 +813,8 @@ const getConfirmations = async (req, res) => {
             if (!product) fail(404, "Product not found");
             scope = new Set([productId]);
         } else {
-            const advertised = await prisma.adSpend.findMany({
-                where: { startDate: { lte: asDate(end) }, endDate: { gte: asDate(start) } },
-                select: { productId: true },
-                distinct: ["productId"],
-            });
+            await adSync.ensureSynced(start, end).catch(() => {});
+            const { rows: advertised } = await adSync.productSpend(start, end);
             scope = new Set(advertised.map((a) => a.productId));
         }
 
@@ -602,23 +936,17 @@ const getConfirmations = async (req, res) => {
 const getMyResults = async (req, res) => {
     try {
         const today = bdToday();
-        const end = DATE_RE.test(req.query.end || "") ? req.query.end : today;
-        const start = DATE_RE.test(req.query.start || "") ? req.query.start : addDays(end, -29);
+        const end = DATE_RE.test(req.query.end || "") ? req.query.end : addDays(today, -1);
+        const start = DATE_RE.test(req.query.start || "") ? req.query.start : end;
         if (start > end) fail(400, "The start date is after the end date");
         if (daysBetween(start, end) > 366) fail(400, "Choose at most one year");
         const me = await whoIs(req);
         const all = seesAll(me.perms);
         const onlyProduct = int(req.query.productId);
 
-        const spends = await prisma.adSpend.findMany({
-            where: {
-                startDate: { lte: asDate(end) },
-                endDate: { gte: asDate(start) },
-                ...(all ? {} : { createdByAuthId: req.user?.id || "__none__" }),
-                ...(onlyProduct ? { productId: onlyProduct } : {}),
-            },
-            select: { productId: true, startDate: true, endDate: true, usdAmount: true, product: { select: { productName: true, images: true } } },
-        });
+        await adSync.ensureSynced(start, end).catch(() => {});
+        // linked campaigns + manual entries; a marketer sees the ones they linked / entered
+        const { rows: spends } = await adSync.productSpend(start, end, { productId: onlyProduct, createdByAuthId: all ? null : req.user?.id || "__none__" });
 
         const days = [];
         for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
@@ -629,13 +957,8 @@ const getMyResults = async (req, res) => {
             return rows.get(pid);
         };
         for (const s of spends) {
-            const s0 = dayStr(s.startDate);
-            const s1 = dayStr(s.endDate);
-            const n = daysBetween(s0, s1);
-            const from = s0 > start ? s0 : start;
-            const to = s1 < end ? s1 : end;
-            rowOf(s.productId, s).usd += (num(s.usdAmount) / n) * daysBetween(from, to);
-            for (let d = from; d <= to; d = addDays(d, 1)) byDay.get(d).usd += num(s.usdAmount) / n;
+            rowOf(s.productId, s).usd += s.usd;
+            if (byDay.has(s.date)) byDay.get(s.date).usd += s.usd;
         }
 
         const ids = [...rows.keys()];
@@ -692,4 +1015,8 @@ const getMyResults = async (req, res) => {
     }
 };
 
-module.exports = { listProducts, listEntries, createEntry, updateEntry, deleteEntry, getPnl, getConfirmations, getMyResults, _test: { periodRange, isConfirmed, finish, bdDayOf } };
+module.exports = {
+    listProducts, listEntries, createEntry, updateEntry, deleteEntry, getPnl, getConfirmations, getMyResults,
+    listCampaigns, createLinks, updateLink, deleteLink, getSpendOverview, getAdRate, setAdRate, syncNow,
+    _test: { periodRange, isConfirmed, finish, bdDayOf, returnStats, computePnl },
+};

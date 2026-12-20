@@ -1,137 +1,56 @@
 const prisma = require("../utils/db.js");
 const { successResponse, errorResponse } = require("../utils/responseHandler");
+const adSync = require("../services/adSpendSync");
+
+// ---- dates: every report counts Bangladesh calendar days (UTC+6), whatever the server's clock zone
+const DAY_MS = 86400000;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}/;
+const bdTodayStr = () => new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+const dayPlus = (d, n) => new Date(new Date(`${d}T00:00:00Z`).getTime() + n * DAY_MS).toISOString().slice(0, 10);
+const bdDayStart = (d) => new Date(`${d}T00:00:00.000+06:00`);
+const bdDayEnd = (d) => new Date(`${d}T23:59:59.999+06:00`);
+const monthEndOf = (y, m) => new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10); // m: 0-11
+
+/** { start, end } as YYYY-MM-DD (Bangladesh days) for a preset, or nulls for all time */
+function presetDays(period) {
+  const t = bdTodayStr();
+  const [y, m] = t.split("-").map(Number);
+  switch (String(period || "").toLowerCase()) {
+    case "today": return { start: t, end: t };
+    case "yesterday": { const d = dayPlus(t, -1); return { start: d, end: d }; }
+    case "this_week": { const dow = new Date(`${t}T00:00:00Z`).getUTCDay(); return { start: dayPlus(t, -dow), end: t }; } // Sunday first
+    case "last_7_days":
+    case "last_7": return { start: dayPlus(t, -6), end: t };
+    case "last_30_days":
+    case "last_30": return { start: dayPlus(t, -29), end: t };
+    case "this_month": return { start: `${t.slice(0, 7)}-01`, end: monthEndOf(y, m - 1) };
+    case "last_month": { const first = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10); return { start: first, end: monthEndOf(y, m - 2) }; }
+    case "this_year": return { start: `${y}-01-01`, end: `${y}-12-31` };
+    case "last_year": return { start: `${y - 1}-01-01`, end: `${y - 1}-12-31` };
+    default: return { start: null, end: null };
+  }
+}
 
 /**
- * Helper: Parse date filter parameters (period, startDate, endDate)
+ * Helper: Parse date filter parameters (period, startDate, endDate) into a Bangladesh-day range.
+ * startDay / endDay are the YYYY-MM-DD days; startDate / endDate the matching instants.
  */
 function parseDateFilter(query) {
   const { period, startDate, endDate } = query;
-  const now = new Date();
-  let start = null;
-  let end = null;
-
-  if (period) {
-    switch (period.toLowerCase()) {
-      case "today": {
-        start = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate(),
-          0,
-          0,
-          0,
-          0,
-        );
-        end = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate(),
-          23,
-          59,
-          59,
-          999,
-        );
-        break;
-      }
-      case "yesterday": {
-        const y = new Date(now);
-        y.setDate(y.getDate() - 1);
-        start = new Date(
-          y.getFullYear(),
-          y.getMonth(),
-          y.getDate(),
-          0,
-          0,
-          0,
-          0,
-        );
-        end = new Date(
-          y.getFullYear(),
-          y.getMonth(),
-          y.getDate(),
-          23,
-          59,
-          59,
-          999,
-        );
-        break;
-      }
-      case "this_week": {
-        const day = now.getDay();
-        const diff = now.getDate() - day; // Sunday as start
-        start = new Date(now.setDate(diff));
-        start.setHours(0, 0, 0, 0);
-        end = new Date();
-        end.setHours(23, 59, 59, 999);
-        break;
-      }
-      case "last_7_days": {
-        start = new Date(now);
-        start.setDate(start.getDate() - 7);
-        start.setHours(0, 0, 0, 0);
-        end = new Date(now);
-        end.setHours(23, 59, 59, 999);
-        break;
-      }
-      case "this_month": {
-        start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-        end = new Date(
-          now.getFullYear(),
-          now.getMonth() + 1,
-          0,
-          23,
-          59,
-          59,
-          999,
-        );
-        break;
-      }
-      case "last_month": {
-        start = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
-        end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
-        break;
-      }
-      case "this_year": {
-        start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
-        end = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
-        break;
-      }
-      case "all":
-      default:
-        break;
-    }
-  }
-
-  if (startDate) {
-    const customStart = new Date(startDate);
-    if (!isNaN(customStart.getTime())) {
-      customStart.setHours(0, 0, 0, 0);
-      start = customStart;
-    }
-  }
-
-  if (endDate) {
-    const customEnd = new Date(endDate);
-    if (!isNaN(customEnd.getTime())) {
-      customEnd.setHours(23, 59, 59, 999);
-      end = customEnd;
-    }
-  }
+  let { start, end } = presetDays(period);
+  if (startDate && DAY_RE.test(String(startDate))) start = String(startDate).slice(0, 10);
+  if (endDate && DAY_RE.test(String(endDate))) end = String(endDate).slice(0, 10);
 
   const filter = {};
-  if (start && end) {
-    filter.gte = start;
-    filter.lte = end;
-  } else if (start) {
-    filter.gte = start;
-  } else if (end) {
-    filter.lte = end;
-  }
+  if (start) filter.gte = bdDayStart(start);
+  if (end) filter.lte = bdDayEnd(end);
 
   return {
     dateFilter: Object.keys(filter).length > 0 ? filter : null,
-    startDate: start,
-    endDate: end,
+    startDate: start ? bdDayStart(start) : null,
+    endDate: end ? bdDayEnd(end) : null,
+    startDay: start,
+    endDay: end,
   };
 }
 
@@ -653,6 +572,10 @@ exports.updateTransaction = async (req, res) => {
     if (!existing) {
       return errorResponse(res, "Transaction not found", 404);
     }
+    // daily ad spend vouchers follow Meta / Google and the Ad Spend page; change them there
+    if (adSync.isAutoVoucher(existing.voucherNo)) {
+      return errorResponse(res, "This ad spend voucher is posted automatically from Meta / Google and the Ad Spend page. Change it there.", 400);
+    }
 
     const updateData = {};
     if (type && ["INCOME", "EXPENSE"].includes(type.toUpperCase())) {
@@ -710,6 +633,10 @@ exports.deleteTransaction = async (req, res) => {
     if (!existing) {
       return errorResponse(res, "Transaction not found", 404);
     }
+    // daily ad spend vouchers follow Meta / Google and the Ad Spend page; change them there
+    if (adSync.isAutoVoucher(existing.voucherNo)) {
+      return errorResponse(res, "This ad spend voucher is posted automatically from Meta / Google and the Ad Spend page. Change it there.", 400);
+    }
 
     await prisma.accountTransaction.delete({ where: { id } });
     return successResponse(res, "Transaction deleted successfully", null);
@@ -728,260 +655,340 @@ exports.deleteTransaction = async (req, res) => {
 // 3. DASHBOARD FINANCIAL KPIS
 // ============================================================================
 
+// ============================================================================
+// PROFIT & LOSS CORE — one calculation for the P&L statement and the dashboard
+// ============================================================================
+
+const n2 = (v) => {
+  const x = parseFloat(v);
+  return Number.isFinite(x) ? x : 0;
+};
+const r2 = (v) => Math.round(n2(v) * 100) / 100;
+const pct = (part, whole) => (whole > 0 ? r2((part / whole) * 100) : 0);
+const settlementOf = (shipment) =>
+  shipment && shipment.metadata && typeof shipment.metadata === "object" ? shipment.metadata.settlement || null : null;
+// statuses still on their way to the customer (confirmed, not delivered or returned yet)
+const OPEN_STATUSES = ["Confirmed", "Processing", "ReadyToShip", "InCourier", "ShipLater", "Hold", "PreOrder", "Shipped"];
+
+/**
+ * Everything the Profit & Loss statement shows for a Bangladesh-day range.
+ *  Sales            delivered orders (by order date), cash actually collected for partial deliveries
+ *  Cost of sales    product cost of the units kept + courier charges of delivered and returned parcels
+ *  Expenses         every expense voucher by head (ad spend is posted daily, automatically)
+ *  Net profit       revenue - cost of sales - expenses
+ * Plus the order counts, returns and money still with the courier, for the details pages.
+ */
+async function computeProfitAndLoss({ dateFilter, startDay, endDay }) {
+  // ad spend vouchers for these days (Meta / Google), when the period has an end
+  if (startDay && endDay) await adSync.ensureSynced(startDay, endDay).catch(() => {});
+
+  const orderDate = dateFilter ? { orderDate: dateFilter } : {};
+  const [orders, incomes, expenseTx, returnsAgg, returnedParcels, openOrders, otherOrders, paymentAgg, adDaily] = await Promise.all([
+    prisma.onlineOrder.findMany({
+      where: { status: "Delivered", ...orderDate },
+      select: {
+        id: true, grandTotal: true, totalAmount: true, discount: true, voucher_promo: true, shippingCost: true,
+        paidAmount: true, dueAmount: true, advanceAmount: true,
+        shippingAddress: { select: { district: true, city: true, address: true } },
+        shipment: { select: { recipientAddress: true, courierCharge: true, metadata: true, status: true } },
+        orderItems: {
+          select: {
+            quantity: true, returnedQty: true, unitPrice: true,
+            product: { select: { costPrice: true, insideDhakaDeliveryCharge: true, outsideDhakaDeliveryCharge: true } },
+            productVariant: { select: { costPrice: true } },
+          },
+        },
+      },
+    }),
+    prisma.accountTransaction.findMany({
+      where: { type: "INCOME", ...(dateFilter ? { date: dateFilter } : {}) },
+      select: { amount: true, accountHead: { select: { title: true } } },
+    }),
+    prisma.accountTransaction.findMany({
+      where: { type: "EXPENSE", ...(dateFilter ? { date: dateFilter } : {}) },
+      select: { amount: true, voucherNo: true, paymentMethod: true, accountHead: { select: { title: true } } },
+    }),
+    prisma.saleReturn.aggregate({
+      where: dateFilter ? { createdAt: dateFilter } : {},
+      _sum: { refundAmount: true },
+      _count: { id: true },
+    }),
+    // parcels the courier took out and brought back: the courier bills them, some customers paid the delivery fee
+    prisma.shipment.findMany({
+      where: { order: { status: { in: ["Returned", "Cancelled"] }, ...orderDate } },
+      select: { courierCharge: true, metadata: true, order: { select: { shippingCost: true, status: true } } },
+    }),
+    prisma.onlineOrder.findMany({
+      where: { status: { in: OPEN_STATUSES }, ...orderDate },
+      select: { grandTotal: true, dueAmount: true, status: true, shipment: { select: { id: true } } },
+    }),
+    prisma.onlineOrder.groupBy({ by: ["status"], where: { status: { in: ["Pending", "Cancelled", "Fake", "Missing", "Lost"] }, ...orderDate }, _count: { id: true } }),
+    prisma.payment.aggregate({ where: dateFilter ? { paymentDate: dateFilter } : {}, _sum: { paymentAmount: true }, _count: { id: true } }),
+    // only what is booked: campaigns linked to products + manual entries (never the whole ad account)
+    adSync.productSpend(startDay || "2024-01-01", endDay || bdTodayStr()).then((r) => r.rows),
+  ]);
+
+  // ---- returned parcels
+  let paidReturnCount = 0;
+  let unpaidReturnCount = 0;
+  let returnFeeCollected = 0;
+  let returnCourierCost = 0;
+  let returnChargeEstimated = 0;
+  returnedParcels.forEach((sh) => {
+    const st = settlementOf(sh);
+    const charge = n2(sh.courierCharge);
+    if (charge > 0) returnCourierCost += charge;
+    else { returnCourierCost += n2(sh.order?.shippingCost); returnChargeEstimated += 1; }
+    if (st && st.outcome === "PAID_RETURN") {
+      paidReturnCount += 1;
+      returnFeeCollected += n2(st.collectedAmount);
+    } else unpaidReturnCount += 1;
+  });
+
+  // ---- delivered orders
+  let totalSales = 0;
+  let grossProductSales = 0;
+  let totalDiscounts = 0;
+  let totalShippingCollected = 0;
+  let partialShortfall = 0;
+  let partialCount = 0;
+  let totalCOGS = 0;
+  let cogsEstimatedItems = 0;
+  let totalShippingCost = 0;
+  let actualCourierChargeCount = 0;
+  let unitsSold = 0;
+  let deliveredDue = 0;
+  let advanceTotal = 0;
+  let paidFromOrders = 0;
+  orders.forEach((o) => {
+    let saleAmt = n2(o.grandTotal || o.totalAmount);
+    // the courier collected less than the bill (partial delivery): count the real cash
+    const st = settlementOf(o.shipment);
+    if (st && ["PARTIAL", "DELIVERED"].includes(st.outcome) && st.collectedAmount !== null && st.collectedAmount !== undefined && n2(st.collectedAmount) < saleAmt) {
+      partialShortfall += saleAmt - n2(st.collectedAmount);
+      saleAmt = n2(st.collectedAmount);
+    }
+    if ((st && st.outcome === "PARTIAL") || o.shipment?.status === "PartialDelivered") partialCount += 1;
+    totalSales += saleAmt;
+    grossProductSales += n2(o.totalAmount);
+    totalDiscounts += n2(o.discount) + n2(o.voucher_promo);
+    totalShippingCollected += n2(o.shippingCost);
+    deliveredDue += n2(o.dueAmount);
+    advanceTotal += n2(o.advanceAmount);
+    paidFromOrders += n2(o.paidAmount);
+
+    const addrText = [o.shippingAddress?.district, o.shippingAddress?.city, o.shippingAddress?.address, o.shipment?.recipientAddress]
+      .filter(Boolean).join(" ").toLowerCase();
+    const isDhaka = addrText.includes("dhaka");
+    let maxProductShipping = 0;
+    (o.orderItems || []).forEach((item) => {
+      const unitCharge = isDhaka ? n2(item.product?.insideDhakaDeliveryCharge) : n2(item.product?.outsideDhakaDeliveryCharge);
+      if (unitCharge > maxProductShipping) maxProductShipping = unitCharge;
+      // units sent back in a partial delivery were not sold
+      const qty = Math.max(0, parseInt(item.quantity || 1) - parseInt(item.returnedQty || 0));
+      unitsSold += qty;
+      const cost = n2(item.productVariant?.costPrice) > 0 ? n2(item.productVariant.costPrice) : n2(item.product?.costPrice);
+      if (!(cost > 0)) cogsEstimatedItems += 1;
+      const effectiveCost = cost > 0 ? cost : n2(item.unitPrice) * 0.65;
+      totalCOGS += effectiveCost * qty;
+    });
+
+    // the courier's own bill when reported, otherwise an estimate
+    const actualCharge = n2(o.shipment?.courierCharge);
+    if (actualCharge > 0) actualCourierChargeCount += 1;
+    totalShippingCost += actualCharge > 0 ? actualCharge : n2(o.shippingCost) > 0 ? n2(o.shippingCost) : maxProductShipping;
+  });
+
+  // ---- other income and expenses by head
+  const incomeByHead = {};
+  let otherIncomeTotal = 0;
+  incomes.forEach((t) => {
+    const head = t.accountHead?.title || "Other Income";
+    incomeByHead[head] = (incomeByHead[head] || 0) + n2(t.amount);
+    otherIncomeTotal += n2(t.amount);
+  });
+  const expensesByHead = {};
+  const expenseByMethod = {};
+  let totalRecordedExpenses = 0;
+  let adExpenseBooked = 0;
+  expenseTx.forEach((t) => {
+    const head = t.accountHead?.title || "General Expenses";
+    const amt = n2(t.amount);
+    expensesByHead[head] = (expensesByHead[head] || 0) + amt;
+    expenseByMethod[t.paymentMethod || "Cash"] = (expenseByMethod[t.paymentMethod || "Cash"] || 0) + amt;
+    totalRecordedExpenses += amt;
+    if (adSync.isAutoVoucher(t.voucherNo)) adExpenseBooked += amt;
+  });
+
+  // ---- ad spend detail (what the daily ad vouchers are made of)
+  const adPlatforms = {};
+  adDaily.forEach((r) => {
+    const manual = r.source === "manual";
+    const k = manual ? `${r.platform} (manual)` : r.platform;
+    const x = adPlatforms[k] || { platform: k, label: manual ? `${r.platform} · manual entry` : `${r.platform} · linked campaigns`, source: r.source, usd: 0, bdt: 0 };
+    x.usd += r.usd; x.bdt += r.bdt;
+    adPlatforms[k] = x;
+  });
+
+  const netProductSales = grossProductSales - totalDiscounts;
+  const totalRevenue = totalSales + returnFeeCollected + otherIncomeTotal;
+  const grossProfit = totalSales + returnFeeCollected - totalCOGS - totalShippingCost - returnCourierCost;
+  const grossBase = totalSales + returnFeeCollected;
+  const totalExpenses = totalRecordedExpenses + totalShippingCost + returnCourierCost;
+  const totalRefunds = n2(returnsAgg._sum?.refundAmount);
+  const netProfit = grossProfit + otherIncomeTotal - totalRecordedExpenses;
+
+  const returnedCount = returnedParcels.length;
+  const counts = Object.fromEntries(otherOrders.map((g) => [g.status, g._count.id]));
+  const openCount = openOrders.length;
+  const withCourier = openOrders.filter((o) => o.shipment || ["InCourier", "Shipped"].includes(o.status));
+
+  return {
+    revenue: {
+      totalSales: r2(totalSales),
+      grossProductSales: r2(grossProductSales),
+      discountsAndPromos: r2(totalDiscounts),
+      netProductSales: r2(netProductSales),
+      shippingIncome: r2(totalShippingCollected),
+      returnDeliveryFees: r2(returnFeeCollected),
+      partialDeliveryShortfall: r2(partialShortfall),
+      otherIncome: r2(otherIncomeTotal),
+      otherIncomeBreakdown: Object.entries(incomeByHead).map(([head, amount]) => ({ head, amount: r2(amount) })).sort((a, b) => b.amount - a.amount),
+      totalRevenue: r2(totalRevenue),
+    },
+    shippingCost: {
+      totalShippingCost: r2(totalShippingCost),
+      orderCount: orders.length,
+      actualChargeCount: actualCourierChargeCount,
+      estimatedChargeCount: orders.length - actualCourierChargeCount,
+      returnCourierCost: r2(returnCourierCost),
+      returnChargeEstimated,
+    },
+    cogs: {
+      costOfGoodsSold: r2(totalCOGS),
+      itemsSoldOrderCount: orders.length,
+      unitsSold,
+      estimatedItems: cogsEstimatedItems,
+    },
+    grossProfit: { amount: r2(grossProfit), marginPercent: pct(grossProfit, grossBase) },
+    operatingExpenses: {
+      breakdown: Object.entries(expensesByHead).map(([head, amount]) => ({ head, amount: r2(amount), auto: head === adSync.AD_HEAD })).sort((a, b) => b.amount - a.amount),
+      byPaymentMethod: Object.entries(expenseByMethod).map(([method, amount]) => ({ method, amount: r2(amount) })).sort((a, b) => b.amount - a.amount),
+      accountHeadExpenses: r2(totalRecordedExpenses),
+      shippingCost: r2(totalShippingCost),
+      returnCourierCost: r2(returnCourierCost),
+      total: r2(totalExpenses),
+    },
+    adSpend: {
+      booked: r2(adExpenseBooked),
+      platforms: Object.values(adPlatforms).map((x) => ({ ...x, usd: r2(x.usd), bdt: r2(x.bdt) })).sort((a, b) => b.bdt - a.bdt),
+      head: adSync.AD_HEAD,
+    },
+    returnsAndLosses: {
+      directRefunds: r2(totalRefunds),
+      returnCount: returnsAgg._count.id || 0,
+      returnedParcels: returnedCount,
+      paidReturnCount,
+      unpaidReturnCount,
+      returnDeliveryFees: r2(returnFeeCollected),
+      returnCourierCost: r2(returnCourierCost),
+      returnRatio: pct(returnedCount, returnedCount + orders.length),
+    },
+    orders: {
+      delivered: orders.length,
+      partial: partialCount,
+      returned: returnedCount,
+      open: openCount,
+      openValue: r2(openOrders.reduce((t, o) => t + n2(o.grandTotal), 0)),
+      withCourier: withCourier.length,
+      withCourierDue: r2(withCourier.reduce((t, o) => t + n2(o.dueAmount), 0)),
+      pending: counts.Pending || 0,
+      cancelled: counts.Cancelled || 0,
+      fake: counts.Fake || 0,
+      lost: (counts.Lost || 0) + (counts.Missing || 0),
+      averageOrderValue: orders.length ? r2(totalSales / orders.length) : 0,
+      deliveredDue: r2(deliveredDue),
+      advanceOnDelivered: r2(advanceTotal),
+    },
+    collections: {
+      payments: r2(n2(paymentAgg._sum?.paymentAmount)),
+      paidFromDeliveredOrders: r2(paidFromOrders),
+    },
+    netProfit: { amount: r2(netProfit), marginPercent: pct(netProfit, totalRevenue) },
+  };
+}
+
+async function companyInfoOf() {
+  const [contactRecord, storeRecord] = await Promise.all([
+    prisma.contactUs.findFirst({ select: { address: true, phone_number: true, telephone: true, primary_email: true } }).catch(() => null),
+    prisma.storeSetting.findFirst({ select: { siteTitle: true } }).catch(() => null),
+  ]);
+  return {
+    name: storeRecord?.siteTitle || "Glow Korean Beauty",
+    address: contactRecord?.address || "",
+    phone: contactRecord?.phone_number || contactRecord?.telephone || "",
+    email: contactRecord?.primary_email || "",
+  };
+}
+
 /**
  * GET /api/accounting/dashboard-kpis
- * Key performance indicators for accounting dashboard:
- * - Total Sales
- * - Total Collection
- * - Total Expenses
- * - Gross Profit
- * - Net Profit
- * - Returns (count & value)
- * - Courier Charges
+ * The same numbers as the Profit & Loss statement, plus where the money is right now.
  */
 exports.getDashboardKPIs = async (req, res) => {
   try {
-    const { dateFilter, startDate, endDate } = parseDateFilter(req.query);
-    const { status } = req.query;
-
-    // Base order where clause
-    const orderWhere = {};
-    if (dateFilter) {
-      orderWhere.orderDate = dateFilter;
-    }
-    if (status && status !== "all") {
-      orderWhere.status = status;
-    } else {
-      // Calculate only from Delivered orders
-      orderWhere.status = "Delivered";
-    }
-
-    // Run all independent queries in parallel
-    const [
-      orders,
-      paymentAgg,
-      expenseAgg,
-      otherIncomeAgg,
-      saleReturnsAgg,
-      returnedShipments,
-      recentTransactions,
-    ] = await Promise.all([
-      prisma.onlineOrder.findMany({
-        where: orderWhere,
-        select: {
-          id: true,
-          grandTotal: true,
-          totalAmount: true,
-          paidAmount: true,
-          dueAmount: true,
-          advanceAmount: true,
-          shippingCost: true,
-          status: true,
-          shippingAddress: {
-            select: {
-              district: true,
-              city: true,
-              address: true,
-            },
-          },
-          shipment: {
-            select: {
-              recipientAddress: true,
-            },
-          },
-          orderItems: {
-            select: {
-              quantity: true,
-              returnedQty: true,
-              unitPrice: true,
-              lineTotal: true,
-              product: {
-                select: {
-                  id: true,
-                  costPrice: true,
-                  price: true,
-                  insideDhakaDeliveryCharge: true,
-                  outsideDhakaDeliveryCharge: true,
-                },
-              },
-              productVariant: {
-                select: {
-                  id: true,
-                  costPrice: true,
-                  price: true,
-                },
-              },
-            },
-          },
-        },
-      }),
-      prisma.payment.aggregate({
-        where: dateFilter ? { paymentDate: dateFilter } : {},
-        _sum: { paymentAmount: true },
-        _count: { id: true },
-      }),
-      prisma.accountTransaction.aggregate({
-        where: { ...(dateFilter ? { date: dateFilter } : {}), type: "EXPENSE" },
-        _sum: { amount: true },
-        _count: { id: true },
-      }),
-      prisma.accountTransaction.aggregate({
-        where: { ...(dateFilter ? { date: dateFilter } : {}), type: "INCOME" },
-        _sum: { amount: true },
-        _count: { id: true },
-      }),
-      prisma.saleReturn.aggregate({
-        where: dateFilter ? { createdAt: dateFilter } : {},
-        _sum: { refundAmount: true },
-        _count: { id: true },
-      }),
-      prisma.shipment.findMany({
-        where: {
-          status: "Returned",
-          ...(dateFilter ? { updatedAt: dateFilter } : {}),
-        },
-        select: {
-          id: true,
-          codAmount: true,
-          courierCharge: true,
-          order: {
-            select: { grandTotal: true },
-          },
-        },
-      }),
-      prisma.accountTransaction.findMany({
-        include: { accountHead: true },
-        orderBy: { date: "desc" },
-        take: 5,
-      }),
+    const range = parseDateFilter(req.query);
+    const p = await computeProfitAndLoss(range); // posts any missing ad spend vouchers first
+    const [recentTransactions, cash] = await Promise.all([
+      prisma.accountTransaction.findMany({ include: { accountHead: true }, orderBy: { date: "desc" }, take: 5 }),
+      require("./fundController").cashPosition(range.endDate).catch(() => null),
     ]);
-
-    let totalSales = 0;
-    let totalPaidFromOrders = 0;
-    let totalDue = 0;
-    let totalAdvance = 0;
-    let totalCogs = 0;
-    let totalOrderShippingIncome = 0;
-    let totalShippingCost = 0;
-
-    orders.forEach((ord) => {
-      const saleVal = parseFloat(ord.grandTotal || ord.totalAmount || 0);
-      totalSales += saleVal;
-      totalPaidFromOrders += parseFloat(ord.paidAmount || 0);
-      totalDue += parseFloat(ord.dueAmount || 0);
-      totalAdvance += parseFloat(ord.advanceAmount || 0);
-      totalOrderShippingIncome += parseFloat(ord.shippingCost || 0);
-
-      const addrText = [
-        ord.shippingAddress?.district,
-        ord.shippingAddress?.city,
-        ord.shippingAddress?.address,
-        ord.shipment?.recipientAddress,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      const isDhaka = addrText.includes("dhaka");
-
-      let maxProductShipping = 0;
-      if (ord.orderItems && ord.orderItems.length > 0) {
-        ord.orderItems.forEach((item) => {
-          const unitCharge = isDhaka
-            ? parseFloat(item.product?.insideDhakaDeliveryCharge ?? 0)
-            : parseFloat(item.product?.outsideDhakaDeliveryCharge ?? 0);
-
-          if (unitCharge > maxProductShipping) {
-            maxProductShipping = unitCharge;
-          }
-
-          // units sent back in a partial delivery were not sold
-          const qty = Math.max(0, parseInt(item.quantity || 1) - parseInt(item.returnedQty || 0));
-          const variantCost = parseFloat(item.productVariant?.costPrice || 0);
-          const prodCost = parseFloat(item.product?.costPrice || 0);
-          const cost = variantCost > 0 ? variantCost : prodCost;
-          const effectiveCost =
-            cost > 0 ? cost : parseFloat(item.unitPrice || 0) * 0.65;
-          totalCogs += effectiveCost * qty;
-        });
-      }
-
-      const orderShipping =
-        parseFloat(ord.shippingCost || 0) > 0
-          ? parseFloat(ord.shippingCost)
-          : maxProductShipping;
-
-      totalShippingCost += orderShipping;
-    });
-
-    const totalCollection = Math.max(
-      parseFloat(paymentAgg._sum?.paymentAmount || 0),
-      totalPaidFromOrders,
-    );
-
-    const recordedExpenses = parseFloat(expenseAgg._sum?.amount || 0);
-    const otherIncome = parseFloat(otherIncomeAgg._sum?.amount || 0);
-    const totalRevenue = totalSales + otherIncome;
-
-    const directRefunds = parseFloat(saleReturnsAgg._sum?.refundAmount || 0);
-    const returnOrdersCount =
-      returnedShipments.length + (saleReturnsAgg._count?.id || 0);
-    const returnParcelsValue = returnedShipments.reduce(
-      (acc, s) => acc + parseFloat(s.order?.grandTotal || s.codAmount || 0),
-      0,
-    );
-    const totalReturnsValue = directRefunds + returnParcelsValue;
-
-    const directProductCost = totalCogs;
-    // Gross Profit = Total Sales - Cost of Goods Sold (COGS) - Shipping Cost
-    const grossProfit = totalSales - directProductCost - totalShippingCost;
-    const grossProfitMargin =
-      totalSales > 0 ? ((grossProfit / totalSales) * 100).toFixed(2) : 0;
-
-    const totalExpenses = recordedExpenses + totalShippingCost;
-    const netProfit = grossProfit + otherIncome - recordedExpenses;
-    const netProfitMargin =
-      totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(2) : 0;
-
+    const courierCost = r2(p.shippingCost.totalShippingCost + p.shippingCost.returnCourierCost);
     return successResponse(res, "Dashboard KPIs retrieved successfully", {
       kpis: {
-        totalSales: parseFloat(totalSales.toFixed(2)),
-        totalCollection: parseFloat(totalCollection.toFixed(2)),
-        otherIncome: parseFloat(otherIncome.toFixed(2)),
-        totalRevenue: parseFloat(totalRevenue.toFixed(2)),
-        shippingCost: parseFloat(totalShippingCost.toFixed(2)),
-        totalExpenses: parseFloat(totalExpenses.toFixed(2)),
-        totalExpense: parseFloat(totalExpenses.toFixed(2)),
-        operatingExpensesOnly: parseFloat(recordedExpenses.toFixed(2)),
-        grossProfit: parseFloat(grossProfit.toFixed(2)),
-        grossProfitMargin: parseFloat(grossProfitMargin),
-        netProfit: parseFloat(netProfit.toFixed(2)),
-        netProfitMargin: parseFloat(netProfitMargin),
-        totalDue: parseFloat(totalDue.toFixed(2)),
-        totalAdvance: parseFloat(totalAdvance.toFixed(2)),
-        cogs: parseFloat(totalCogs.toFixed(2)),
+        totalSales: p.revenue.totalSales,
+        totalCollection: r2(Math.max(p.collections.payments, p.collections.paidFromDeliveredOrders)),
+        otherIncome: p.revenue.otherIncome,
+        returnDeliveryFees: p.revenue.returnDeliveryFees,
+        totalRevenue: p.revenue.totalRevenue,
+        shippingCost: courierCost,
+        courierCharges: courierCost,
+        deliveredCourierCost: p.shippingCost.totalShippingCost,
+        returnCourierCost: p.shippingCost.returnCourierCost,
+        totalExpenses: p.operatingExpenses.total,
+        totalExpense: p.operatingExpenses.total,
+        operatingExpensesOnly: p.operatingExpenses.accountHeadExpenses,
+        adSpend: p.adSpend.booked,
+        grossProfit: p.grossProfit.amount,
+        grossProfitMargin: p.grossProfit.marginPercent,
+        netProfit: p.netProfit.amount,
+        netProfitMargin: p.netProfit.marginPercent,
+        totalDue: p.orders.deliveredDue,
+        totalAdvance: p.orders.advanceOnDelivered,
+        cogs: p.cogs.costOfGoodsSold,
         returns: {
-          count: returnOrdersCount,
-          totalValue: parseFloat(totalReturnsValue.toFixed(2)),
-          directRefunds: parseFloat(directRefunds.toFixed(2)),
+          count: p.returnsAndLosses.returnedParcels,
+          ratio: p.returnsAndLosses.returnRatio,
+          courierCost: p.shippingCost.returnCourierCost,
+          directRefunds: p.returnsAndLosses.directRefunds,
+          totalValue: p.returnsAndLosses.directRefunds,
         },
-        courierCharges: parseFloat(totalShippingCost.toFixed(2)),
-        totalOrders: orders.length,
+        orders: p.orders,
+        totalOrders: p.orders.delivered,
+        cash,
+        // numbers that use a stand-in value because the real one is not known yet
+        estimates: {
+          courierCharges: p.shippingCost.estimatedChargeCount,
+          returnCharges: p.shippingCost.returnChargeEstimated,
+          cogsItems: p.cogs.estimatedItems,
+        },
       },
       recentTransactions,
-      filterApplied: {
-        startDate,
-        endDate,
-        status: status || "all",
-      },
+      filterApplied: { startDate: range.startDate, endDate: range.endDate },
     });
   } catch (error) {
     console.error("getDashboardKPIs error:", error);
-    return errorResponse(
-      res,
-      "Failed to retrieve dashboard KPIs",
-      500,
-      error.message,
-    );
+    return errorResponse(res, "Failed to retrieve dashboard KPIs", 500, error.message);
   }
 };
 
@@ -1252,328 +1259,16 @@ exports.getSalesAndCollectionReport = async (req, res) => {
  */
 exports.getProfitAndLossReport = async (req, res) => {
   try {
-    const { dateFilter, startDate, endDate } = parseDateFilter(req.query);
-
-    const orderWhere = { status: "Delivered" };
-    if (dateFilter) orderWhere.orderDate = dateFilter;
-
-    const incomeWhere = { type: "INCOME" };
-    if (dateFilter) incomeWhere.date = dateFilter;
-
-    const expenseWhere = { type: "EXPENSE" };
-    if (dateFilter) expenseWhere.date = dateFilter;
-
-    const returnWhere = {};
-    if (dateFilter) returnWhere.createdAt = dateFilter;
-
-    // Run all independent queries in parallel
-    const [
-      orders,
-      otherIncomes,
-      expenseTransactions,
-      returnsAgg,
-      contactRecord,
-      returnedParcels,
-    ] = await Promise.all([
-      prisma.onlineOrder.findMany({
-        where: orderWhere,
-        select: {
-          id: true,
-          grandTotal: true,
-          totalAmount: true,
-          discount: true,
-          voucher_promo: true,
-          shippingCost: true,
-          shippingAddress: {
-            select: {
-              district: true,
-              city: true,
-              address: true,
-            },
-          },
-          shipment: {
-            select: {
-              recipientAddress: true,
-              courierCharge: true,
-              metadata: true,
-            },
-          },
-          orderItems: {
-            select: {
-              quantity: true,
-              returnedQty: true,
-              unitPrice: true,
-              product: {
-                select: {
-                  costPrice: true,
-                  price: true,
-                  insideDhakaDeliveryCharge: true,
-                  outsideDhakaDeliveryCharge: true,
-                },
-              },
-              productVariant: {
-                select: {
-                  costPrice: true,
-                  price: true,
-                },
-              },
-            },
-          },
-        },
-      }),
-      prisma.accountTransaction.findMany({
-        where: incomeWhere,
-        select: {
-          amount: true,
-        },
-      }),
-      prisma.accountTransaction.findMany({
-        where: expenseWhere,
-        select: {
-          amount: true,
-          accountHead: {
-            select: {
-              title: true,
-            },
-          },
-        },
-      }),
-      prisma.saleReturn.aggregate({
-        where: returnWhere,
-        _sum: { refundAmount: true },
-        _count: { id: true },
-      }),
-      prisma.contactUs.findFirst({
-        select: {
-          address: true,
-          phone_number: true,
-          telephone: true,
-          primary_email: true,
-        },
-      }),
-      // Parcels the courier took out and brought back: the merchant pays the
-      // courier for them, and some customers paid the delivery fee.
-      prisma.shipment.findMany({
-        where: {
-          order: {
-            status: { in: ["Returned", "Cancelled"] },
-            ...(dateFilter ? { orderDate: dateFilter } : {}),
-          },
-        },
-        select: {
-          courierCharge: true,
-          metadata: true,
-          order: { select: { shippingCost: true } },
-        },
-      }),
-    ]);
-
-    const settlementOf = (shipment) =>
-      shipment && shipment.metadata && typeof shipment.metadata === "object"
-        ? shipment.metadata.settlement || null
-        : null;
-
-    // Returned parcels
-    let paidReturnCount = 0;
-    let unpaidReturnCount = 0;
-    let returnFeeCollected = 0;
-    let returnCourierCost = 0;
-    returnedParcels.forEach((sh) => {
-      const st = settlementOf(sh);
-      const charge = parseFloat(sh.courierCharge || 0);
-      returnCourierCost += charge > 0 ? charge : parseFloat(sh.order?.shippingCost || 0);
-      if (st && st.outcome === "PAID_RETURN") {
-        paidReturnCount += 1;
-        returnFeeCollected += parseFloat(st.collectedAmount || 0);
-      } else {
-        unpaidReturnCount += 1;
-      }
+    const range = parseDateFilter(req.query);
+    const [p, companyInfo] = await Promise.all([computeProfitAndLoss(range), companyInfoOf()]);
+    return successResponse(res, "Profit and loss report generated successfully", {
+      period: { startDate: range.startDate, endDate: range.endDate, startDay: range.startDay, endDay: range.endDay },
+      companyInfo,
+      ...p,
     });
-    let partialShortfall = 0;
-    let actualCourierChargeCount = 0;
-
-    let totalSales = 0;
-    let grossProductSales = 0;
-    let totalDiscounts = 0;
-    let totalShippingCollected = 0;
-    let totalCOGS = 0;
-    let totalShippingCost = 0;
-
-    orders.forEach((o) => {
-      let saleAmt = parseFloat(o.grandTotal || o.totalAmount || 0);
-      // Courier collected less than the bill (partial delivery): count real cash
-      const st = settlementOf(o.shipment);
-      if (
-        st &&
-        ["PARTIAL", "DELIVERED"].includes(st.outcome) &&
-        st.collectedAmount !== null &&
-        st.collectedAmount !== undefined &&
-        parseFloat(st.collectedAmount) < saleAmt
-      ) {
-        partialShortfall += saleAmt - parseFloat(st.collectedAmount);
-        saleAmt = parseFloat(st.collectedAmount);
-      }
-      totalSales += saleAmt;
-      const productAmt = parseFloat(o.totalAmount || 0);
-      const discountAmt =
-        parseFloat(o.discount || 0) + parseFloat(o.voucher_promo || 0);
-      const shipAmt = parseFloat(o.shippingCost || 0);
-
-      grossProductSales += productAmt;
-      totalDiscounts += discountAmt;
-      totalShippingCollected += shipAmt;
-
-      const addrText = [
-        o.shippingAddress?.district,
-        o.shippingAddress?.city,
-        o.shippingAddress?.address,
-        o.shipment?.recipientAddress,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      const isDhaka = addrText.includes("dhaka");
-
-      let maxProductShipping = 0;
-      if (o.orderItems && o.orderItems.length > 0) {
-        o.orderItems.forEach((item) => {
-          const unitCharge = isDhaka
-            ? parseFloat(item.product?.insideDhakaDeliveryCharge ?? 0)
-            : parseFloat(item.product?.outsideDhakaDeliveryCharge ?? 0);
-
-          if (unitCharge > maxProductShipping) {
-            maxProductShipping = unitCharge;
-          }
-
-          // units sent back in a partial delivery were not sold
-          const qty = Math.max(0, parseInt(item.quantity || 1) - parseInt(item.returnedQty || 0));
-          const variantCost = parseFloat(item.productVariant?.costPrice || 0);
-          const prodCost = parseFloat(item.product?.costPrice || 0);
-          const cost = variantCost > 0 ? variantCost : prodCost;
-          const effectiveCost =
-            cost > 0 ? cost : parseFloat(item.unitPrice || 0) * 0.65;
-          totalCOGS += effectiveCost * qty;
-        });
-      }
-
-      // Real courier bill when the courier reported it, otherwise an estimate
-      const actualCharge = parseFloat(o.shipment?.courierCharge || 0);
-      if (actualCharge > 0) actualCourierChargeCount += 1;
-      const orderShipping =
-        actualCharge > 0
-          ? actualCharge
-          : parseFloat(o.shippingCost || 0) > 0
-            ? parseFloat(o.shippingCost)
-            : maxProductShipping;
-
-      totalShippingCost += orderShipping;
-    });
-
-    const netProductSales = grossProductSales - totalDiscounts;
-    const otherIncomeTotal = otherIncomes.reduce(
-      (acc, t) => acc + parseFloat(t.amount || 0),
-      0,
-    );
-    const totalRevenue = totalSales + returnFeeCollected + otherIncomeTotal;
-    const grossProfit =
-      totalSales + returnFeeCollected - totalCOGS - totalShippingCost - returnCourierCost;
-    const grossBase = totalSales + returnFeeCollected;
-    const grossMarginPercent =
-      grossBase > 0 ? ((grossProfit / grossBase) * 100).toFixed(2) : 0;
-
-    const expensesByHead = {};
-    let totalRecordedExpenses = 0;
-    expenseTransactions.forEach((t) => {
-      const headName = t.accountHead?.title || "General Expenses";
-      const amt = parseFloat(t.amount || 0);
-      expensesByHead[headName] = (expensesByHead[headName] || 0) + amt;
-      totalRecordedExpenses += amt;
-    });
-
-    // Courier costs are shown under Cost of Sales, not repeated here
-    const totalExpenses = totalRecordedExpenses + totalShippingCost + returnCourierCost;
-    const totalRefunds = parseFloat(returnsAgg._sum?.refundAmount || 0);
-
-    const netProfit = grossProfit + otherIncomeTotal - totalRecordedExpenses;
-    const netMarginPercent =
-      totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(2) : 0;
-
-    const storeRecord = await prisma.storeSetting
-      .findFirst({ select: { siteTitle: true } })
-      .catch(() => null);
-    const companyInfo = {
-      name: storeRecord?.siteTitle || "Glow Korean Beauty",
-      address: contactRecord?.address || "Dhaka, Bangladesh",
-      phone:
-        contactRecord?.phone_number ||
-        contactRecord?.telephone ||
-        "+8801700000000",
-      email: contactRecord?.primary_email || "support@glowkoreanbeautybd.com",
-    };
-
-    return successResponse(
-      res,
-      "Profit and loss report generated successfully",
-      {
-        period: { startDate, endDate },
-        companyInfo,
-        revenue: {
-          totalSales: parseFloat(totalSales.toFixed(2)),
-          grossProductSales: parseFloat(grossProductSales.toFixed(2)),
-          discountsAndPromos: parseFloat(totalDiscounts.toFixed(2)),
-          netProductSales: parseFloat(netProductSales.toFixed(2)),
-          shippingIncome: parseFloat(totalShippingCollected.toFixed(2)),
-          returnDeliveryFees: parseFloat(returnFeeCollected.toFixed(2)),
-          partialDeliveryShortfall: parseFloat(partialShortfall.toFixed(2)),
-          otherIncome: parseFloat(otherIncomeTotal.toFixed(2)),
-          totalRevenue: parseFloat(totalRevenue.toFixed(2)),
-        },
-        shippingCost: {
-          totalShippingCost: parseFloat(totalShippingCost.toFixed(2)),
-          orderCount: orders.length,
-          actualChargeCount: actualCourierChargeCount,
-          returnCourierCost: parseFloat(returnCourierCost.toFixed(2)),
-        },
-        cogs: {
-          costOfGoodsSold: parseFloat(totalCOGS.toFixed(2)),
-          itemsSoldOrderCount: orders.length,
-        },
-        grossProfit: {
-          amount: parseFloat(grossProfit.toFixed(2)),
-          marginPercent: parseFloat(grossMarginPercent),
-        },
-        operatingExpenses: {
-          breakdown: Object.entries(expensesByHead).map(([head, amount]) => ({
-            head,
-            amount: parseFloat(amount.toFixed(2)),
-          })),
-          accountHeadExpenses: parseFloat(totalRecordedExpenses.toFixed(2)),
-          shippingCost: parseFloat(totalShippingCost.toFixed(2)),
-          returnCourierCost: parseFloat(returnCourierCost.toFixed(2)),
-          total: parseFloat(totalExpenses.toFixed(2)),
-        },
-        returnsAndLosses: {
-          directRefunds: parseFloat(totalRefunds.toFixed(2)),
-          returnCount: returnsAgg._count.id || 0,
-          paidReturnCount,
-          unpaidReturnCount,
-          returnDeliveryFees: parseFloat(returnFeeCollected.toFixed(2)),
-          returnCourierCost: parseFloat(returnCourierCost.toFixed(2)),
-        },
-        netProfit: {
-          amount: parseFloat(netProfit.toFixed(2)),
-          marginPercent: parseFloat(netMarginPercent),
-        },
-      },
-    );
   } catch (error) {
     console.error("getProfitAndLossReport error:", error);
-    return errorResponse(
-      res,
-      "Failed to generate profit and loss report",
-      500,
-      error.message,
-    );
+    return errorResponse(res, "Failed to generate profit and loss report", 500, error.message);
   }
 };
 

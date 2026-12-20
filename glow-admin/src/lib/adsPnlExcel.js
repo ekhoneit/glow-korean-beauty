@@ -15,6 +15,7 @@ const GROUPS = {
     ads: { label: "AD SPEND", fill: "FFFFEDD5", font: "FF9A3412" },
     cost: { label: "COST", fill: "FFEDE9FE", font: "FF5B21B6" },
     revenue: { label: "REVENUE", fill: "FFE0F2FE", font: "FF075985" },
+    outcome: { label: "COURIER RESULT", fill: "FFFFE4E6", font: "FF9F1239" },
     profit: { label: "PROFIT", fill: "FFD1FAE5", font: "FF065F46" },
 };
 const PLATFORM_COLORS = { Facebook: "FF2563EB", Instagram: "FFDB2777", TikTok: "FF0F172A", Google: "FFF59E0B", YouTube: "FFDC2626", Other: "FF94A3B8" };
@@ -95,11 +96,16 @@ const PRODUCT_COLS = [
     { key: "totalCost", header: "Total Cost", width: 14, fmt: TK, group: "cost" },
     { key: "sales", header: "Sales", width: 14, fmt: TK, group: "revenue" },
     { key: "deliveryProfit", header: "Delivery Profit", width: 14, fmt: TK, group: "revenue" },
-    { key: "profit", header: "Profit / Loss", width: 14, fmt: TK, group: "profit", signed: true },
-    { key: "returnLoss", header: "Return Courier", width: 14, fmt: TK, group: "profit" },
-    { key: "profitAfterCancel", header: "With Cancel", width: 14, fmt: TK, group: "profit", signed: true },
-    { key: "perOrderProfit", header: "Per Order", width: 12, fmt: TK2, group: "profit", signed: true },
-    { key: "perOrderProfitAfterCancel", header: "Per Order (Cancel)", width: 15, fmt: TK2, group: "profit", signed: true },
+    { key: "delivered", header: "Delivered", width: 11, fmt: INT, group: "outcome" },
+    { key: "returned", header: "Returned", width: 11, fmt: INT, group: "outcome" },
+    { key: "open", header: "Not Finished", width: 11, fmt: INT, group: "outcome" },
+    { key: "returnRate", header: "Return % (these orders)", width: 13, fmt: PCT, pct: true, group: "outcome" },
+    { key: "returnRatioUsed", header: "Return % (product, 90 days)", width: 14, fmt: PCT, pct: true, group: "outcome" },
+    { key: "returnLoss", header: "Return Courier", width: 14, fmt: TK, group: "outcome" },
+    { key: "profit", header: "If All Delivered", width: 14, fmt: TK, group: "profit", signed: true },
+    { key: "realizedProfit", header: "Realized So Far", width: 14, fmt: TK, group: "profit", signed: true },
+    { key: "expectedProfit", header: "Expected Profit", width: 14, fmt: TK, group: "profit", signed: true },
+    { key: "perOrderProfitAfterCancel", header: "Expected / Order", width: 13, fmt: TK2, group: "profit", signed: true },
 ];
 
 function groupedHeader(ws, row, cols) {
@@ -142,13 +148,13 @@ function dataRow(ws, rowNo, cols, rec, { zebra, total }) {
     cols.forEach((col, i) => {
         const cell = row.getCell(i + 1);
         let v = col.key === "name" ? rec.name : n(rec[col.key]);
-        if (col.pct && v !== null) v = rec.leads ? v / 100 : null; // no leads → no rate
+        if (col.pct && v !== null) v = col.key === "confirmRate" && !rec.leads ? null : v / 100; // no leads → no rate
         const idle = !total && !rec.leads && !n(rec.usd);
         cell.value = v;
         if (col.fmt) cell.numFmt = col.fmt;
         cell.font = {
             size: 10,
-            bold: total || col.key === "profitAfterCancel",
+            bold: total || col.key === "expectedProfit",
             color: { argb: idle ? "FFB0B5BD" : col.signed && v !== null ? signColor(v) : INK },
         };
         cell.alignment = { vertical: "middle", horizontal: i === 0 ? "left" : "right", indent: i === 0 ? 1 : 0, wrapText: i === 0 };
@@ -186,16 +192,16 @@ function noteBlock(ws, startRow, lastCol, lines) {
     });
 }
 
-export async function downloadAdsPnlExcel({ storeName = "Glow Korean Beauty", pnl, cancelRatio = 0, rangeText = "" }) {
+export async function downloadAdsPnlExcel({ storeName = "Glow Korean Beauty", pnl, rangeText = "" }) {
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     wb.creator = `${storeName} Admin`;
     wb.created = new Date();
     const t = pnl.totals || {};
-    const products = pnl.products || [];
+    const products = (pnl.products || []).map((p) => ({ ...p, returnRatioUsed: p.returnRatio?.used ?? null }));
     const generated = new Date().toLocaleString("en-GB", { timeZone: "Asia/Dhaka", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
     const period = rangeText || `${fmtDate(pnl.range.start)} – ${fmtDate(pnl.range.end)}`;
-    const sub = `Period: ${period}   ·   Cancel / return ratio: ${cancelRatio}%   ·   Generated: ${generated}`;
+    const sub = `Period: ${period}   ·   Store return ratio (last 90 days): ${pnl.storeReturnRatio ?? 0}%   ·   Generated: ${generated}`;
 
     // ---------------------------------------------------------------- 1. summary + products
     const cols = PRODUCT_COLS;
@@ -215,8 +221,9 @@ export async function downloadAdsPnlExcel({ storeName = "Glow Korean Beauty", pn
         [2, 4, "Leads → Confirmed", `${t.leads || 0} → ${t.confirmed || 0}`, null, `${t.confirmRate || 0}% confirm rate`],
         [5, 8, "Cost per confirmed order", n(t.perConfirmUsd), USD, `Per lead ${t.perLeadUsd != null ? `$${Number(t.perLeadUsd).toFixed(2)}` : "—"}`],
         [9, 11, "Sales (confirmed)", n(t.sales), TK, t.roas != null ? `${Number(t.roas).toFixed(2)}x return on ad spend` : ""],
-        [12, 14, "Profit", n(t.profit), TK, `Per order ৳${t.perOrderProfit != null ? Number(t.perOrderProfit).toFixed(2) : "—"}`, signColor(t.profit)],
-        [15, 17, cancelRatio ? `Profit · ${cancelRatio}% cancel` : "Profit (no cancel ratio)", n(t.profitAfterCancel), TK, cancelRatio ? `Return courier ৳${Math.round(t.returnLoss || 0).toLocaleString("en-US")}` : "No cancel / return ratio applied", signColor(t.profitAfterCancel)],
+        [12, 15, "Delivered / Returned", `${t.delivered || 0} / ${t.returned || 0}`, null, `Return ${t.returnRate != null ? `${t.returnRate}%` : "—"} · ${t.open || 0} not finished yet`],
+        [16, 18, "Realized so far", n(t.realizedProfit), TK, "Delivered − returned − lost − ad cost", signColor(t.realizedProfit)],
+        [19, 22, "Expected profit", n(t.expectedProfit), TK, `Open orders at each product's return ratio${t.returnRateUsed != null ? ` (avg ${t.returnRateUsed}%)` : ""}`, signColor(t.expectedProfit)],
     ];
     cards.forEach(([c1, c2, label, value, fmt, subText, color]) => card(ws, 5, c1, c2, label, value, fmt, subText, color));
     ws.getRow(5).height = 16;
@@ -235,8 +242,11 @@ export async function downloadAdsPnlExcel({ storeName = "Glow Korean Beauty", pn
         "Ad cost: dollars × the dollar rate of each entry; weekly and monthly entries are spread evenly over their days.  Per lead / per confirm are in US dollars.",
         "Product cost: units × landed cost price from Inventory (purchase price incl. carriage).  Sales: product price of confirmed orders after discount.",
         "Delivery profit: delivery charge the customer pays − what the courier billed (parcels the courier has reported).",
-        "Profit = sales + delivery profit − ad cost − product cost.",
-        "With cancel = (sales + delivery profit − product cost) × (100 − cancel ratio)% − return courier charges − ad cost. Returned parcels bring no sale, the product goes back to stock, the ad money is spent.",
+        "Ad cost: daily spend of the Meta / Google campaigns linked to the product (a campaign on several products is split equally), plus manual entries for other platforms.",
+        "If all delivered = sales + delivery profit − ad cost − product cost.",
+        "Realized so far: delivered orders (sale kept + delivery charge − courier charge − product cost), returned orders (− courier charge + paid-return fee), lost parcels (− product cost − courier charge), minus all ad cost.",
+        "Expected profit = realized + each order not finished yet × (1 − product's return ratio) × its margin − return ratio × courier charge. Return ratio = returned ÷ finished parcels of the product (all orders, ads and website) in the last 90 days; under 5 parcels uses the store's ratio.",
+        "A courier charge not billed yet uses the store's average known courier charge.",
     ]);
 
     // ---------------------------------------------------------------- 2. daily
@@ -249,8 +259,10 @@ export async function downloadAdsPnlExcel({ storeName = "Glow Korean Beauty", pn
         { key: "confirmRate", header: "Confirm %", width: 11, fmt: PCT, pct: true, group: "leads" },
         { key: "sales", header: "Sales", width: 14, fmt: TK, group: "revenue" },
         { key: "productCost", header: "Product Cost", width: 14, fmt: TK, group: "cost" },
-        { key: "profit", header: "Profit / Loss", width: 14, fmt: TK, group: "profit", signed: true },
-        { key: "profitAfterCancel", header: "With Cancel", width: 14, fmt: TK, group: "profit", signed: true },
+        { key: "delivered", header: "Delivered", width: 11, fmt: INT, group: "outcome" },
+        { key: "returned", header: "Returned", width: 11, fmt: INT, group: "outcome" },
+        { key: "realizedProfit", header: "Realized", width: 14, fmt: TK, group: "profit", signed: true },
+        { key: "expectedProfit", header: "Expected Profit", width: 14, fmt: TK, group: "profit", signed: true },
     ];
     const ds = wb.addWorksheet("Daily", {
         views: [{ state: "frozen", ySplit: 5, showGridLines: false }],

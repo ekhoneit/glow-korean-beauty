@@ -39,33 +39,31 @@ export default function AccountingKPICard({
         neutral: "text-gray-600 bg-gray-100 border border-gray-200",
     };
 
-    return (
-        <div className="bg-white p-5 rounded-lg shadow-sm border border-gray-200 flex items-center justify-between gap-4 hover:shadow-md transition-shadow">
-            <div className="flex items-center gap-4 min-w-0">
-                {Icon && (
-                    <div className={`p-3 rounded-lg shrink-0 ${iconStyle}`}>
-                        <Icon size={24} />
-                    </div>
-                )}
-                <div className="min-w-0">
-                    <div className="flex items-baseline gap-1">
-                        {prefix && <span className="text-base font-bold text-gray-500">{prefix}</span>}
-                        <h3 className="text-2xl font-bold text-slate-900 truncate">{formattedAmount}</h3>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">{title}</p>
-                    {subtitle && <p className="text-[11px] text-gray-400 mt-0.5 truncate">{subtitle}</p>}
-                </div>
-            </div>
+    const negative = typeof amount === "number" && amount < 0;
 
-            {badge && (
-                <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
-                        badgeStyles[badgeType] || badgeStyles.neutral
-                    }`}
-                >
-                    {badge}
-                </span>
-            )}
+    // icon, title and badge on top; the amount gets the full card width so it is never cut short
+    return (
+        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow flex flex-col gap-2 min-w-0">
+            <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    {Icon && (
+                        <div className={`p-2 rounded-lg shrink-0 ${iconStyle}`}>
+                            <Icon size={18} />
+                        </div>
+                    )}
+                    <p className="text-xs font-semibold text-slate-600 leading-tight">{title}</p>
+                </div>
+                {badge && (
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold text-right leading-tight max-w-[50%] ${badgeStyles[badgeType] || badgeStyles.neutral}`}>
+                        {badge}
+                    </span>
+                )}
+            </div>
+            <div className="flex items-baseline gap-1 flex-wrap">
+                {prefix && <span className={`text-sm font-bold ${negative ? "text-rose-400" : "text-gray-500"}`}>{prefix}</span>}
+                <h3 className={`text-xl 2xl:text-2xl font-bold tabular-nums leading-tight break-all ${negative ? "text-rose-600" : "text-slate-900"}`}>{formattedAmount}</h3>
+            </div>
+            {subtitle && <p className="text-[11px] text-gray-500 leading-snug">{subtitle}</p>}
         </div>
     );
 }

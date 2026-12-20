@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { buildPnlStatement, dayDisplay } from "./pnlStatement";
 
 /**
  * Format a number as currency string for PDF (using "Tk. " for standard font compatibility)
@@ -12,20 +13,6 @@ function formatCurrency(amount) {
     maximumFractionDigits: 2,
   });
   return isNeg ? `(Tk. ${absVal})` : `Tk. ${absVal}`;
-}
-
-function formatDateDisplay(dateStr) {
-  if (!dateStr) return "N/A";
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return String(dateStr);
-    const day = String(d.getDate()).padStart(2, "0");
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const year = d.getFullYear();
-    return `${day}.${month}.${year}`;
-  } catch {
-    return String(dateStr);
-  }
 }
 
 export function generatePnLPDF({
@@ -122,15 +109,14 @@ export function generatePnLPDF({
   doc.text(title, boxX + boxW, boxY - 1.5, { align: "right" });
 
   // Table rows for metadata
-  const todayStr = formatDateDisplay(new Date());
-  const startStr =
-    formatDateDisplay(pnlData?.period?.startDate || filter?.startDate) ||
-    "Beginning";
-  const endStr =
-    formatDateDisplay(pnlData?.period?.endDate || filter?.endDate) || "Present";
+  
+  // Bangladesh calendar days, never the browser's own time zone
+  const todayBd = dayDisplay(new Date(Date.now() + 6 * 3600 * 1000).toISOString());
+  const startStr = dayDisplay(pnlData?.period?.startDay) || "Beginning";
+  const endStr = dayDisplay(pnlData?.period?.endDay) || todayBd;
 
   const metaRows = [
-    ["DATE PREPARED", todayStr],
+    ["DATE PREPARED", todayBd],
     [isYearly ? "START YEAR" : "START DATE", startStr],
     [isYearly ? "END YEAR" : "END DATE", endStr],
   ];
@@ -164,227 +150,55 @@ export function generatePnLPDF({
   doc.setLineWidth(0.4);
   doc.line(mx, afterHeaderY, pw - mx, afterHeaderY);
 
-  // 3. Body Data
-  const revenue = pnlData?.revenue || {};
-  const grossProfit = pnlData?.grossProfit || {};
-  const expenses = pnlData?.operatingExpenses || {};
-  const returns = pnlData?.returnsAndLosses || {};
-  const netProfit = pnlData?.netProfit || {};
-  const shippingCostVal = pnlData?.shippingCost?.totalShippingCost || 0;
-
-  const totalRev = parseFloat(revenue.totalRevenue || 0);
-
-  const calcPercent = (val) => {
-    if (!totalRev || totalRev === 0) return "0.0%";
-    const p = ((parseFloat(val || 0) / totalRev) * 100).toFixed(1);
-    return `${p}%`;
-  };
+  // 3. Body: the same lines as the page (lib/pnlStatement.js)
+  const st = buildPnlStatement(pnlData || {});
+  const totalRev = st.totalRevenue;
+  const calcPercent = (val) => (totalRev ? `${((Math.abs(parseFloat(val || 0)) / totalRev) * 100).toFixed(1)}%` : "");
+  const HEAD = { fontStyle: "bold", fillColor: [240, 240, 242], textColor: [20, 20, 20] };
+  const label = (r) => (r.note ? `${r.label}${r.auto ? "  [AUTO]" : ""}\n${r.note}` : `${r.label}${r.auto ? "  [AUTO]" : ""}`);
+  const rowStyle = (r) =>
+    r.kind === "grand" ? { fontStyle: "bold", textColor: [180, 83, 9], fillColor: [255, 251, 235] }
+      : r.kind === "total" ? { fontStyle: "bold", textColor: [15, 23, 42], fillColor: [248, 248, 250] }
+        : r.kind === "subtotal" ? { fontStyle: "bold", textColor: [15, 23, 42] }
+          : r.empty ? { fontStyle: "italic", textColor: [150, 150, 150] } : {};
+  const space = () => tableBody.push([{ content: "", colSpan: 3, styles: { cellPadding: 1, minCellHeight: 2 } }]);
 
   const tableBody = [];
-
-  // --- REVENUE SECTION ---
-  tableBody.push([
-    {
-      content: "REVENUE",
-      colSpan: 2,
-      styles: {
-        fontStyle: "bold",
-        fillColor: [240, 240, 242],
-        textColor: [20, 20, 20],
-      },
-    },
-    {
-      content: "% REV",
-      styles: {
-        fontStyle: "bold",
-        fillColor: [240, 240, 242],
-        textColor: [80, 80, 80],
-        halign: "right",
-      },
-    },
-  ]);
-  tableBody.push([
-    "Gross Sales (Delivered Orders)",
-    formatCurrency(revenue.totalSales || 0),
-    calcPercent(revenue.totalSales),
-  ]);
-  if (returns.directRefunds > 0) {
-    tableBody.push([
-      "- Less Sales Returns and Allowances",
-      `(${formatCurrency(returns.directRefunds)})`,
-      calcPercent(returns.directRefunds),
-    ]);
-  }
-  if (revenue.otherIncome > 0) {
-    tableBody.push([
-      "Other Operating Income (Account Heads)",
-      formatCurrency(revenue.otherIncome || 0),
-      calcPercent(revenue.otherIncome),
-    ]);
-  }
-  tableBody.push([
-    {
-      content: "NET SALES / TOTAL REVENUE",
-      styles: { fontStyle: "bold", textColor: [15, 23, 42] },
-    },
-    {
-      content: formatCurrency(revenue.totalRevenue || 0),
-      styles: { fontStyle: "bold", textColor: [15, 23, 42] },
-    },
-    {
-      content: "100.0%",
-      styles: { fontStyle: "bold", textColor: [15, 23, 42] },
-    },
-  ]);
-
-  // Space row
-  tableBody.push([
-    { content: "", colSpan: 3, styles: { cellPadding: 1, minCellHeight: 2 } },
-  ]);
-
-  // --- COST OF SALES SECTION ---
-  tableBody.push([
-    {
-      content: "COST OF SALES",
-      colSpan: 2,
-      styles: {
-        fontStyle: "bold",
-        fillColor: [240, 240, 242],
-        textColor: [20, 20, 20],
-      },
-    },
-    { content: "", styles: { fillColor: [240, 240, 242] } },
-  ]);
-  const cogsVal = parseFloat(pnlData?.cogs?.costOfGoodsSold || 0);
-  if (cogsVal > 0) {
-    tableBody.push([
-      "- Cost of Goods Sold (COGS / Product Buying Cost)",
-      formatCurrency(cogsVal),
-      calcPercent(cogsVal),
-    ]);
-  }
-  tableBody.push([
-    "- Dedicated Shipping Cost (Order Delivery Charges)",
-    formatCurrency(shippingCostVal),
-    calcPercent(shippingCostVal),
-  ]);
-  tableBody.push([
-    {
-      content: "TOTAL DIRECT COST (COGS + SHIPPING)",
-      styles: { fontStyle: "bold", textColor: [15, 23, 42] },
-    },
-    {
-      content: formatCurrency(cogsVal + shippingCostVal),
-      styles: { fontStyle: "bold", textColor: [15, 23, 42] },
-    },
-    {
-      content: calcPercent(cogsVal + shippingCostVal),
-      styles: { fontStyle: "bold", textColor: [15, 23, 42] },
-    },
-  ]);
-  tableBody.push([
-    {
-      content: `GROSS PROFIT (LOSS)  [Margin: ${grossProfit.marginPercent || 0}%]`,
-      styles: { fontStyle: "bold", textColor: [180, 83, 9] },
-    },
-    {
-      content: formatCurrency(grossProfit.amount || 0),
-      styles: { fontStyle: "bold", textColor: [180, 83, 9] },
-    },
-    {
-      content: calcPercent(grossProfit.amount),
-      styles: { fontStyle: "bold", textColor: [180, 83, 9] },
-    },
-  ]);
-
-  // Space row
-  tableBody.push([
-    { content: "", colSpan: 3, styles: { cellPadding: 1, minCellHeight: 2 } },
-  ]);
-
-  // --- OPERATING EXPENSES SECTION ---
-  tableBody.push([
-    {
-      content: "OPERATING EXPENSES",
-      colSpan: 2,
-      styles: {
-        fontStyle: "bold",
-        fillColor: [240, 240, 242],
-        textColor: [20, 20, 20],
-      },
-    },
-    { content: "", styles: { fillColor: [240, 240, 242] } },
-  ]);
-
-  const breakdown = expenses.breakdown || [];
-  if (breakdown.length > 0) {
-    breakdown.forEach((exp) => {
+  st.sections.forEach((sec) => {
+    tableBody.push([{ content: sec.title.toUpperCase(), colSpan: 2, styles: HEAD }, { content: "% REV", styles: { ...HEAD, textColor: [80, 80, 80], halign: "right" } }]);
+    sec.rows.forEach((r) => {
+      const style = rowStyle(r);
       tableBody.push([
-        `- ${exp.head}`,
-        formatCurrency(exp.amount),
-        calcPercent(exp.amount),
+        { content: label(r), styles: style },
+        { content: r.empty ? "-" : formatCurrency(r.amount), styles: style },
+        { content: r.empty ? "" : calcPercent(r.amount), styles: style },
       ]);
     });
-  } else {
-    tableBody.push([
-      "- General Operating Expenses",
-      formatCurrency(expenses.accountHeadExpenses || 0),
-      calcPercent(expenses.accountHeadExpenses),
-    ]);
-  }
+    space();
+  });
 
-  tableBody.push([
-    {
-      content: "TOTAL OPERATING EXPENSES",
-      styles: { fontStyle: "bold", textColor: [15, 23, 42] },
-    },
-    {
-      content: formatCurrency(expenses.total || 0),
-      styles: { fontStyle: "bold", textColor: [15, 23, 42] },
-    },
-    {
-      content: calcPercent(expenses.total),
-      styles: { fontStyle: "bold", textColor: [15, 23, 42] },
-    },
-  ]);
-
-  // Space row
-  tableBody.push([
-    { content: "", colSpan: 3, styles: { cellPadding: 1, minCellHeight: 2 } },
-  ]);
-
-  // --- NET PROFIT (LOSS) FINAL SUMMARY ---
-  const netProfitAmt = parseFloat(netProfit.amount || 0);
+  const netProfitAmt = st.net.amount;
   const isProfitable = netProfitAmt >= 0;
+  const netStyle = { fontStyle: "bold", fontSize: 9.5, fillColor: isProfitable ? [240, 253, 244] : [254, 242, 242], textColor: isProfitable ? [22, 101, 52] : [153, 27, 27] };
   tableBody.push([
-    {
-      content: `NET PROFIT (LOSS)  [Net Margin: ${netProfit.marginPercent || 0}%]`,
-      styles: {
-        fontStyle: "bold",
-        fontSize: 9.5,
-        fillColor: isProfitable ? [240, 253, 244] : [254, 242, 242],
-        textColor: isProfitable ? [22, 101, 52] : [153, 27, 27],
-      },
-    },
-    {
-      content: formatCurrency(netProfitAmt),
-      styles: {
-        fontStyle: "bold",
-        fontSize: 9.5,
-        fillColor: isProfitable ? [240, 253, 244] : [254, 242, 242],
-        textColor: isProfitable ? [22, 101, 52] : [153, 27, 27],
-      },
-    },
-    {
-      content: calcPercent(netProfitAmt),
-      styles: {
-        fontStyle: "bold",
-        fontSize: 9.5,
-        fillColor: isProfitable ? [240, 253, 244] : [254, 242, 242],
-        textColor: isProfitable ? [22, 101, 52] : [153, 27, 27],
-      },
-    },
+    { content: `${st.net.label.toUpperCase()}\n${st.net.note}`, styles: netStyle },
+    { content: formatCurrency(netProfitAmt), styles: netStyle },
+    { content: calcPercent(netProfitAmt), styles: netStyle },
   ]);
+  space();
+
+  st.info.forEach((sec) => {
+    tableBody.push([{ content: sec.title.toUpperCase(), colSpan: 3, styles: { ...HEAD, fillColor: [248, 248, 250], textColor: [90, 90, 90] } }]);
+    sec.rows.forEach((r) => {
+      const style = rowStyle(r);
+      tableBody.push([
+        { content: label(r), styles: style },
+        { content: r.value !== undefined ? String(r.value) : formatCurrency(r.amount), styles: style },
+        { content: "", styles: style },
+      ]);
+    });
+    space();
+  });
 
   autoTable(doc, {
     body: tableBody,

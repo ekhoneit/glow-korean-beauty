@@ -227,6 +227,7 @@ model Product {
   heroSliders       HeroSlider[]
 
   adSpends                   AdSpend[]
+  adCampaignLinks            AdCampaignLink[]
 
   @@index([productName])
   @@index([sku])
@@ -1400,6 +1401,9 @@ model StoreSetting {
   insideDhakaDeliveryCharge   Decimal  @default(80) @db.Decimal(10, 2)
   outsideDhakaDeliveryCharge  Decimal  @default(150) @db.Decimal(10, 2)
 
+  // taka for 1 US dollar: turns Meta / Google ad spend into taka (Ads P&L and accounting)
+  adUsdRate                   Decimal  @default(130) @db.Decimal(10, 2)
+
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -1871,4 +1875,62 @@ model AdSpend {
   @@index([startDate, endDate])
   @@index([createdByAuthId])
   @@map("AdSpends")
+}
+
+// Which Meta / Google campaigns advertise which product (Marketing -> Ad Spend).
+// The campaign's daily spend is pulled from Meta / Google and given to the product;
+// a campaign linked to more than one product on a day is split evenly between them.
+// fromDate / toDate (Bangladesh days, optional) limit the link to part of the campaign's life.
+model AdCampaignLink {
+  id              Int       @id @default(autoincrement())
+  productId       Int
+  product         Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  platform        String // META | GOOGLE
+  campaignId      String
+  campaignName    String
+  fromDate        DateTime? @db.Date
+  toDate          DateTime? @db.Date
+  createdBy       String
+  createdByAuthId String?
+  updatedBy       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([productId, platform, campaignId])
+  @@index([platform, campaignId])
+  @@map("AdCampaignLinks")
+}
+
+// Spend per campaign per day as Meta / Google report it, kept so reports and accounting
+// do not depend on the ad platforms being reachable. campaignId "__account__" = the whole
+// ad account that day (every campaign, deleted ones included).
+model AdCampaignSpend {
+  id           Int      @id @default(autoincrement())
+  platform     String // META | GOOGLE
+  campaignId   String
+  campaignName String   @default("")
+  date         DateTime @db.Date
+  spend        Decimal  @db.Decimal(14, 2) // in the ad account's currency
+  currency     String   @default("USD")
+  usdRate      Decimal  @db.Decimal(10, 2)
+  usdAmount    Decimal  @db.Decimal(14, 2)
+  bdtAmount    Decimal  @db.Decimal(14, 2)
+  syncedAt     DateTime @default(now())
+
+  @@unique([platform, campaignId, date])
+  @@index([date])
+  @@index([platform, date])
+  @@map("AdCampaignSpends")
+}
+
+// The days already read from each ad platform, so a report only asks for what is missing.
+model AdSyncState {
+  platform    String   @id // META | GOOGLE
+  syncedFrom  DateTime @db.Date
+  syncedUntil DateTime @db.Date
+  syncedAt    DateTime @default(now())
+  lastError   String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("AdSyncStates")
 }

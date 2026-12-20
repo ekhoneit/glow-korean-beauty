@@ -95,7 +95,7 @@ function ConfirmationsView() {
     const router = useRouter();
     const params = useSearchParams();
     const productId = params.get("productId") || "";
-    const fallback = initialRange("last_7");
+    const fallback = initialRange("yesterday");
     const range = { ...fallback, start: params.get("start") || fallback.start, end: params.get("end") || fallback.end, preset: params.get("start") ? "custom" : fallback.preset };
     const go = (next) => router.replace(`/marketing/pnl/confirmations${query({ productId, start: range.start, end: range.end, ...next })}`);
     const setRange = (r) => go({ start: r.start, end: r.end });

@@ -280,4 +280,21 @@ const getCashStatement = async (req, res) => {
     }
 };
 
-module.exports = { listFunds, createFund, cancelFund, getCashStatement, CATEGORIES, METHODS };
+/** money in the business account at the end of a day (every flow up to then), for the accounting dashboard */
+async function cashPosition(end) {
+    const until = end ? new Date(new Date(end).getTime() + 1) : new Date();
+    const f = await totalsBefore(until);
+    const balance = netOf(f);
+    return {
+        asOf: end || null,
+        balance,
+        investmentToDate: round2(f.investment),
+        withdrawalsToDate: round2(f.withdrawals),
+        balanceWithoutInvestment: round2(balance - f.investment),
+        inflow: round2(f.investment + f.collections + f.employeeSales + f.otherIncome),
+        outflow: round2(f.expenses + f.supplierPayments + f.courierCharges + f.refunds + f.withdrawals),
+        flows: f,
+    };
+}
+
+module.exports = { listFunds, createFund, cancelFund, getCashStatement, cashPosition, CATEGORIES, METHODS };

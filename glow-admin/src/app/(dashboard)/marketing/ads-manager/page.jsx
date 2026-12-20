@@ -39,7 +39,7 @@ export default function AdsManagerPage() {
     const { settings: storeSettings } = useStoreSetting();
     const { hasPermission } = usePermission();
     const [platform, setPlatform] = useState("meta");
-    const [range, setRange] = useState(initialRange("last_7"));
+    const [range, setRange] = useState(initialRange("yesterday"));
     const [status, setStatus] = useState("all");
     const [search, setSearch] = useState("");
     const [rate, setRate] = useState(130);

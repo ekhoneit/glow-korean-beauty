@@ -233,10 +233,10 @@ const NAVIGATION_ITEMS = [
     section: "Finance",
     subItems: [
       { name: "Accounting Dashboard", href: "/accounting", icon: LayoutDashboard, permission: "accounting.view" },
+      { name: "Profit & Loss (P&L)", href: "/accounting/profit-and-loss", icon: Scale, permission: "accounting.view" },
       { name: "Income & Expense", href: "/accounting/transactions", icon: Receipt, permission: "accounting.view" },
       { name: "Investment & Withdrawal", href: "/accounting/investment", icon: Landmark, permission: "accounting.fund_view" },
       { name: "Account Heads", href: "/accounting/heads", icon: ListTree, permission: "accounting.view" },
-      { name: "Profit & Loss (P&L)", href: "/accounting/profit-and-loss", icon: Scale, permission: "accounting.view" },
       { name: "Sales & Collection", href: "/accounting/sales-collection", icon: FileSpreadsheet, permission: "accounting.view" },
       { name: "Product-wise Sales", href: "/accounting/product-sales", icon: Package, permission: "accounting.view" },
       { name: "Head-wise Expenses", href: "/accounting/head-wise-expenses", icon: BarChart3, permission: "accounting.view" },
@@ -334,7 +334,7 @@ const Sidebar = ({
 
       <aside
         className={`hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:flex-col bg-white border-r border-slate-200 transition-[width] duration-300 ease-in-out
-          ${sidebarCollapsed ? "lg:w-20" : "lg:w-64"}`}
+          ${sidebarCollapsed ? "lg:w-20" : "lg:w-72"}`}
         aria-label="Sidebar navigation"
       >
         <SidebarContent {...contentProps} />
@@ -597,7 +597,7 @@ const NavItem = ({
               >
                 {isSubActive && <span className="absolute -left-[13px] top-1.5 bottom-1.5 w-[2px] rounded-full bg-primary" />}
                 <SubIcon className={`w-[15px] h-[15px] flex-shrink-0 ${isSubActive ? "text-primary" : "text-slate-400"}`} />
-                <span className="truncate">{subItem.name}</span>
+                <span className="leading-snug">{subItem.name}</span>
 
 
               </Link>

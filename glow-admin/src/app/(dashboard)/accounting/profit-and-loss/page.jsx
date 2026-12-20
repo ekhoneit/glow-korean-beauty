@@ -1,545 +1,167 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-    Scale,
-    TrendingUp,
-    TrendingDown,
-    Loader2,
-    DollarSign,
-    Receipt,
-    RotateCcw
-} from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Scale, TrendingUp, Loader2, DollarSign, Receipt, AlertTriangle } from "lucide-react";
 import DateRangeFilter from "@/components/accounting/DateRangeFilter";
 import ExportButtons from "@/components/accounting/ExportButtons";
 import AccountingNavTabs from "@/components/accounting/AccountingNavTabs";
+import AccountingKPICard from "@/components/accounting/AccountingKPICard";
 import { generatePnLPDF } from "@/lib/pnlPDF";
+import { buildPnlStatement, pnlExportRows, dayDisplay } from "@/lib/pnlStatement";
 import { useProfitAndLoss } from "@/hooks/useAccounting";
 
-export default function ProfitAndLossPage() {
-    const [filter, setFilter] = useState({
-        period: "this_month",
-        startDate: "",
-        endDate: ""
-    });
+const money = (v) => {
+    const n = Number(v || 0);
+    const s = `৳${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+    return n < 0 ? `(${s})` : s;
+};
 
+export default function ProfitAndLossPage() {
+    const [filter, setFilter] = useState({ period: "yesterday", startDate: "", endDate: "" });
     const { pnlData, isLoading: loading } = useProfitAndLoss(filter);
 
-    const revenue = pnlData?.revenue || {};
-    const grossProfit = pnlData?.grossProfit || {};
-    const expenses = pnlData?.operatingExpenses || {};
-    const returns = pnlData?.returnsAndLosses || {};
-    const netProfit = pnlData?.netProfit || {};
-    const shippingCostVal = pnlData?.shippingCost?.totalShippingCost || 0;
-    const returnCourierCost = pnlData?.shippingCost?.returnCourierCost || 0;
-    const returnDeliveryFees = revenue.returnDeliveryFees || 0;
-    const paidReturnCount = returns.paidReturnCount || 0;
-    const unpaidReturnCount = returns.unpaidReturnCount || 0;
-    const totalRev = parseFloat(revenue.totalRevenue || 0);
-
-    const getPercent = (val) => {
-        if (!totalRev || totalRev === 0) return "0.0%";
-        return `${((parseFloat(val || 0) / totalRev) * 100).toFixed(1)}%`;
-    };
-
-    const formatDateDisplay = (dateStr) => {
-        if (!dateStr) return "N/A";
-        try {
-            const d = new Date(dateStr);
-            if (isNaN(d.getTime())) return String(dateStr);
-            const day = String(d.getDate()).padStart(2, "0");
-            const month = String(d.getMonth() + 1).padStart(2, "0");
-            const year = d.getFullYear();
-            return `${day}.${month}.${year}`;
-        } catch {
-            return String(dateStr);
-        }
-    };
+    const st = useMemo(() => buildPnlStatement(pnlData || {}), [pnlData]);
+    const pct = (v) => (st.totalRevenue ? `${((Math.abs(Number(v || 0)) / st.totalRevenue) * 100).toFixed(1)}%` : "—");
 
     const isYearly = filter.period === "this_year" || filter.period === "last_year";
-    const todayDisplay = formatDateDisplay(new Date());
-    const startDateDisplay = formatDateDisplay(pnlData?.period?.startDate || filter.startDate) || "Beginning";
-    const endDateDisplay = formatDateDisplay(pnlData?.period?.endDate || filter.endDate) || "Present";
+    const title = isYearly ? "Yearly Profit and Loss Statement" : "Profit and Loss Statement";
+    const todayDisplay = dayDisplay(new Date(Date.now() + 6 * 3600 * 1000).toISOString());
+    const startDisplay = dayDisplay(pnlData?.period?.startDay) || "Beginning";
+    const endDisplay = dayDisplay(pnlData?.period?.endDay) || todayDisplay;
+    const companyInfo = pnlData?.companyInfo || { name: "Glow Korean Beauty", address: "", phone: "", email: "" };
 
-    const companyInfo = pnlData?.companyInfo || {
-        name: "Glow Korean Beauty",
-        address: "Jigatola, Dhaka, Bangladesh",
-        phone: "+880 1700000000",
-        email: "glowbeautyit@gmail.com",
-    };
+    const sc = pnlData?.shippingCost || {};
+    const cg = pnlData?.cogs || {};
+    const hasEstimates = Number(sc.estimatedChargeCount) > 0 || Number(sc.returnChargeEstimated) > 0 || Number(cg.estimatedItems) > 0;
 
-    const exportRows = [
-        { section: "Revenue", line: "Total Sales (Delivered Orders)", amount: revenue.totalSales || 0 },
-        { section: "Revenue", line: "Delivery Fees from Paid Returns", amount: returnDeliveryFees },
-        { section: "Revenue", line: "Other Incomes & Receipts", amount: revenue.otherIncome || 0 },
-        { section: "Revenue", line: "Total Revenue", amount: revenue.totalRevenue || 0 },
-        { section: "COGS & Direct Cost", line: "Cost of Goods Sold (COGS)", amount: pnlData?.cogs?.costOfGoodsSold || 0 },
-        { section: "Direct Cost", line: "Courier Charges (Delivered Orders)", amount: shippingCostVal },
-        { section: "Direct Cost", line: "Courier Charges (Returned Parcels)", amount: returnCourierCost },
-        { section: "Gross Profit", line: "Gross Profit", amount: grossProfit.amount || 0 },
-        ...(expenses.breakdown || []).map((exp) => ({
-            section: "Operating Expenses",
-            line: exp.head,
-            amount: exp.amount,
-        })),
-        { section: "Operating Expenses", line: "Total Operating Expenses", amount: expenses.accountHeadExpenses || 0 },
-        { section: "Operating Expenses", line: "Total Expense (Heads + Courier)", amount: expenses.total || 0 },
-        { section: "Returns & Losses", line: "Customer Refunds Issued", amount: returns.directRefunds || 0 },
-        { section: "Net Profit", line: "Net Profit (Revenue − COGS − Courier − Expenses)", amount: netProfit.amount || 0 },
-    ];
-
+    const exportRows = useMemo(() => pnlExportRows(st), [st]);
     const exportColumns = [
-        { key: "section", label: "Statement Section" },
-        { key: "line", label: "Line Item" },
+        { key: "section", label: "Section" },
+        { key: "line", label: "Line" },
+        { key: "note", label: "Detail" },
         { key: "amount", label: "Amount (BDT)" },
     ];
 
     const handleDownloadPDF = async () => {
         if (!pnlData) return;
-        await generatePnLPDF({
-            pnlData,
-            filter,
-            companyInfo,
-        });
+        await generatePnLPDF({ pnlData, filter, companyInfo });
     };
+
+    const revenue = pnlData?.revenue || {};
+    const expenses = pnlData?.operatingExpenses || {};
+    const grossProfit = pnlData?.grossProfit || {};
+    const netProfit = pnlData?.netProfit || {};
 
     return (
         <div className="space-y-6 text-gray-800 pb-12">
-            {/* Navigation Tabs */}
+            {/* print only the statement: everything else on the page is hidden */}
+            <style>{`
+                @media print {
+                    @page { size: A4; margin: 12mm; }
+                    body * { visibility: hidden !important; }
+                    #pnl-print, #pnl-print * { visibility: visible !important; }
+                    #pnl-print { position: absolute; left: 0; top: 0; width: 100%; max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                    #pnl-print .pnl-row { break-inside: avoid; }
+                }
+            `}</style>
+
             <AccountingNavTabs />
 
-            {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold font-philosopher text-gray-900">
-                        Profit & Loss Statement
-                    </h1>
-                    <p className="text-gray-600 text-sm mt-1">
-                        Audited financial statement & ledger report: Total Sales, Shipping Cost, Total Expense, Gross & Net Profit
-                    </p>
+                    <h1 className="text-2xl font-bold font-philosopher text-gray-900">Profit & Loss Statement</h1>
+                    <p className="text-gray-600 text-sm mt-1">Sales, cost of sales, other income, every expense head and the net result, for Bangladesh days</p>
                 </div>
-
-                <ExportButtons
-                    data={exportRows}
-                    fileName="profit-and-loss-statement"
-                    columns={exportColumns}
-                    showPdf={true}
-                    onExportPdf={handleDownloadPDF}
-                    pdfButtonText="Download PDF"
-                />
+                <ExportButtons data={exportRows} fileName="profit-and-loss-statement" columns={exportColumns} showPdf onExportPdf={handleDownloadPDF} pdfButtonText="Download PDF" />
             </div>
 
-            {/* Filter */}
-            <DateRangeFilter
-                period={filter.period}
-                startDate={filter.startDate}
-                endDate={filter.endDate}
-                showStatus={false}
-                onFilterChange={setFilter}
-            />
+            <DateRangeFilter period={filter.period} defaultPeriod="yesterday" startDate={filter.startDate} endDate={filter.endDate} showStatus={false} onFilterChange={setFilter} />
 
             {loading && !pnlData ? (
                 <div className="flex flex-col items-center justify-center py-24 bg-white border border-gray-200 rounded-lg shadow-sm">
                     <Loader2 size={32} className="text-secound animate-spin mb-3" />
-                    <p className="text-xs text-gray-500 font-medium">Generating audited income statement...</p>
+                    <p className="text-xs text-gray-500 font-medium">Preparing the statement...</p>
                 </div>
             ) : (
                 <>
-                    {/* Top KPI Banner - 4 Core Pillars */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
-                        <div className="bg-white p-5 rounded-lg shadow-sm border border-gray-200 flex items-center justify-between gap-3">
-                            <div>
-                                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                                    Total Revenue
-                                </p>
-                                <h3 className="text-2xl font-bold text-slate-900 mt-1">
-                                    ৳{(revenue.totalRevenue || 0).toLocaleString()}
-                                </h3>
-                                <p className="text-xs text-gray-400 mt-0.5">
-                                    Sales: ৳{(revenue.totalSales || 0).toLocaleString()}{returnDeliveryFees > 0 ? ` + Return fees: ৳${returnDeliveryFees.toLocaleString()}` : ""} + Other: ৳{(revenue.otherIncome || 0).toLocaleString()}
-                                </p>
-                            </div>
-                            <div className="p-3 bg-secound/10 text-secound rounded-lg">
-                                <DollarSign size={22} />
-                            </div>
-                        </div>
-
-                        <div className="bg-white p-5 rounded-lg shadow-sm border border-gray-200 flex items-center justify-between gap-3">
-                            <div>
-                                <p className="text-xs font-semibold text-amber-700 uppercase tracking-wider">
-                                    Gross Profit
-                                </p>
-                                <h3 className="text-2xl font-bold text-slate-900 mt-1">
-                                    ৳{(grossProfit.amount || 0).toLocaleString()}
-                                </h3>
-                                <p className="text-xs text-amber-600 font-medium mt-0.5">
-                                    Sales − COGS − Courier ({grossProfit.marginPercent || 0}%)
-                                </p>
-                            </div>
-                            <div className="p-3 bg-amber-50 text-amber-600 rounded-lg">
-                                <TrendingUp size={22} />
-                            </div>
-                        </div>
-
-                        <div className="bg-white p-5 rounded-lg shadow-sm border border-gray-200 flex items-center justify-between gap-3">
-                            <div>
-                                <p className="text-xs font-semibold text-rose-700 uppercase tracking-wider">
-                                    Total Expense
-                                </p>
-                                <h3 className="text-2xl font-bold text-slate-900 mt-1">
-                                    ৳{(expenses.total || 0).toLocaleString()}
-                                </h3>
-                                <p className="text-xs text-gray-400 mt-0.5">
-                                    Accounts: ৳{(expenses.accountHeadExpenses || 0).toLocaleString()} + Courier: ৳{(shippingCostVal + returnCourierCost).toLocaleString()}
-                                </p>
-                            </div>
-                            <div className="p-3 bg-rose-50 text-rose-600 rounded-lg">
-                                <Receipt size={22} />
-                            </div>
-                        </div>
-
-                        <div className="bg-white p-5 rounded-lg shadow-sm border border-gray-200 flex items-center justify-between gap-3">
-                            <div>
-                                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-                                    Net Profit / (Loss)
-                                </p>
-                                <h3 className="text-2xl font-bold text-slate-900 mt-1">
-                                    ৳{(netProfit.amount || 0).toLocaleString()}
-                                </h3>
-                                <p
-                                    className={`text-xs font-semibold mt-0.5 ${
-                                        (netProfit.amount || 0) >= 0 ? "text-emerald-600" : "text-rose-600"
-                                    }`}
-                                >
-                                    Revenue − COGS − Courier − Expenses ({netProfit.marginPercent || 0}%)
-                                </p>
-                            </div>
-                            <div
-                                className={`p-3 rounded-lg ${
-                                    (netProfit.amount || 0) >= 0 ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
-                                }`}
-                            >
-                                <Scale size={22} />
-                            </div>
-                        </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                        <AccountingKPICard title="Total Revenue" amount={revenue.totalRevenue || 0} subtitle={`Sales ${money(st.salesRevenue)} + other income ${money(revenue.otherIncome)}`} icon={DollarSign} variant="secound" />
+                        <AccountingKPICard title="Gross Profit" amount={grossProfit.amount || 0} subtitle="Revenue from sales − product cost − courier" badge={`${grossProfit.marginPercent || 0}% margin`} badgeType="warning" icon={TrendingUp} variant="amber" />
+                        <AccountingKPICard title="Operating Expenses" amount={expenses.accountHeadExpenses || 0} subtitle={`Ad spend ${money(pnlData?.adSpend?.booked)} included`} icon={Receipt} variant="rose" />
+                        <AccountingKPICard title={(netProfit.amount || 0) >= 0 ? "Net Profit" : "Net Loss"} amount={netProfit.amount || 0} subtitle="Gross profit + other income − expenses" badge={`${netProfit.marginPercent || 0}% net`} badgeType={(netProfit.amount || 0) >= 0 ? "success" : "danger"} icon={Scale} variant={(netProfit.amount || 0) >= 0 ? "emerald" : "rose"} />
                     </div>
 
-                    {/* Formal Statement Card (Replicating the Reference Ledger Design) */}
-                    <div className="bg-white border border-gray-200 rounded-lg shadow-sm p-6 sm:p-10 max-w-5xl mx-auto print:border-none print:shadow-none print:p-0">
-                        {/* Title Header */}
+                    {hasEstimates && (
+                        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
+                            <AlertTriangle size={15} className="shrink-0 mt-0.5 text-amber-500" />
+                            <p>Some lines are not final yet (see their detail): a courier bill or a product cost price is still missing, so a stand-in value is used. They update by themselves once the real numbers are in.</p>
+                        </div>
+                    )}
+
+                    {/* the statement: this is all that prints */}
+                    <div id="pnl-print" className="bg-white border border-gray-200 rounded-lg shadow-sm p-5 sm:p-10 max-w-5xl mx-auto text-gray-800">
                         <div className="text-center pb-4">
-                            <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-wider uppercase font-sans">
-                                {isYearly ? "YEARLY PROFIT AND LOSS STATEMENT" : "PROFIT AND LOSS STATEMENT"}
-                            </h2>
+                            <h2 className="text-xl sm:text-2xl font-extrabold text-gray-900 tracking-wider uppercase">{title}</h2>
                         </div>
+                        <div className="border-b border-gray-300 mb-5" />
 
-                        {/* Top Line Divider */}
-                        <div className="border-b border-gray-300 mb-6"></div>
-
-                        {/* Company & Prepared Metadata Block */}
-                        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pb-6 border-b border-gray-300 text-xs">
-                            {/* Left: Company & Address */}
-                            <div className="md:col-span-5 space-y-3">
+                        <div className="grid grid-cols-12 gap-4 pb-5 border-b border-gray-300 text-xs">
+                            <div className="col-span-12 sm:col-span-5 space-y-2">
                                 <div>
-                                    <p className="font-bold text-gray-900 uppercase tracking-wider text-[11px]">
-                                        COMPANY NAME:
-                                    </p>
-                                    <p className="text-gray-800 font-semibold text-sm mt-0.5">
-                                        {companyInfo.name || "Glow Korean Beauty"}
-                                    </p>
+                                    <p className="font-bold text-gray-900 uppercase tracking-wider text-[10px]">Company</p>
+                                    <p className="text-gray-900 font-semibold text-sm">{companyInfo.name}</p>
                                 </div>
-                                <div>
-                                    <p className="font-bold text-gray-900 uppercase tracking-wider text-[11px]">
-                                        ADDRESS:
-                                    </p>
-                                    <p className="text-gray-600 mt-0.5 leading-relaxed whitespace-pre-line">
-                                        {companyInfo.address}
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Middle: Contacts */}
-                            <div className="md:col-span-3 space-y-2">
-                                <p className="font-bold text-gray-900 uppercase tracking-wider text-[11px]">
-                                    CONTACTS:
-                                </p>
-                                <p className="text-gray-700">
-                                    <span className="font-semibold text-gray-900">Phone:</span> {companyInfo.phone}
-                                </p>
-                                <p className="text-gray-700">
-                                    <span className="font-semibold text-gray-900">Email:</span> {companyInfo.email}
-                                </p>
-                            </div>
-
-                            {/* Right: Boxed Date Table */}
-                            <div className="md:col-span-4 flex flex-col md:items-end justify-start">
-                                <p className="text-[10px] font-bold text-gray-600 tracking-wider uppercase mb-1.5 text-right">
-                                    {isYearly ? "YEARLY PROFIT AND LOSS STATEMENT" : "PROFIT AND LOSS STATEMENT"}
-                                </p>
-                                <div className="w-full sm:w-64 border border-gray-300 rounded overflow-hidden text-xs">
-                                    <div className="grid grid-cols-2 border-b border-gray-200 divide-x divide-gray-200">
-                                        <div className="px-3 py-1.5 font-bold text-gray-700 bg-white uppercase text-[10px]">
-                                            DATE PREPARED
-                                        </div>
-                                        <div className="px-3 py-1.5 font-bold text-gray-900 bg-gray-100/90 text-center text-xs">
-                                            {todayDisplay}
-                                        </div>
-                                    </div>
-                                    <div className="grid grid-cols-2 border-b border-gray-200 divide-x divide-gray-200">
-                                        <div className="px-3 py-1.5 font-bold text-gray-700 bg-white uppercase text-[10px]">
-                                            {isYearly ? "START YEAR" : "START DATE"}
-                                        </div>
-                                        <div className="px-3 py-1.5 font-semibold text-gray-900 bg-gray-100/90 text-center text-xs">
-                                            {startDateDisplay}
-                                        </div>
-                                    </div>
-                                    <div className="grid grid-cols-2 divide-x divide-gray-200">
-                                        <div className="px-3 py-1.5 font-bold text-gray-700 bg-white uppercase text-[10px]">
-                                            {isYearly ? "END YEAR" : "END DATE"}
-                                        </div>
-                                        <div className="px-3 py-1.5 font-semibold text-gray-900 bg-gray-100/90 text-center text-xs">
-                                            {endDateDisplay}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Statement Tables with Light Gray Banner Sections */}
-                        <div className="space-y-6 pt-6 text-sm font-sans">
-                            {/* 1. REVENUE SECTION */}
-                            <div>
-                                <div className="flex items-center justify-between px-4 py-2 bg-gray-100 rounded font-bold text-gray-900 text-xs sm:text-sm uppercase tracking-wider">
-                                    <span>REVENUE</span>
-                                    <div className="flex items-center gap-12 text-xs font-semibold text-gray-600">
-                                        <span className="w-28 text-right">AMOUNT (৳)</span>
-                                        <span className="w-16 text-right">% REV</span>
-                                    </div>
-                                </div>
-                                <div className="divide-y divide-gray-100 text-xs sm:text-sm">
-                                    <div className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50">
-                                        <span className="text-gray-700">Gross Sales (Delivered Orders)</span>
-                                        <div className="flex items-center gap-12 text-right">
-                                            <span className="w-28 font-medium text-gray-900">
-                                                ৳{(revenue.totalSales || 0).toLocaleString()}
-                                            </span>
-                                            <span className="w-16 text-gray-500 font-mono text-xs">
-                                                {getPercent(revenue.totalSales)}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    {returns.directRefunds > 0 && (
-                                        <div className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50 text-rose-700">
-                                            <span>- Less Sales Returns and Allowances</span>
-                                            <div className="flex items-center gap-12 text-right">
-                                                <span className="w-28 font-medium">
-                                                    (৳{returns.directRefunds.toLocaleString()})
-                                                </span>
-                                                <span className="w-16 text-gray-500 font-mono text-xs">
-                                                    {getPercent(returns.directRefunds)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {returnDeliveryFees > 0 && (
-                                        <div className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50">
-                                            <span className="text-gray-700">
-                                                Delivery Fees from Paid Returns
-                                                <span className="ml-1 text-xs text-gray-400">({paidReturnCount} parcel{paidReturnCount === 1 ? "" : "s"})</span>
-                                            </span>
-                                            <div className="flex items-center gap-12 text-right">
-                                                <span className="w-28 font-medium text-gray-900">
-                                                    ৳{returnDeliveryFees.toLocaleString()}
-                                                </span>
-                                                <span className="w-16 text-gray-500 font-mono text-xs">
-                                                    {getPercent(returnDeliveryFees)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {revenue.otherIncome > 0 && (
-                                        <div className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50">
-                                            <span className="text-gray-700">Other Operating Income (Account Heads)</span>
-                                            <div className="flex items-center gap-12 text-right">
-                                                <span className="w-28 font-medium text-gray-900">
-                                                    ৳{(revenue.otherIncome || 0).toLocaleString()}
-                                                </span>
-                                                <span className="w-16 text-gray-500 font-mono text-xs">
-                                                    {getPercent(revenue.otherIncome)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    <div className="flex items-center justify-between py-2.5 px-4 font-bold text-gray-900 bg-gray-50/70 border-t border-b border-gray-200">
-                                        <span className="uppercase tracking-wide">NET SALES / TOTAL REVENUE</span>
-                                        <div className="flex items-center gap-12 text-right">
-                                            <span className="w-28 text-slate-900">
-                                                ৳{(revenue.totalRevenue || 0).toLocaleString()}
-                                            </span>
-                                            <span className="w-16 text-gray-600 font-mono text-xs">
-                                                100.0%
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* 2. COST OF SALES / SHIPPING SECTION */}
-                            <div>
-                                <div className="flex items-center justify-between px-4 py-2 bg-gray-100 rounded font-bold text-gray-900 text-xs sm:text-sm uppercase tracking-wider">
-                                    <span>COST OF SALES</span>
-                                    <div className="flex items-center gap-12 text-xs font-semibold text-gray-600">
-                                        <span className="w-28 text-right">AMOUNT (৳)</span>
-                                        <span className="w-16 text-right">% REV</span>
-                                    </div>
-                                </div>
-                                <div className="divide-y divide-gray-100 text-xs sm:text-sm">
-                                    {pnlData?.cogs?.costOfGoodsSold > 0 && (
-                                        <div className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50">
-                                            <span className="text-gray-700">- Cost of Goods Sold (COGS / Product Buying Cost)</span>
-                                            <div className="flex items-center gap-12 text-right">
-                                                <span className="w-28 font-medium text-gray-900">
-                                                    ৳{(pnlData.cogs.costOfGoodsSold || 0).toLocaleString()}
-                                                </span>
-                                                <span className="w-16 text-gray-500 font-mono text-xs">
-                                                    {getPercent(pnlData.cogs.costOfGoodsSold)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    <div className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50">
-                                        <span className="text-gray-700">- Courier Charges (Delivered Orders)</span>
-                                        <div className="flex items-center gap-12 text-right">
-                                            <span className="w-28 font-medium text-gray-900">
-                                                ৳{shippingCostVal.toLocaleString()}
-                                            </span>
-                                            <span className="w-16 text-gray-500 font-mono text-xs">
-                                                {getPercent(shippingCostVal)}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    {returnCourierCost > 0 && (
-                                        <div className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50">
-                                            <span className="text-gray-700">
-                                                - Courier Charges (Returned Parcels)
-                                                <span className="ml-1 text-xs text-gray-400">({paidReturnCount} paid, {unpaidReturnCount} unpaid)</span>
-                                            </span>
-                                            <div className="flex items-center gap-12 text-right">
-                                                <span className="w-28 font-medium text-gray-900">
-                                                    ৳{returnCourierCost.toLocaleString()}
-                                                </span>
-                                                <span className="w-16 text-gray-500 font-mono text-xs">
-                                                    {getPercent(returnCourierCost)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    <div className="flex items-center justify-between py-2.5 px-4 font-bold text-amber-900 bg-amber-50/80 border-t border-b border-amber-200">
-                                        <div className="flex items-center gap-2">
-                                            <span className="uppercase tracking-wide">GROSS PROFIT (LOSS)</span>
-                                            <span className="text-xs text-amber-700 font-normal">
-                                                (Sales − COGS − Courier Charges)
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center gap-12 text-right">
-                                            <span className="w-28 text-amber-950 font-extrabold">
-                                                ৳{(grossProfit.amount || 0).toLocaleString()}
-                                            </span>
-                                            <span className="w-16 text-amber-700 font-bold font-mono text-xs">
-                                                {grossProfit.marginPercent || 0}%
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* 3. OPERATING EXPENSES SECTION */}
-                            <div>
-                                <div className="flex items-center justify-between px-4 py-2 bg-gray-100 rounded font-bold text-gray-900 text-xs sm:text-sm uppercase tracking-wider">
-                                    <span>OPERATING EXPENSES</span>
-                                    <div className="flex items-center gap-12 text-xs font-semibold text-gray-600">
-                                        <span className="w-28 text-right">AMOUNT (৳)</span>
-                                        <span className="w-16 text-right">% REV</span>
-                                    </div>
-                                </div>
-                                <div className="divide-y divide-gray-100 text-xs sm:text-sm">
-                                    <div className="py-1.5 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider bg-gray-50/50">
-                                        EXPENSE HEADS & ADMINISTRATION
-                                    </div>
-                                    {(expenses.breakdown || []).map((exp, i) => (
-                                        <div key={i} className="flex items-center justify-between py-2 px-4 hover:bg-gray-50/50">
-                                            <span className="text-gray-700">- {exp.head}</span>
-                                            <div className="flex items-center gap-12 text-right">
-                                                <span className="w-28 font-medium text-gray-900">
-                                                    ৳{exp.amount.toLocaleString()}
-                                                </span>
-                                                <span className="w-16 text-gray-500 font-mono text-xs">
-                                                    {getPercent(exp.amount)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    ))}
-
-                                    {(!expenses.breakdown || expenses.breakdown.length === 0) && (
-                                        <div className="py-2 px-4 text-xs text-gray-400 italic">
-                                            No operating expense entries recorded for this period
-                                        </div>
-                                    )}
-
-                                    <div className="flex items-center justify-between py-2.5 px-4 font-bold text-gray-900 bg-gray-50/70 border-t border-b border-gray-200">
-                                        <span className="uppercase tracking-wide">TOTAL OPERATING EXPENSES</span>
-                                        <div className="flex items-center gap-12 text-right">
-                                            <span className="w-28 text-rose-700">
-                                                (৳{(expenses.accountHeadExpenses || 0).toLocaleString()})
-                                            </span>
-                                            <span className="w-16 text-gray-600 font-mono text-xs">
-                                                {getPercent(expenses.accountHeadExpenses)}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* 4. NET PROFIT (LOSS) FINAL SUMMARY */}
-                            <div className="pt-2">
-                                <div
-                                    className={`flex items-center justify-between p-4 rounded-lg border-2 ${
-                                        (netProfit.amount || 0) >= 0
-                                            ? "bg-emerald-50 text-emerald-950 border-emerald-300"
-                                            : "bg-rose-50 text-rose-950 border-rose-300"
-                                    }`}
-                                >
+                                {companyInfo.address && (
                                     <div>
-                                        <h3 className="text-base sm:text-lg font-extrabold uppercase tracking-wide">
-                                            {(netProfit.amount || 0) >= 0 ? "NET PROFIT" : "NET LOSS"}
-                                        </h3>
-                                        <p className="text-xs text-gray-600 mt-0.5">
-                                            Revenue − COGS − Courier − Expenses (Net Margin: {netProfit.marginPercent || 0}%)
-                                        </p>
+                                        <p className="font-bold text-gray-900 uppercase tracking-wider text-[10px]">Address</p>
+                                        <p className="text-gray-600 leading-relaxed whitespace-pre-line">{companyInfo.address}</p>
                                     </div>
-                                    <div className="text-right">
-                                        <span className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                                            ৳{(netProfit.amount || 0).toLocaleString()}
-                                        </span>
-                                        <span className="block text-xs font-semibold text-gray-500 font-mono mt-0.5">
-                                            Margin: {netProfit.marginPercent || 0}%
-                                        </span>
-                                    </div>
-                                </div>
+                                )}
+                            </div>
+                            <div className="col-span-12 sm:col-span-3 space-y-1">
+                                <p className="font-bold text-gray-900 uppercase tracking-wider text-[10px]">Contacts</p>
+                                {companyInfo.phone && <p className="text-gray-700">Phone: {companyInfo.phone}</p>}
+                                {companyInfo.email && <p className="text-gray-700">Email: {companyInfo.email}</p>}
+                            </div>
+                            <div className="col-span-12 sm:col-span-4 flex sm:justify-end">
+                                <table className="w-full sm:w-60 border border-gray-300 text-xs">
+                                    <tbody>
+                                        {[["Date prepared", todayDisplay], [isYearly ? "Start year" : "Start date", startDisplay], [isYearly ? "End year" : "End date", endDisplay]].map(([a, b]) => (
+                                            <tr key={a} className="border-b border-gray-200 last:border-0">
+                                                <td className="px-3 py-1.5 font-bold text-gray-700 uppercase text-[10px]">{a}</td>
+                                                <td className="px-3 py-1.5 font-semibold text-gray-900 bg-gray-100 text-center tabular-nums">{b}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
 
-                        {/* Statement Footer */}
-                        <div className="mt-8 pt-4 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between text-xs text-gray-400">
-                            <span>Glow Korean Beauty Financial Accounting System</span>
-                            <span>Confidential Internal Document</span>
+                        <div className="pt-5 space-y-5 text-xs sm:text-sm">
+                            {st.sections.map((s) => (
+                                <Section key={s.title} title={s.title}>
+                                    {s.rows.map((r, i) => <Line key={`${s.title}-${i}`} r={r} pct={pct} />)}
+                                </Section>
+                            ))}
+
+                            <div className={`pnl-row flex items-center justify-between gap-4 p-4 rounded-lg border-2 ${st.net.amount >= 0 ? "bg-emerald-50 text-emerald-950 border-emerald-300" : "bg-rose-50 text-rose-950 border-rose-300"}`}>
+                                <div>
+                                    <p className="text-base sm:text-lg font-extrabold uppercase tracking-wide">{st.net.label}</p>
+                                    <p className="text-[11px] text-gray-600 mt-0.5">{st.net.note}</p>
+                                </div>
+                                <span className="text-xl sm:text-2xl font-extrabold tabular-nums whitespace-nowrap">{money(st.net.amount)}</span>
+                            </div>
+
+                            {st.info.map((s) => (
+                                <Section key={s.title} title={s.title} muted>
+                                    {s.rows.map((r, i) => <Line key={`${s.title}-${i}`} r={r} pct={pct} info />)}
+                                </Section>
+                            ))}
+                        </div>
+
+                        <div className="mt-8 pt-3 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-1 text-[11px] text-gray-400">
+                            <span>{companyInfo.name} · Accounting</span>
+                            <span>Amounts in taka · (brackets) = cost · % of total revenue</span>
                         </div>
                     </div>
                 </>
@@ -548,3 +170,45 @@ export default function ProfitAndLossPage() {
     );
 }
 
+function Section({ title, muted = false, children }) {
+    return (
+        <div className="pnl-section">
+            <div className={`pnl-row flex items-center justify-between px-3 sm:px-4 py-2 rounded font-bold uppercase tracking-wider text-[11px] sm:text-xs ${muted ? "bg-gray-50 text-gray-600 border border-gray-100" : "bg-gray-100 text-gray-900"}`}>
+                <span>{title}</span>
+                {!muted && (
+                    <span className="flex items-center gap-4 sm:gap-10 text-gray-600 font-semibold">
+                        <span className="w-24 sm:w-28 text-right">Amount</span>
+                        <span className="w-12 sm:w-14 text-right">%</span>
+                    </span>
+                )}
+            </div>
+            <div className="divide-y divide-gray-100">{children}</div>
+        </div>
+    );
+}
+
+function Line({ r, pct, info = false }) {
+    const strong = r.kind === "subtotal" || r.kind === "total" || r.kind === "grand";
+    const cls =
+        r.kind === "grand" ? "font-bold text-amber-900 bg-amber-50/80 border-y border-amber-200"
+            : r.kind === "total" ? "font-bold text-gray-900 bg-gray-50 border-y border-gray-200"
+                : r.kind === "subtotal" ? "font-semibold text-gray-900 bg-gray-50/60"
+                    : r.empty ? "italic text-gray-400" : "text-gray-700";
+    return (
+        <div className={`pnl-row flex items-start justify-between gap-3 py-2 px-3 sm:px-4 ${cls}`}>
+            <div className="min-w-0">
+                <span className={strong ? "" : "pl-2"}>
+                    {r.label}
+                    {r.auto && <span className="ml-1.5 align-middle px-1.5 py-px rounded text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200">AUTO</span>}
+                </span>
+                {r.note && <p className={`text-[10.5px] font-normal leading-snug ${r.kind === "grand" ? "text-amber-700" : "text-gray-400"} ${strong ? "" : "pl-2"}`}>{r.note}</p>}
+            </div>
+            <div className="flex items-center gap-4 sm:gap-10 text-right shrink-0">
+                <span className={`w-24 sm:w-28 tabular-nums whitespace-nowrap ${r.amount < 0 && !info ? "text-rose-700" : ""}`}>
+                    {r.value !== undefined ? r.value : r.empty ? "—" : money(r.amount)}
+                </span>
+                {!info && <span className="w-12 sm:w-14 text-gray-500 font-mono text-[11px]">{r.empty ? "" : pct(r.amount)}</span>}
+            </div>
+        </div>
+    );
+}

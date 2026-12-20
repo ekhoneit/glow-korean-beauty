@@ -15,7 +15,13 @@ import {
     ListTree,
     Plus,
     Loader2,
-    ArrowUpRight
+    ArrowUpRight,
+    Megaphone,
+    Undo2,
+    Wallet,
+    Landmark,
+    Package,
+    AlertTriangle
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -41,7 +47,7 @@ const PIE_COLORS = ["#8d2b3a", "#059669", "#d97706", "#2563eb", "#7c3aed", "#089
 
 export default function AccountingDashboardPage() {
     const [filter, setFilter] = useState({
-        period: "this_month",
+        period: "yesterday",
         startDate: "",
         endDate: "",
         status: "all"
@@ -70,6 +76,11 @@ export default function AccountingDashboardPage() {
     };
 
     const kpis = kpiData?.kpis || {};
+    const cash = kpis.cash || {};
+    const ord = kpis.orders || {};
+    const ret = kpis.returns || {};
+    const est = kpis.estimates || {};
+    const tk = (n) => `৳${Math.round(Number(n || 0)).toLocaleString("en-US")}`;
 
     return (
         <div className="space-y-6 text-gray-800 pb-12">
@@ -122,7 +133,8 @@ export default function AccountingDashboardPage() {
                 period={filter.period}
                 startDate={filter.startDate}
                 endDate={filter.endDate}
-                status={filter.status}
+                defaultPeriod="yesterday"
+                showStatus={false}
                 onFilterChange={handleFilterChange}
             />
 
@@ -142,7 +154,7 @@ export default function AccountingDashboardPage() {
                             </h2>
                             <span className="text-[11px] text-gray-400">Total Revenue = Total Sales + Other Income</span>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                             <AccountingKPICard
                                 title="Total Sales"
                                 amount={kpis.totalSales || 0}
@@ -193,11 +205,11 @@ export default function AccountingDashboardPage() {
                             </h2>
                             <span className="text-[11px] text-gray-400">Net Profit = Total Revenue − Total Expense</span>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                             <AccountingKPICard
-                                title="Shipping Cost"
+                                title="Courier Cost"
                                 amount={kpis.shippingCost !== undefined ? kpis.shippingCost : (kpis.courierCharges || 0)}
-                                subtitle="Courier delivery & COD costs"
+                                subtitle={`Delivered ${tk(kpis.deliveredCourierCost)} + returned ${tk(kpis.returnCourierCost)}`}
                                 badge="Shipping"
                                 badgeType="neutral"
                                 icon={Truck}
@@ -207,8 +219,8 @@ export default function AccountingDashboardPage() {
                             <AccountingKPICard
                                 title="Total Expense"
                                 amount={kpis.totalExpenses || 0}
-                                subtitle={`Ops: ৳${(kpis.operatingExpensesOnly || 0).toLocaleString()} + Shipping`}
-                                badge="Accounts + Shipping"
+                                subtitle={`Expense vouchers ${tk(kpis.operatingExpensesOnly)} (ads ${tk(kpis.adSpend)}) + courier ${tk(kpis.shippingCost)}`}
+                                badge="Vouchers + Courier"
                                 badgeType="danger"
                                 icon={Receipt}
                                 variant="rose"
@@ -217,7 +229,7 @@ export default function AccountingDashboardPage() {
                             <AccountingKPICard
                                 title="Gross Profit"
                                 amount={kpis.grossProfit || 0}
-                                subtitle="Total Sales − Product Cost (COGS) − Shipping"
+                                subtitle={`Sales + return fees − product cost ${tk(kpis.cogs)} − courier`}
                                 badge={`${kpis.grossProfitMargin || 0}% margin`}
                                 badgeType="warning"
                                 icon={TrendingUp}
@@ -227,11 +239,119 @@ export default function AccountingDashboardPage() {
                             <AccountingKPICard
                                 title="Net Profit"
                                 amount={kpis.netProfit || 0}
-                                subtitle="Total Revenue − Total Expense"
+                                subtitle="Total Revenue − Product Cost − Total Expense"
                                 badge={`${kpis.netProfitMargin || 0}% net`}
                                 badgeType={kpis.netProfit >= 0 ? "success" : "danger"}
                                 icon={Scale}
                                 variant={kpis.netProfit >= 0 ? "emerald" : "rose"}
+                            />
+                        </div>
+                    </div>
+
+                    {(est.courierCharges > 0 || est.returnCharges > 0 || est.cogsItems > 0) && (
+                        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
+                            <AlertTriangle size={15} className="shrink-0 mt-0.5 text-amber-500" />
+                            <p>
+                                <b>Not final yet:</b>{" "}
+                                {[
+                                    est.courierCharges > 0 && `${est.courierCharges} delivered parcel${est.courierCharges === 1 ? "" : "s"} without the courier's bill (customer delivery charge used)`,
+                                    est.returnCharges > 0 && `${est.returnCharges} returned parcel${est.returnCharges === 1 ? "" : "s"} without the courier's bill`,
+                                    est.cogsItems > 0 && `${est.cogsItems} item${est.cogsItems === 1 ? "" : "s"} without a cost price (65% of price used; set the cost in Inventory)`,
+                                ].filter(Boolean).join(" · ")}. These numbers update by themselves once the real ones come in.
+                            </p>
+                        </div>
+                    )}
+
+                    {/* Row 3: ads, returns, orders */}
+                    <div>
+                        <div className="flex items-center justify-between mb-2">
+                            <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500">Ads, Returns & Orders</h2>
+                            <span className="text-[11px] text-gray-400">Ad spend is posted daily from the linked campaigns</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                            <AccountingKPICard
+                                title="Ad Spend"
+                                amount={kpis.adSpend || 0}
+                                subtitle="Linked Meta / Google campaigns + manual entries, already inside Total Expense"
+                                badge="Auto"
+                                badgeType="info"
+                                icon={Megaphone}
+                                variant="amber"
+                            />
+                            <AccountingKPICard
+                                title="Returned Parcels"
+                                amount={ret.count || 0}
+                                prefix=""
+                                subtitle={`Courier cost ${tk(ret.courierCost)}${kpis.returnDeliveryFees ? ` · fees got ${tk(kpis.returnDeliveryFees)}` : ""}`}
+                                badge={`${ret.ratio || 0}% returned`}
+                                badgeType={(ret.ratio || 0) >= 20 ? "danger" : "warning"}
+                                icon={Undo2}
+                                variant="rose"
+                            />
+                            <AccountingKPICard
+                                title="Delivered Orders"
+                                amount={ord.delivered || 0}
+                                prefix=""
+                                subtitle={`${ord.partial || 0} partial · ${ord.open || 0} still open (${tk(ord.openValue)})`}
+                                badge={`${ord.pending || 0} pending`}
+                                badgeType="neutral"
+                                icon={Package}
+                                variant="blue"
+                            />
+                            <AccountingKPICard
+                                title="With the Courier"
+                                amount={ord.withCourierDue || 0}
+                                subtitle={`${ord.withCourier || 0} parcel${ord.withCourier === 1 ? "" : "s"} out for delivery: cash to come`}
+                                badge="COD due"
+                                badgeType="warning"
+                                icon={Truck}
+                                variant="purple"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Row 4: where the money is */}
+                    <div>
+                        <div className="flex items-center justify-between mb-2">
+                            <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500">Where the Money Is</h2>
+                            <span className="text-[11px] text-gray-400">Up to the end of the selected period</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                            <AccountingKPICard
+                                title="Cash in Hand"
+                                amount={cash.balance || 0}
+                                subtitle={`In ${tk(cash.inflow)} − out ${tk(cash.outflow)}`}
+                                badge="Fund balance"
+                                badgeType={(cash.balance || 0) >= 0 ? "success" : "danger"}
+                                icon={Wallet}
+                                variant="green"
+                            />
+                            <AccountingKPICard
+                                title="Owner Investment"
+                                amount={cash.investmentToDate || 0}
+                                subtitle={`Withdrawn ${tk(cash.withdrawalsToDate)}`}
+                                badge="Funds"
+                                badgeType="neutral"
+                                icon={Landmark}
+                                variant="indigo"
+                            />
+                            <AccountingKPICard
+                                title="Earned Cash (no investment)"
+                                amount={cash.balanceWithoutInvestment || 0}
+                                subtitle="Cash in hand minus money the owner put in"
+                                badge={(cash.balanceWithoutInvestment || 0) >= 0 ? "Business made" : "Still covering"}
+                                badgeType={(cash.balanceWithoutInvestment || 0) >= 0 ? "success" : "danger"}
+                                icon={Scale}
+                                variant={(cash.balanceWithoutInvestment || 0) >= 0 ? "emerald" : "rose"}
+                            />
+                            <AccountingKPICard
+                                title="Due from Customers"
+                                amount={kpis.totalDue || 0}
+                                subtitle={`On delivered orders · advance taken ${tk(kpis.totalAdvance)}`}
+                                badge="Receivable"
+                                badgeType="warning"
+                                icon={RotateCcw}
+                                variant="teal"
                             />
                         </div>
                     </div>
