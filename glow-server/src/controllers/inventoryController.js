@@ -319,9 +319,9 @@ const getDashboard = async (req, res) => {
 async function journalTotals(where, type) {
     const params = [];
     let cond = "true";
-    if (where?.gte) { params.push(where.gte); cond += ` AND "createdAt" >= ${params.length}`; }
-    if (where?.lte) { params.push(where.lte); cond += ` AND "createdAt" <= ${params.length}`; }
-    if (type) { params.push(type); cond += ` AND "type" = ${params.length}`; }
+    if (where?.gte) { params.push(where.gte); cond += ` AND "createdAt" >= $${params.length}`; }
+    if (where?.lte) { params.push(where.lte); cond += ` AND "createdAt" <= $${params.length}`; }
+    if (type) { params.push(type); cond += ` AND "type" = $${params.length}`; }
     return prisma.$queryRawUnsafe(
         `SELECT COALESCE(SUM(CASE WHEN quantity > 0 THEN quantity END),0)::int AS "in",
                 COALESCE(SUM(CASE WHEN quantity < 0 THEN -quantity END),0)::int AS "out"

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo, useCallback, useEffect, Fragment } from "react";
-import { Search, Package, BarChart3, AlertTriangle, CheckCircle, ArrowDown, ArrowUp, PackagePlus, Loader2, ChevronDown, ChevronRight, Edit, RotateCcw, AlertCircle, Barcode, FileSpreadsheet, FileText } from "lucide-react";
+import { Search, Package, BarChart3, AlertTriangle, CheckCircle, ArrowDown, ArrowUp, PackagePlus, Loader2, ChevronDown, ChevronRight, Edit, RotateCcw, AlertCircle, Barcode, FileSpreadsheet, FileText, Layers } from "lucide-react";
 import { useProducts, useMainCategories, useCategories, useSubCategories, useBrands } from "@/lib/dataFetch";
 import { usePagination } from "@/hooks/usePagination";
 import Link from "next/link";
@@ -59,6 +59,7 @@ const ManageStock = () => {
     // Unified stock calculation helper for single & variant products
     const getProductStockInfo = useCallback((product) => {
         const isVariant = product.productType === "variant";
+        const isCombo = product.productType === "combo";
         let stockQuantity = 0;
         let variantCount = 0;
         let priceRange = "";
@@ -71,6 +72,9 @@ const ManageStock = () => {
             const minPrice = Math.min(...prices);
             const maxPrice = Math.max(...prices);
             priceRange = minPrice === maxPrice ? `৳${minPrice}` : `৳${minPrice} - ৳${maxPrice}`;
+        } else if (isCombo && product.comboItems?.length) {
+            // a combo keeps no stock: it is as many full sets as its products can make
+            stockQuantity = Math.min(...product.comboItems.map((ci) => Math.floor((Number(ci.product?.quantity) || 0) / Math.max(1, Number(ci.quantity) || 1))));
         } else {
             stockQuantity = product.quantity || 0;
         }
@@ -81,44 +85,51 @@ const ManageStock = () => {
 
         let statusKey = "in_stock";
         let statusText = "In Stock";
-        let statusColor = "bg-green-100 text-green-800";
-        let statusIcon = "✓";
+        let statusColor = "bg-emerald-50 text-emerald-700 ring-emerald-600/20";
+        let statusIcon = "bg-emerald-500";
         let priority = 4; // 1 = out_of_stock, 2 = pre_order, 3 = low_stock, 4 = in_stock
 
         if (stockStatus === "OUT_OF_STOCK") {
             statusKey = "out_of_stock";
-            statusText = "Out of Stock (Manual)";
-            statusColor = "bg-red-100 text-red-800";
-            statusIcon = "!";
+            statusText = "Marked out of stock";
+            statusColor = "bg-rose-50 text-rose-700 ring-rose-600/20";
+            statusIcon = "bg-rose-500";
             priority = 1;
         } else if (stockStatus === "PRE_ORDER") {
             statusKey = "pre_order";
-            statusText = "Pre-Order";
-            statusColor = "bg-amber-100 text-amber-800 border border-amber-300";
-            statusIcon = "📦";
+            statusText = "Pre-order";
+            statusColor = "bg-sky-50 text-sky-700 ring-sky-600/20";
+            statusIcon = "bg-sky-500";
             priority = 2;
+        } else if (stockQuantity < 0) {
+            statusKey = "out_of_stock";
+            statusText = "Negative";
+            statusColor = "bg-rose-50 text-rose-700 ring-rose-600/20";
+            statusIcon = "bg-rose-500";
+            priority = 1;
         } else if (stockQuantity === 0) {
             statusKey = "out_of_stock";
-            statusText = trackQuantity ? "Out of Stock (0)" : "Out of Stock (0 qty)";
-            statusColor = "bg-red-100 text-red-800";
-            statusIcon = "!";
+            statusText = "Out of stock";
+            statusColor = "bg-rose-50 text-rose-700 ring-rose-600/20";
+            statusIcon = "bg-rose-500";
             priority = 1;
         } else if (stockQuantity <= alertThreshold) {
             statusKey = "low_stock";
-            statusText = "Low Stock";
-            statusColor = "bg-yellow-100 text-yellow-800";
-            statusIcon = "⚠";
+            statusText = "Low stock";
+            statusColor = "bg-amber-50 text-amber-700 ring-amber-600/20";
+            statusIcon = "bg-amber-500";
             priority = 3;
         } else {
             statusKey = "in_stock";
-            statusText = trackQuantity ? "In Stock" : "In Stock (Unlimited)";
-            statusColor = "bg-emerald-100 text-emerald-800";
-            statusIcon = "✓";
+            statusText = "In stock";
+            statusColor = "bg-emerald-50 text-emerald-700 ring-emerald-600/20";
+            statusIcon = "bg-emerald-500";
             priority = 4;
         }
 
         return {
             isVariant,
+            isCombo,
             stockQuantity,
             variantCount,
             priceRange,
@@ -750,20 +761,20 @@ const ManageStock = () => {
 
                     {/* Products Table */}
                     <Pagination placement="top" pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} totalRecords={totalRecords} indexOfFirstRecord={indexOfFirstRecord} indexOfLastRecord={indexOfLastRecord} className="border-b border-gray-100" />
-                    <div className="overflow-x-auto p-6 border border-stone-200 rounded-lg">
-                        <table className="w-full">
-                            <thead className="bg-gray-50">
-                                <tr>
-                                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">#</th>
-                                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Image</th>
-                                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Product Details</th>
-                                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Type & SKU</th>
-                                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Stock Status</th>
-                                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[860px] text-sm">
+                            <thead className="bg-gray-50 border-b border-gray-200">
+                                <tr className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+                                    <th className="px-4 py-3 text-left w-12">#</th>
+                                    <th className="px-4 py-3 text-left w-16">Image</th>
+                                    <th className="px-4 py-3 text-left">Product</th>
+                                    <th className="px-4 py-3 text-left">Type &amp; SKU</th>
+                                    <th className="px-4 py-3 text-left">Stock</th>
+                                    <th className="px-4 py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
                             {hasPermission('manage_stock.view') && (
-                                <tbody className="divide-y divide-gray-200">
+                                <tbody className="divide-y divide-gray-100">
                                     {isLoading ? (
                                         <tr>
                                             <td colSpan="6" className="px-6 py-12">
@@ -787,10 +798,10 @@ const ManageStock = () => {
 
                                             return (
                                                 <Fragment key={product.id}>
-                                                    <tr className="hover:bg-gray-50 transition-colors">
-                                                        <td className="px-6 py-4">{indexOfFirstRecord + index}</td>
-                                                        <td className="px-6 py-4">
-                                                            <div className="w-12 h-12 relative rounded-lg border border-gray-100 overflow-hidden bg-gray-50 flex items-center justify-center">
+                                                    <tr className="hover:bg-gray-50/70 transition-colors">
+                                                        <td className="px-4 py-3 text-xs text-gray-400 tabular-nums">{indexOfFirstRecord + index}</td>
+                                                        <td className="px-4 py-3">
+                                                            <div className="w-11 h-11 relative rounded-lg border border-gray-100 overflow-hidden bg-gray-50 flex items-center justify-center">
                                                                 {(() => {
                                                                     const thumb = getProductThumbnail(product);
                                                                     return thumb ? (
@@ -807,9 +818,9 @@ const ManageStock = () => {
                                                                 })()}
                                                             </div>
                                                         </td>
-                                                        <td className="px-6 py-4">
+                                                        <td className="px-4 py-3 max-w-[340px]">
                                                             <div>
-                                                                <div className="flex items-center gap-1.5 font-medium text-gray-900">
+                                                                <div className="flex items-center gap-1.5 font-medium text-gray-900 leading-snug">
                                                                     {isVariant && (
                                                                         <button
                                                                             onClick={() => toggleProductExpanded(product.id)}
@@ -820,13 +831,13 @@ const ManageStock = () => {
                                                                     )}
                                                                     {product.productName}
                                                                 </div>
-                                                                <div className="text-sm text-gray-500 mt-1 pl-6">
+                                                                <div className={`text-xs text-gray-500 mt-0.5 ${isVariant ? "pl-6" : ""}`}>
                                                                     {product.subCategory?.category?.name || "Uncategorized"}
                                                                     {product.brand?.name && ` • ${product.brand.name}`}
                                                                 </div>
                                                             </div>
                                                         </td>
-                                                        <td className="px-6 py-4">
+                                                        <td className="px-4 py-3">
                                                             <div className="space-y-1">
                                                                 <div className="flex items-center gap-2">
                                                                     {isVariant ? (
@@ -837,23 +848,33 @@ const ManageStock = () => {
                                                                             <Package size={12} className="mr-1" />
                                                                             Variant ({variantStats?.variantCount || 0})
                                                                         </span>
+                                                                    ) : stockInfo.isCombo ? (
+                                                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20">
+                                                                            <Layers size={12} className="mr-1" />
+                                                                            Combo
+                                                                        </span>
                                                                     ) : (
-                                                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">
+                                                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">
                                                                             Single
                                                                         </span>
                                                                     )}
                                                                 </div>
-                                                                <div className="text-sm text-gray-600 font-mono">{product.sku || "No SKU"}</div>
+                                                                <div className="text-xs text-gray-500 font-mono whitespace-nowrap">{product.sku || "No SKU"}</div>
                                                             </div>
                                                         </td>
-                                                        <td className="px-6 py-4">
-                                                            <div className="space-y-2">
-                                                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${stockStatus.color}`}>
-                                                                    <span className="mr-1">{stockStatus.icon}</span>
+                                                        <td className="px-4 py-3">
+                                                            <div className="flex flex-col items-start gap-1.5">
+                                                                <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium ring-1 ring-inset whitespace-nowrap ${stockStatus.color}`}>
+                                                                    <span className={`w-1.5 h-1.5 rounded-full ${stockStatus.icon}`} />
                                                                     {stockStatus.text}
                                                                 </span>
-                                                                <div className="flex items-center gap-2 mt-1">
-                                                                    {!isVariant ? (
+                                                                <div className="flex items-center gap-2">
+                                                                    {stockInfo.isCombo ? (
+                                                                        <div className="text-sm" title="A combo keeps no stock of its own: it is as many full sets as its products can make">
+                                                                            <span className="font-semibold text-gray-900 tabular-nums">{stockQuantity.toLocaleString()}</span>
+                                                                            <span className="text-xs text-gray-500"> sets from its products</span>
+                                                                        </div>
+                                                                    ) : !isVariant ? (
                                                                         editingStockId === product.id ? (
                                                                             <div className="flex items-center gap-1">
                                                                                 <input
@@ -908,38 +929,47 @@ const ManageStock = () => {
                                                                         ) : (
                                                                             <div
                                                                                 onClick={() => setEditingStockId(product.id)}
-                                                                                className="flex items-center gap-1 px-2 py-1 rounded border border-dashed border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-all cursor-pointer group"
-                                                                                title="Click to edit stock inline"
+                                                                                className="flex items-center gap-1 -mx-1 px-1 py-0.5 rounded hover:bg-gray-100 transition-colors cursor-pointer group"
+                                                                                title="Click to edit stock"
                                                                             >
-                                                                                <span className="text-sm font-semibold text-gray-700">{product.quantity}</span>
-                                                                                <span className="text-xs text-gray-400">units</span>
-                                                                                <Edit size={11} className="text-gray-400 ml-1 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                                                <span className={`text-sm font-semibold tabular-nums ${product.quantity < 0 ? "text-rose-700" : "text-gray-900"}`}>{Number(product.quantity || 0).toLocaleString()}</span>
+                                                                                <span className="text-xs text-gray-500">units</span>
+                                                                                <Edit size={11} className="text-gray-300 ml-0.5 group-hover:text-gray-500 transition-colors" />
                                                                             </div>
                                                                         )
                                                                     ) : (
-                                                                        <div className="text-sm text-gray-600">
-                                                                            {stockQuantity.toLocaleString()} units
+                                                                        <div className="text-sm">
+                                                                            <span className="font-semibold text-gray-900 tabular-nums">{stockQuantity.toLocaleString()}</span>
+                                                                            <span className="text-xs text-gray-500"> units</span>
                                                                         </div>
                                                                     )}
                                                                 </div>
+                                                                {!stockInfo.trackQuantity && !stockInfo.isCombo && (
+                                                                    <span className="text-[10.5px] text-gray-400">Not limited at checkout</span>
+                                                                )}
                                                             </div>
                                                         </td>
-                                                        <td className="px-6 py-4">
-                                                            <div className="flex items-center gap-2">
+                                                        <td className="px-4 py-3">
+                                                            <div className="flex items-center justify-end gap-2">
                                                                 <button
                                                                     onClick={() => handlePrintBarcode(product)}
-                                                                    className="p-2 border border-gray-200 hover:border-amber-400 bg-amber-50 text-amber-800 hover:bg-amber-100 rounded transition-colors duration-200 flex items-center justify-center cursor-pointer shadow-2xs"
-                                                                    title="Print Barcode Tags for this product"
+                                                                    className="h-8 w-8 border border-gray-200 bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-md transition-colors flex items-center justify-center cursor-pointer"
+                                                                    title="Print barcode tags"
+                                                                    aria-label="Print barcode tags"
                                                                 >
-                                                                    <Barcode size={16} />
+                                                                    <Barcode size={15} />
                                                                 </button>
-                                                                {hasPermission('manage_stock.update') && (
+                                                                {stockInfo.isCombo ? (
+                                                                    <span className="h-8 px-3 inline-flex items-center rounded-md border border-dashed border-gray-200 text-[11px] text-gray-500 whitespace-nowrap" title="Change the stock of the products inside this combo">
+                                                                        Stock from its products
+                                                                    </span>
+                                                                ) : hasPermission('manage_stock.update') && (
                                                                     <button
                                                                         onClick={() => handleEditStock(product)}
-                                                                        className="px-3.5 py-2 bg-secound hover:bg-primary text-white rounded transition-colors duration-200 flex items-center gap-1.5 text-xs font-medium cursor-pointer shadow-2xs"
+                                                                        className="h-8 px-3 bg-secound hover:bg-secound-hover text-white rounded-md transition-colors inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
                                                                     >
-                                                                        <PackagePlus size={15} />
-                                                                        Update Stock
+                                                                        <PackagePlus size={14} />
+                                                                        Update stock
                                                                     </button>
                                                                 )}
                                                             </div>
@@ -947,8 +977,8 @@ const ManageStock = () => {
                                                     </tr>
                                                     {isVariant && expandedProducts[product.id] && product.productVariants?.map((variant) => (
                                                         <tr key={variant.id} className="bg-purple-50/20 hover:bg-purple-50/40 border-t border-purple-100 transition-colors">
-                                                            <td className="px-6 py-2 text-xs text-gray-400 font-mono text-center">↳</td>
-                                                            <td className="px-6 py-2">
+                                                            <td className="px-4 py-2 text-xs text-gray-400 font-mono text-center">↳</td>
+                                                            <td className="px-4 py-2">
                                                                 {variant.image && (
                                                                     <div className="w-8 h-8 relative rounded border border-gray-100 overflow-hidden bg-white">
                                                                         <Image
@@ -961,7 +991,7 @@ const ManageStock = () => {
                                                                     </div>
                                                                 )}
                                                             </td>
-                                                            <td className="px-6 py-2">
+                                                            <td className="px-4 py-2">
                                                                 <div className="flex flex-wrap gap-1">
                                                                     {Object.entries(variant.attributes || {}).map(([key, val]) => (
                                                                         <span key={key} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] bg-purple-100 text-purple-800 font-medium">
@@ -970,8 +1000,8 @@ const ManageStock = () => {
                                                                     ))}
                                                                 </div>
                                                             </td>
-                                                            <td className="px-6 py-2 text-xs text-gray-500 font-mono">{variant.sku || "No SKU"}</td>
-                                                            <td className="px-6 py-2">
+                                                            <td className="px-4 py-2 text-xs text-gray-500 font-mono">{variant.sku || "No SKU"}</td>
+                                                            <td className="px-4 py-2">
                                                                 <div className="flex items-center gap-1.5">
                                                                     {editingStockId === variant.id ? (
                                                                         <div className="flex items-center gap-1">
@@ -1048,7 +1078,7 @@ const ManageStock = () => {
                                                                     )}
                                                                 </div>
                                                             </td>
-                                                            <td className="px-6 py-2">
+                                                            <td className="px-4 py-2">
                                                                 <button
                                                                     onClick={() => handlePrintBarcode(product, variant.id)}
                                                                     className="px-2.5 py-1 text-xs border border-purple-200 hover:border-purple-400 bg-white hover:bg-purple-50 text-purple-700 rounded transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs font-medium"

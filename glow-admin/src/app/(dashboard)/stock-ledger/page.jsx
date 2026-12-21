@@ -64,7 +64,7 @@ function LedgerInner() {
         page: unit ? undefined : page,
         limit: unit ? undefined : pageSize,
     };
-    const { data, isLoading } = useLedger(params);
+    const { data, isLoading, error, mutate } = useLedger(params);
     const isProduct = data?.mode === "product";
     const hasVarCol = isProduct && (combine || data.product.productType === "variant") && !data.product.variantLabel;
 
@@ -125,7 +125,16 @@ function LedgerInner() {
                 </div>
             </Card>
 
-            {isLoading || !data ? (
+            {error && !data ? (
+                <Card>
+                    <EmptyState
+                        icon={ShieldAlert}
+                        title="Could not load the ledger"
+                        text={error?.message || "The server did not answer. Try again in a moment."}
+                        action={<button type="button" onClick={() => mutate()} className="px-4 py-2 rounded-md bg-secound text-white text-xs font-semibold hover:bg-secound-hover cursor-pointer">Try again</button>}
+                    />
+                </Card>
+            ) : isLoading || !data ? (
                 <Card><LoadingBlock text="Loading ledger…" /></Card>
             ) : isProduct ? (
                 <>
