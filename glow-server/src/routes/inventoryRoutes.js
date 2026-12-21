@@ -13,6 +13,7 @@ router.get('/ledger', c.getLedger);
 router.get('/ledger-health', c.getLedgerHealth);
 router.post('/ledger-reconcile', c.reconcileLedger);
 router.get('/stock-units', c.searchStockUnits);
+router.get('/combos', c.getCombos);
 
 // Suppliers
 router.get('/suppliers', c.listSuppliers);

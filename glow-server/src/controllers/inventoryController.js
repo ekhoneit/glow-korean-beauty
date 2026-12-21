@@ -1245,8 +1245,45 @@ const searchStockUnits = async (req, res) => {
     }
 };
 
+// --------------------------------------------------------- combos
+// A combo holds no stock of its own: each one sold takes its component products' stock.
+// Shows every combo with its components and how many full sets their stock can make.
+const getCombos = async (req, res) => {
+    try {
+        const combos = await prisma.product.findMany({
+            where: { productType: "combo", isArchived: false, deletedAt: null },
+            select: {
+                id: true, productName: true, sku: true, price: true, images: true, status: true,
+                comboItems: {
+                    orderBy: { sortOrder: "asc" },
+                    select: { quantity: true, product: { select: { id: true, productName: true, sku: true, quantity: true, quantityAlert: true, trackQuantity: true, images: true, productType: true } } },
+                },
+            },
+            orderBy: { productName: "asc" },
+        });
+        const data = combos.map((c) => {
+            const items = c.comboItems.map((ci) => {
+                const per = Math.max(1, Number(ci.quantity) || 1);
+                const stock = Number(ci.product.quantity) || 0;
+                return {
+                    productId: ci.product.id, productName: ci.product.productName, sku: ci.product.sku, image: thumbOf(ci.product),
+                    perCombo: per, stock, trackQuantity: ci.product.trackQuantity !== false,
+                    setsFromThis: Math.max(0, Math.floor(stock / per)), alert: ci.product.quantityAlert ?? 10,
+                };
+            });
+            // the component that runs out first decides how many combos can be packed
+            const sets = items.length ? Math.min(...items.map((i) => i.setsFromThis)) : 0;
+            const limitedBy = items.length ? items.find((i) => i.setsFromThis === sets) : null;
+            return { id: c.id, productName: c.productName, sku: c.sku, price: Number(c.price) || 0, image: thumbOf(c), status: c.status, items, setsAvailable: sets, limitedBy: limitedBy ? limitedBy.productName : null };
+        });
+        return res.json({ success: true, data });
+    } catch (err) {
+        return handle(res, err);
+    }
+};
+
 module.exports = {
-    getDashboard, getLedger, getLedgerHealth, reconcileLedger, searchStockUnits,
+    getDashboard, getCombos, getLedger, getLedgerHealth, reconcileLedger, searchStockUnits,
     listSuppliers, createSupplier, updateSupplier, deleteSupplier, getSupplierStatement,
     listPurchases, getPurchase, createPurchase, receivePurchase, cancelPurchase, updatePurchaseInfo, deletePurchase,
     listPayments, createPayment, deletePayment,

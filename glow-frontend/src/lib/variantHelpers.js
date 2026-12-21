@@ -369,3 +369,15 @@ export function formatPrice(price) {
         maximumFractionDigits: 0,
     }).format(ceilNum);
 }
+
+/**
+ * Stock of a non-variant product as the shop should see it. A combo keeps no stock of its own:
+ * it is as many full sets as its component products can make (the one that runs out first decides).
+ */
+export function productStock(product) {
+  const items = product?.productType === "combo" ? product?.comboItems : null;
+  if (Array.isArray(items) && items.length) {
+    return Math.max(0, Math.min(...items.map((ci) => Math.floor((Number(ci.product?.quantity) || 0) / Math.max(1, Number(ci.quantity) || 1)))));
+  }
+  return parseInt(product?.quantity ?? product?.stockQuantity, 10);
+}

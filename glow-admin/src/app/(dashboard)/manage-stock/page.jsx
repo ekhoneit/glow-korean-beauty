@@ -18,6 +18,7 @@ import { extractBarcodeFromSKU } from "@/lib/barcodeTagPDF";
 import { getProductThumbnail } from "@/utils/productImage";
 import { buildInventoryRows, exportInventoryExcel, exportInventoryPDF } from "@/lib/inventoryExport";
 import { InventoryNavTabs } from "@/components/inventory/InventoryUI";
+import ComboStockCard from "@/components/inventory/ComboStockCard";
 
 const RECORDS_PER_PAGE = 20;
 
@@ -1112,6 +1113,9 @@ const ManageStock = () => {
                         />
                     )}
                 </div>
+
+                {/* Combos keep no stock: show the single products each one is packed from */}
+                <ComboStockCard className="mt-6" />
 
                 {/* Stock Edit Modal */}
                 <StockEditModal

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { loaderFor } from "@/lib/imageLoader";
+import { productStock } from "@/lib/variantHelpers";
 import useDeferredImage from "@/hooks/useDeferredImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -52,7 +53,7 @@ export default function ProductCard({ product, onOpenQuickView }) {
             });
         }
 
-        const qty = parseInt(product.quantity ?? product.stockQuantity, 10);
+        const qty = productStock(product); // a combo counts the sets its products can make
         return isNaN(qty) || qty <= 0;
     })();
 

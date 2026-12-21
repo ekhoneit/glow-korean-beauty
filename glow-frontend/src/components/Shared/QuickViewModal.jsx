@@ -24,6 +24,7 @@ import {
   getColorName,
   isHexColor,
   formatVariantTypeString,
+  productStock,
 } from "@/lib/variantHelpers";
 
 export default function QuickViewModal({ product, isOpen, onClose }) {
@@ -138,7 +139,7 @@ export default function QuickViewModal({ product, isOpen, onClose }) {
   const trackQuantity = Boolean(product.trackQuantity);
   const availableQuantity = isVariantProduct
     ? (selectedVariant?.quantity ?? 0)
-    : product.quantity || 0;
+    : productStock(product) || 0;
 
   const isExplicitOutOfStock =
     String(product.stockStatus || "").toUpperCase() === "OUT_OF_STOCK";

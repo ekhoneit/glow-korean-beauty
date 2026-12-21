@@ -151,3 +151,8 @@ export const PURCHASE_STATUS = {
     ORDERED: { label: "Ordered", cls: "bg-amber-50 text-amber-700 border-amber-200" },
     CANCELLED: { label: "Cancelled", cls: "bg-gray-100 text-gray-500 border-gray-200" },
 };
+// combos and the single products they are packed from (a combo keeps no stock of its own)
+export const useInventoryCombos = () => {
+    const { data, isLoading, mutate } = useInv("combos");
+    return { combos: data?.data || EMPTY, isLoading: isLoading && !data, mutate };
+};

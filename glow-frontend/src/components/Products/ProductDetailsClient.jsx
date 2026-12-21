@@ -25,6 +25,7 @@ import {
   getColorName,
   isHexColor,
   formatVariantTypeString,
+  productStock,
 } from "@/lib/variantHelpers";
 
 export default function ProductDetailsClient({
@@ -174,7 +175,7 @@ export default function ProductDetailsClient({
   const variantStatus = getSelectedVariantStatus();
   const availableQuantity = isVariantProduct
     ? (selectedVariant?.quantity ?? 0)
-    : (product?.quantity ?? 99);
+    : (product?.productType === "combo" ? productStock(product) : (product?.quantity ?? 99));
 
   const isOutOfStock = (() => {
     if (!product?.status) return true;

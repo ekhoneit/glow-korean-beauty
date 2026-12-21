@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
+import ComboStockCard from "@/components/inventory/ComboStockCard";
 import { apiClient } from "@/lib/apiClient";
 import { useInventoryDashboard, useLedgerHealth, money, qty, rangeLabel } from "@/lib/inventory";
 import {
@@ -148,6 +149,9 @@ export default function InventoryDashboardPage() {
                                 <StatCard title="Supplier Payable" value={money(data.purchases.supplierPayable)} hint="Owed to suppliers today" icon={Truck} tone="red" footer={<Link href="/suppliers" className="text-secound font-semibold hover:underline">View suppliers →</Link>} />
                             </div>
                         </section>
+
+                        {/* Combos: stock comes from the single products inside them */}
+                        <ComboStockCard />
 
                         {/* Movement summary */}
                         <section>
