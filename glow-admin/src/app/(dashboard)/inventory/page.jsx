@@ -118,7 +118,7 @@ export default function InventoryDashboardPage() {
                                     </select>
                                 </div>
                             </div>
-                            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+                            <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-5 gap-4">
                                 {STATUS_CARDS.map((c) => (
                                     <StatCard
                                         key={c.key}
@@ -140,7 +140,7 @@ export default function InventoryDashboardPage() {
                                 <h2 className="text-lg font-bold font-philosopher text-gray-900">Stock Value</h2>
                                 <p className="text-xs text-gray-500">Units on hand × cost price (negative stock is not counted as an asset)</p>
                             </div>
-                            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                            <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-5 gap-4">
                                 <StatCard title="Stock Value (Cost)" value={money(val.stockValue)} hint="What your stock cost you" icon={Wallet} tone="brand" />
                                 <StatCard title="Retail Value" value={money(val.retailValue)} hint="At current selling price" icon={Tag} tone="blue" />
                                 <StatCard title="Potential Profit" value={money(val.potentialProfit)} hint="Retail value − cost" icon={TrendingUp} tone="green" />
@@ -158,7 +158,7 @@ export default function InventoryDashboardPage() {
                                 </div>
                                 <DateRangePicker value={range} onChange={setRange} className="w-full sm:w-64" />
                             </div>
-                            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+                            <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-4">
                                 <StatCard title="Units Sold" value={qty(-mv.sold)} hint="Left stock with orders" icon={ArrowDownRight} tone="red" />
                                 <StatCard title="Orders Restored" value={qty(mv.restored, { sign: true })} hint="Cancelled / returned orders" icon={RotateCcw} tone="blue" />
                                 <StatCard title="Units Purchased" value={qty(mv.purchased, { sign: true })} hint={`${data.purchases.count} purchase(s) · ${money(data.purchases.amount)}`} icon={ArrowUpRight} tone="green" />

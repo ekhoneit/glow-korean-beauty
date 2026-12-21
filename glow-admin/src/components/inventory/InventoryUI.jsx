@@ -86,15 +86,15 @@ export function StatCard({ title, value, hint, icon: Icon, tone = "slate", onCli
         <Tag
             type={onClick ? "button" : undefined}
             onClick={onClick}
-            className={`text-left w-full bg-white p-5 rounded-lg border border-gray-200 shadow-sm transition-all ${
+            className={`@container text-left w-full bg-white p-4 sm:p-5 rounded-lg border border-gray-200 shadow-sm transition-all ${
                 onClick ? "cursor-pointer hover:shadow-md hover:border-gray-300" : ""
             } ${active ? `ring-2 ${t.ring} ring-offset-1` : ""}`}
         >
             <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{title}</p>
-                    <p className={`text-2xl font-bold mt-1.5 tabular-nums truncate ${t.value}`}>{value}</p>
-                    {hint && <p className="text-[11px] text-gray-400 mt-1 truncate">{hint}</p>}
+                <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide leading-snug">{title}</p>
+                    <p className={`text-lg @[190px]:text-xl @[230px]:text-2xl font-bold mt-1.5 tabular-nums leading-tight wrap-break-word ${t.value}`}>{value}</p>
+                    {hint && <p className="text-[11px] text-gray-400 mt-1 leading-snug line-clamp-2" title={typeof hint === "string" ? hint : undefined}>{hint}</p>}
                 </div>
                 {Icon && (
                     <div className={`p-2.5 rounded-lg shrink-0 ${t.icon}`}>
