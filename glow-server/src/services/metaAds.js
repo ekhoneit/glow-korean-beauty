@@ -176,19 +176,38 @@ async function graphGet(conn, path, params = {}) {
     }
 }
 
-/** every page of a list edge */
+// Meta answers "Please reduce the amount of data you're asking for" when one page is too heavy
+const TOO_MUCH = /reduce the amount of data/i;
+
+/** every page of a list edge; a page Meta finds too heavy is asked again with half the rows */
 async function graphAll(conn, path, params = {}) {
+    const limit = Number(params.limit) || 500;
     const out = [];
-    let page = await graphGet(conn, path, { limit: 500, ...params });
-    for (let i = 0; i < MAX_PAGES; i++) {
-        out.push(...(page?.data || []));
-        const next = page?.paging?.next;
-        if (!next) break;
-        try {
-            page = (await axios.get(next, { timeout: 30000 })).data;
-        } catch (err) {
-            throw explain(err);
+    try {
+        let page = await graphGet(conn, path, { ...params, limit });
+        for (let i = 0; i < MAX_PAGES; i++) {
+            out.push(...(page?.data || []));
+            const next = page?.paging?.next;
+            if (!next) break;
+            try {
+                page = (await axios.get(next, { timeout: 30000 })).data;
+            } catch (err) {
+                throw explain(err);
+            }
         }
+    } catch (err) {
+        if (TOO_MUCH.test(err?.message || '') && limit > 25) return graphAll(conn, path, { ...params, limit: Math.floor(limit / 2) });
+        throw err;
+    }
+    return out;
+}
+
+/** rows of a list edge picked by id, 50 ids per request (the ?ids= shortcut is gone since v26) */
+async function graphByIds(conn, edge, ids, fields, extra = {}) {
+    const out = [];
+    for (let i = 0; i < ids.length; i += 50) {
+        const filtering = JSON.stringify([{ field: 'id', operator: 'IN', value: ids.slice(i, i + 50) }]);
+        out.push(...(await graphAll(conn, edge, { fields, filtering, limit: 50, ...extra })));
     }
     return out;
 }
@@ -532,10 +551,17 @@ async function breakdown({ level, start, end, campaignId } = {}) {
             ? 'id,name,campaign_id,effective_status,daily_budget,lifetime_budget,start_time,end_time,optimization_goal,created_time,campaign{objective,name}'
             : 'id,name,campaign_id,adset_id,effective_status,created_time,updated_time,adset{name,end_time},campaign{objective,name},creative{id,title,body,thumbnail_url,image_url,object_type}';
 
+        // Ads: an account can hold thousands (archived ones too), and their creatives make every page heavy.
+        // Only running ads are listed (to show the ones with no spend yet); ads that spent are read by id.
         const [rowsRaw, list] = await Promise.all([
             insights(conn, level, range, filtering ? { filtering } : {}),
-            graphAll(conn, edge, { fields: metaFields, effective_status: LIST_STATUSES, ...(level === 'ad' ? { limit: 200 } : {}) }),
+            graphAll(conn, edge, { fields: metaFields, effective_status: level === 'ad' ? JSON.stringify(['ACTIVE']) : LIST_STATUSES, ...(level === 'ad' ? { limit: 100 } : {}) }),
         ]);
+        if (level === 'ad') {
+            const known = new Set(list.map((x) => x.id));
+            const missing = [...new Set(rowsRaw.map((r) => r.ad_id).filter((id) => id && !known.has(id)))];
+            if (missing.length) list.push(...(await graphByIds(conn, edge, missing, metaFields, { effective_status: LIST_STATUSES })));
+        }
 
         const meta = new Map(list.map((x) => [x.id, x]));
         const rows = new Map();
