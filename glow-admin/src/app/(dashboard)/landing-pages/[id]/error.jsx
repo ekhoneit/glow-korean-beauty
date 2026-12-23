@@ -21,14 +21,14 @@ export default function Error({ error, reset }) {
             <div className="flex items-center gap-3">
                 <button
                     onClick={() => reset()}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-hover transition cursor-pointer shadow-sm"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-hover transition cursor-pointer shadow-sm"
                 >
                     <RotateCcw size={14} />
                     <span>Try Again</span>
                 </button>
                 <Link
                     href="/landing-pages"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition"
                 >
                     <ArrowLeft size={14} />
                     <span>Back to List</span>

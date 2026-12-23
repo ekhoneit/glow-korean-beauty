@@ -1156,7 +1156,7 @@ function DashboardContent() {
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-slate-200">
             <div>
-              <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-slate-800 font-philosopher">Admin Dashboard</h1>
+              <h1 className="text-2xl lg:text-2xl font-bold tracking-tight text-slate-800 font-philosopher">Admin Dashboard</h1>
               <p className="text-sm text-slate-500 mt-1">Overview of orders, sales performance, and operations.</p>
             </div>
             <div className="flex items-center gap-3">

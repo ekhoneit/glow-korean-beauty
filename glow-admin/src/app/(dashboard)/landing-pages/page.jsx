@@ -177,7 +177,7 @@ export default function LandingPagesListPage() {
                         </button>
                         <Link
                             href="/landing-pages/create"
-                            className="flex items-center gap-2 px-4 py-2.5 bg-secound hover:bg-secound-hover text-white rounded font-medium text-sm transition cursor-pointer"
+                            className="flex items-center gap-2 px-4 py-2 bg-secound hover:bg-secound-hover text-white rounded font-medium text-sm transition cursor-pointer"
                         >
                             <Plus size={18} />
                             <span>Create Landing Page</span>
@@ -194,7 +194,7 @@ export default function LandingPagesListPage() {
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search by title, slug, or product..."
-                            className="w-full pl-10 pr-4 py-2.5 rounded border border-stone-300 text-sm focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white"
+                            className="w-full pl-10 pr-4 py-2 rounded border border-stone-300 text-sm focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white"
                         />
                     </div>
                 </div>

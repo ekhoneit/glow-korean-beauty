@@ -281,7 +281,7 @@ const MidBannerSection = () => {
                         <div className="flex gap-3 pt-4">
                             <button
                                 type="submit"
-                                className="bg-secound text-white px-6 py-2 rounded hover:bg-secound-hover cursor-pointer"
+                                className="bg-secound text-white px-4 py-2 rounded hover:bg-secound-hover cursor-pointer"
                             >
                                 {editingId ? "Update Banner" : "Create Banner"}
                             </button>
@@ -301,7 +301,7 @@ const MidBannerSection = () => {
                                         setCustomCategory("");
                                         setErrors({});
                                     }}
-                                    className="bg-gray-500 text-white px-6 py-2 rounded hover:bg-gray-600"
+                                    className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600"
                                 >
                                     Cancel
                                 </button>
@@ -335,7 +335,7 @@ const MidBannerSection = () => {
                                             {formData.link && (
                                                 <a
                                                     href={formData.link}
-                                                    className="inline-block bg-white text-black px-6 py-2 rounded font-bold hover:bg-gray-100 transition-colors text-sm"
+                                                    className="inline-block bg-white text-black px-4 py-2 rounded font-bold hover:bg-gray-100 transition-colors text-sm"
                                                 >
                                                     Learn More
                                                 </a>

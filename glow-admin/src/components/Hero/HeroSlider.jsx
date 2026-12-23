@@ -310,7 +310,7 @@ const HeroSliderSection = () => {
             <Sparkles size={13} />
             <span>Home Page Hero Section</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Hero Slider & Showcase Manager</h1>
+          <h1 className="text-2xl sm:text-2xl font-black tracking-tight">Hero Slider & Showcase Manager</h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
             Choose products to feature in the hero section, set custom promo headlines, badges, and background banner images.
           </p>
@@ -549,7 +549,7 @@ const HeroSliderSection = () => {
               {hasPermission("cms.create") && (
                 <button
                   type="submit"
-                  className="bg-primary hover:bg-primary-hover text-white px-6 py-2.5 rounded-lg font-bold text-xs transition cursor-pointer shadow-sm active:scale-95"
+                  className="bg-primary hover:bg-primary-hover text-white px-4 py-2 rounded-lg font-bold text-xs transition cursor-pointer shadow-sm active:scale-95"
                 >
                   {editingId ? "Update Slide" : "Add to Hero Carousel"}
                 </button>
@@ -572,7 +572,7 @@ const HeroSliderSection = () => {
                     });
                     setErrors({});
                   }}
-                  className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-5 py-2.5 rounded-lg font-semibold text-xs cursor-pointer"
+                  className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-lg font-semibold text-xs cursor-pointer"
                 >
                   Cancel
                 </button>

@@ -305,7 +305,7 @@ const HeroCardSection = () => {
               {hasPermission('cms.create') && (
                 <button
                   type="submit"
-                  className="bg-secound text-white px-6 py-2 rounded hover:bg-secound-hover cursor-pointer"
+                  className="bg-secound text-white px-4 py-2 rounded hover:bg-secound-hover cursor-pointer"
                 >
                   {editingId ? "Update Hero" : "Create Hero"}
                 </button>
@@ -325,7 +325,7 @@ const HeroCardSection = () => {
                     setCustomCategory("");
                     setErrors({});
                   }}
-                  className="bg-gray-500 text-white px-6 py-2 rounded hover:bg-gray-600"
+                  className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600"
                 >
                   Cancel
                 </button>
@@ -359,7 +359,7 @@ const HeroCardSection = () => {
                       {formData.link && (
                         <a
                           href={formData.link}
-                          className="inline-block bg-white text-black px-8 py-3 rounded font-bold hover:bg-gray-100 transition-colors"
+                          className="inline-block bg-white text-black px-4 py-2 rounded font-bold hover:bg-gray-100 transition-colors"
                         >
                           Shop Now
                         </a>

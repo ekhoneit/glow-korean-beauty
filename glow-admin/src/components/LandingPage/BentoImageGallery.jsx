@@ -373,7 +373,7 @@ export const BentoImageGallery = () => {
                         <div className="flex gap-3 pt-4">
                             <button
                                 type="submit"
-                                className="bg-primary hover:bg-primary/90 text-white px-6 py-2 rounded text-sm font-semibold cursor-pointer transition-colors shadow-xs"
+                                className="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded text-sm font-semibold cursor-pointer transition-colors shadow-xs"
                             >
                                 {editingId ? "Update Card" : "Create Card"}
                             </button>

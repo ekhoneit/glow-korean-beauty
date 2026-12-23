@@ -726,7 +726,7 @@ const CouponEditModal = ({ isOpen, onClose, coupon, onSuccess }) => {
                         type="button"
                         onClick={handleClose}
                         disabled={loading}
-                        className="px-6 py-2.5 border border-gray-300 rounded bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-6 py-2 border border-gray-300 rounded bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         Cancel
                     </button>
@@ -734,7 +734,7 @@ const CouponEditModal = ({ isOpen, onClose, coupon, onSuccess }) => {
                     <button
                         type="submit"
                         disabled={!isValid || loading || !isDirty || (!appliesToAll && selectedProducts.length === 0 && selectedCategories.length === 0)}
-                        className={`px-6 py-2.5 rounded font-medium transition-all duration-200 ${!isValid || loading || !isDirty || (!appliesToAll && selectedProducts.length === 0 && selectedCategories.length === 0)
+                        className={`px-6 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || !isDirty || (!appliesToAll && selectedProducts.length === 0 && selectedCategories.length === 0)
                             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                             : "bg-secound hover:bg-secound-hover text-white cursor-pointer transform hover:scale-105 shadow-md hover:shadow-lg"
                             }`}

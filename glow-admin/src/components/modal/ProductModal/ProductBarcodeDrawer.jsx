@@ -814,7 +814,7 @@ export default function ProductBarcodeDrawer({
                                     type="button"
                                     onClick={handleDirectPrint}
                                     disabled={isGenerating || totalLabelsCount === 0}
-                                    className="flex items-center gap-2 px-5 py-2 bg-secound hover:bg-secound-hover text-white rounded font-medium text-xs shadow-xs transition duration-200 cursor-pointer disabled:opacity-50"
+                                    className="flex items-center gap-2 px-4 py-2 bg-secound hover:bg-secound-hover text-white rounded font-medium text-xs shadow-xs transition duration-200 cursor-pointer disabled:opacity-50"
                                 >
                                     {isGenerating ? (
                                         <Loader2 size={14} className="animate-spin" />

@@ -753,7 +753,7 @@ const BundleEditModal = ({ isOpen, onClose, bundle, onSuccess }) => {
                                                     name="discountType"
                                                     value={formData.discountType}
                                                     onChange={handleInputChange}
-                                                    className="w-full px-4 py-3 border-2 border-white rounded focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-100 transition-all bg-white"
+                                                    className="w-full px-4 py-2 border-2 border-white rounded focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-100 transition-all bg-white"
                                                 >
                                                     <option value="Percentage">Percentage (%)</option>
                                                     <option value="Fixed">Fixed Amount (৳)</option>
@@ -772,7 +772,7 @@ const BundleEditModal = ({ isOpen, onClose, bundle, onSuccess }) => {
                                                         onChange={handleInputChange}
                                                         min="0"
                                                         step="0.01"
-                                                        className={`w-full px-4 py-3 pr-12 border-2 rounded focus:outline-none focus:ring-4 transition-all bg-white ${errors.discountValue
+                                                        className={`w-full px-4 py-2 pr-12 border-2 rounded focus:outline-none focus:ring-4 transition-all bg-white ${errors.discountValue
                                                             ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
                                                             : 'border-white focus:border-amber-500 focus:ring-amber-100'
                                                             }`}
@@ -865,7 +865,7 @@ const BundleEditModal = ({ isOpen, onClose, bundle, onSuccess }) => {
                                 <button
                                     type="button"
                                     onClick={onClose}
-                                    className="px-6 py-3 text-gray-700 font-medium border-2 border-gray-300 rounded hover:bg-gray-100 transition-all cursor-pointer"
+                                    className="px-6 py-2 text-gray-700 font-medium border-2 border-gray-300 rounded hover:bg-gray-100 transition-all cursor-pointer"
                                 >
                                     Cancel
                                 </button>

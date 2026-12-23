@@ -458,7 +458,7 @@ const OurMember = () => {
                                         name="name"
                                         value={formData.name}
                                         onChange={handleChange}
-                                        className={`w-full pl-10 pr-4 py-2.5 rounded border ${errors.name ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-1 focus:border-transparent transition-all duration-200`}
+                                        className={`w-full pl-10 pr-4 py-2 rounded border ${errors.name ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-1 focus:border-transparent transition-all duration-200`}
                                         placeholder="Enter full name"
                                         disabled={isSubmitting}
                                     />
@@ -485,7 +485,7 @@ const OurMember = () => {
                                         name="role"
                                         value={formData.role}
                                         onChange={handleChange}
-                                        className={`w-full pl-10 pr-4 py-2.5 rounded border ${errors.role ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-1 focus:border-transparent transition-all duration-200`}
+                                        className={`w-full pl-10 pr-4 py-2 rounded border ${errors.role ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-1 focus:border-transparent transition-all duration-200`}
                                         placeholder="e.g., CEO, Software Engineer, Marketing Manager"
                                         disabled={isSubmitting}
                                     />
@@ -512,7 +512,7 @@ const OurMember = () => {
                                         name="department"
                                         value={formData.department}
                                         onChange={handleChange}
-                                        className={`w-full pl-10 pr-4 py-2.5 rounded border ${errors.department ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-1 focus:border-transparent transition-all duration-200`}
+                                        className={`w-full pl-10 pr-4 py-2 rounded border ${errors.department ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-1 focus:border-transparent transition-all duration-200`}
                                         placeholder="e.g., Engineering, Sales, Human Resources"
                                         disabled={isSubmitting}
                                     />
@@ -535,7 +535,7 @@ const OurMember = () => {
                                     value={formData.description}
                                     onChange={handleChange}
                                     rows="4"
-                                    className={`w-full px-4 py-2.5 rounded border ${errors.description ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-1 focus:border-transparent transition-all duration-200`}
+                                    className={`w-full px-4 py-2 rounded border ${errors.description ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-1 focus:border-transparent transition-all duration-200`}
                                     placeholder="Write a brief description about the team member..."
                                     disabled={isSubmitting}
                                 />
@@ -668,7 +668,7 @@ const OurMember = () => {
                                 <button
                                     type="submit"
                                     disabled={isSubmitting}
-                                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     {isSubmitting ? (
                                         <>
@@ -685,7 +685,7 @@ const OurMember = () => {
                                 <button
                                     type="button"
                                     onClick={handleCloseModal}
-                                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-all duration-200"
+                                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-all duration-200"
                                 >
                                     <X className="h-4 w-4" />
                                     Cancel

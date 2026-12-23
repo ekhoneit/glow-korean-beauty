@@ -236,7 +236,7 @@ export default function DiscountFormModal({ isOpen, onClose, onSuccess, campaign
                             const on = f.campaignType === t.value;
                             return (
                                 <button type="button" key={t.value} onClick={() => set("campaignType", t.value)}
-                                    className={`flex flex-col items-center gap-1 px-2 py-3 rounded-lg border text-center cursor-pointer transition-all ${on ? "border-secound bg-amber-50 text-secound shadow-xs" : "border-gray-200 text-gray-600 hover:border-gray-300"}`}>
+                                    className={`flex flex-col items-center gap-1 px-2 py-2 rounded-lg border text-center cursor-pointer transition-all ${on ? "border-secound bg-amber-50 text-secound shadow-xs" : "border-gray-200 text-gray-600 hover:border-gray-300"}`}>
                                     <Icon size={18} />
                                     <span className="text-[11px] font-semibold leading-tight">{t.label}</span>
                                 </button>

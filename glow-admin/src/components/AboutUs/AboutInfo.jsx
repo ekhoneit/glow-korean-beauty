@@ -209,7 +209,7 @@ const AboutInfo = () => {
                                                     name="title"
                                                     value={aboutData.title}
                                                     onChange={handleAboutChange}
-                                                    className={`w-full px-4 py-2.5 rounded border ${errors.title ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
+                                                    className={`w-full px-4 py-2 rounded border ${errors.title ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
                                                     placeholder="e.g., About Our Company"
                                                     disabled={isSubmitting}
                                                 />
@@ -232,7 +232,7 @@ const AboutInfo = () => {
                                                     name="sub_title"
                                                     value={aboutData.sub_title}
                                                     onChange={handleAboutChange}
-                                                    className={`w-full px-4 py-2.5 rounded border ${errors.sub_title ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
+                                                    className={`w-full px-4 py-2 rounded border ${errors.sub_title ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
                                                     placeholder="e.g., Your Trusted Partner Since 2020"
                                                     disabled={isSubmitting}
                                                 />
@@ -254,7 +254,7 @@ const AboutInfo = () => {
                                                 value={aboutData.description}
                                                 onChange={handleAboutChange}
                                                 rows="6"
-                                                className={`w-full px-4 py-2.5 rounded border ${errors.description ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
+                                                className={`w-full px-4 py-2 rounded border ${errors.description ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
                                                 placeholder="Tell your company's story, mission, and values..."
                                                 disabled={isSubmitting}
                                             />
@@ -373,7 +373,7 @@ const AboutInfo = () => {
                                     <button
                                         type="submit"
                                         disabled={isSubmitting}
-                                        className="flex items-center gap-2 px-6 py-2.5 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                                        className="flex items-center gap-2 px-4 py-2 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
                                     >
                                         {isSubmitting ? (
                                             <>

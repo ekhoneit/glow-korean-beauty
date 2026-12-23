@@ -167,7 +167,7 @@ const CollectionAddModal = ({ isOpen, onClose, onSuccess }) => {
                         type="button"
                         onClick={handleClose}
                         disabled={loading}
-                        className="px-5 py-2.5 border border-gray-300 rounded bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors duration-200 disabled:opacity-50"
+                        className="px-5 py-2 border border-gray-300 rounded bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors duration-200 disabled:opacity-50"
                     >
                         Cancel
                     </button>
@@ -175,7 +175,7 @@ const CollectionAddModal = ({ isOpen, onClose, onSuccess }) => {
                     <button
                         type="submit"
                         disabled={!isValid || loading}
-                        className={`px-6 py-2.5 rounded font-medium transition-all duration-200 ${
+                        className={`px-6 py-2 rounded font-medium transition-all duration-200 ${
                             !isValid || loading
                                 ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                                 : "bg-secound hover:bg-secound-hover text-white cursor-pointer"

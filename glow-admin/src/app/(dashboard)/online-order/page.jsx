@@ -1410,7 +1410,7 @@ const Order = () => {
                             <button
                                 onClick={handleExportExcel}
                                 disabled={isExporting}
-                                className="w-full sm:w-auto justify-center flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 border border-secound hover:bg-secound text-secound hover:text-white rounded font-medium cursor-pointer transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm"
+                                className="w-full sm:w-auto justify-center flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2 border border-secound hover:bg-secound text-secound hover:text-white rounded font-medium cursor-pointer transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm"
                             >
                                 {isExporting ? (
                                     <>
@@ -1430,7 +1430,7 @@ const Order = () => {
                                 <button
                                     onClick={() => setOpenBulkDropdown(prev => !prev)}
                                     disabled={isDownloadingAll || (selectedOrderIds.length === 0 && filteredOrders.length === 0)}
-                                    className={`w-full sm:w-auto justify-center flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded font-medium cursor-pointer transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs text-xs sm:text-sm ${selectedOrderIds.length > 0
+                                    className={`w-full sm:w-auto justify-center flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2 rounded font-medium cursor-pointer transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs text-xs sm:text-sm ${selectedOrderIds.length > 0
                                         ? "bg-amber-600 hover:bg-amber-700 text-white"
                                         : "bg-secound hover:bg-secound-hover text-white"
                                         }`}
@@ -1552,7 +1552,7 @@ const Order = () => {
                         {hasPermission('order.create') && (
                             <button
                                 onClick={addModal.open}
-                                className="col-span-2 sm:col-span-1 order-first sm:order-last w-full sm:w-auto justify-center flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 bg-secound hover:bg-secound-hover text-white rounded font-medium cursor-pointer transition-colors duration-200 text-xs sm:text-sm shadow-xs"
+                                className="col-span-2 sm:col-span-1 order-first sm:order-last w-full sm:w-auto justify-center flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2 bg-secound hover:bg-secound-hover text-white rounded font-medium cursor-pointer transition-colors duration-200 text-xs sm:text-sm shadow-xs"
                             >
                                 <Plus size={16} />
                                 <span>Add Order</span>

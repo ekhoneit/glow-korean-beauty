@@ -102,7 +102,7 @@ export default function DuplicateOrderSettingsPage() {
             type="button"
             onClick={handleSubmit}
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#D48B80] rounded-lg hover:bg-[#e0450e] disabled:opacity-50 transition shadow-sm cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#D48B80] rounded-lg hover:bg-[#e0450e] disabled:opacity-50 transition shadow-sm cursor-pointer"
           >
             <Check className="w-4 h-4" />
             {saving ? "Saving..." : "Save Changes"}
@@ -183,7 +183,7 @@ export default function DuplicateOrderSettingsPage() {
                       duplicateOrderWindowHours: Math.max(1, parseInt(e.target.value) || 1)
                     })
                   }
-                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-[#D48B80] focus:bg-white transition"
+                  className="w-full px-3.5 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-[#D48B80] focus:bg-white transition"
                   placeholder="24"
                 />
                 <span className="absolute right-3.5 top-2.5 text-xs text-gray-400 font-medium">
@@ -249,7 +249,7 @@ export default function DuplicateOrderSettingsPage() {
               onChange={(e) =>
                 setFormData({ ...formData, duplicateOrderMessage: e.target.value })
               }
-              className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-[#D48B80] focus:bg-white transition"
+              className="w-full px-3.5 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-[#D48B80] focus:bg-white transition"
               placeholder="You recently placed an order. Our team is processing it. If you need to make changes, please contact us."
             />
             <div className="flex items-start gap-2 p-3 bg-blue-50/70 border border-blue-200/60 rounded-lg text-xs text-blue-800">
@@ -289,7 +289,7 @@ export default function DuplicateOrderSettingsPage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold text-white bg-[#D48B80] rounded-lg hover:bg-[#e0450e] disabled:opacity-50 transition shadow cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#D48B80] rounded-lg hover:bg-[#e0450e] disabled:opacity-50 transition shadow cursor-pointer"
           >
             <Check className="w-4 h-4" />
             {saving ? "Saving..." : "Save Settings"}

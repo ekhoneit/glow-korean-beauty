@@ -125,7 +125,7 @@ export default function BrandingSettingsPage() {
             <Palette size={14} />
             <span>Storefront Theme & Branding</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          <h1 className="text-2xl sm:text-2xl font-extrabold tracking-tight">
             Logo, Favicon & Brand Colors
           </h1>
           <p className="text-slate-500 text-sm mt-1 max-w-2xl">
@@ -337,7 +337,7 @@ export default function BrandingSettingsPage() {
                     type="color"
                     value={formData.primaryColor}
                     onChange={(e) => handleColorChange("primaryColor", e.target.value)}
-                    className="w-12 h-10 rounded-lg border border-slate-300 cursor-pointer p-0.5 bg-white"
+                    className="w-12 h-9 rounded-lg border border-slate-300 cursor-pointer p-0.5 bg-white"
                   />
                   <input
                     type="text"
@@ -368,7 +368,7 @@ export default function BrandingSettingsPage() {
                     type="color"
                     value={formData.secondaryColor}
                     onChange={(e) => handleColorChange("secondaryColor", e.target.value)}
-                    className="w-12 h-10 rounded-lg border border-slate-300 cursor-pointer p-0.5 bg-white"
+                    className="w-12 h-9 rounded-lg border border-slate-300 cursor-pointer p-0.5 bg-white"
                   />
                   <input
                     type="text"

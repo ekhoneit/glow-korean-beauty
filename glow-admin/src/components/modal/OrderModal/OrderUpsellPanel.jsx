@@ -400,7 +400,7 @@ export default function OrderUpsellPanel({ order: orderProp, orderId, onAdded, c
             type="button"
             onClick={handleSave}
             disabled={saving || lines.length === 0}
-            className="w-full py-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
+            className="w-full py-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
           >
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
             {saving ? "Adding…" : `Add ${lines.length || ""} product${lines.length === 1 ? "" : "s"} to order`}

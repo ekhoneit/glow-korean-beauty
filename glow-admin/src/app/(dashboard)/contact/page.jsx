@@ -277,7 +277,7 @@ const ContactPage = () => {
                       name="title"
                       value={formData.title}
                       onChange={handleChange}
-                      className={`w-full px-4 py-2.5 rounded border ${errors.title ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
+                      className={`w-full px-4 py-2 rounded border ${errors.title ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
                       placeholder="e.g., Contact Us, Get in Touch"
                       disabled={isSubmitting}
                     />
@@ -309,7 +309,7 @@ const ContactPage = () => {
                       value={formData.description}
                       onChange={handleChange}
                       rows="3"
-                      className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
+                      className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                       placeholder="Brief description about how to contact your company..."
                       disabled={isSubmitting}
                     />
@@ -336,7 +336,7 @@ const ContactPage = () => {
                       value={formData.address}
                       onChange={handleChange}
                       rows="2"
-                      className={`w-full px-4 py-2.5 rounded border ${errors.address ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
+                      className={`w-full px-4 py-2 rounded border ${errors.address ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
                       placeholder="Complete physical address"
                       disabled={isSubmitting}
                     />
@@ -354,7 +354,7 @@ const ContactPage = () => {
                       name="google_map"
                       value={formData.google_map}
                       onChange={handleChange}
-                      className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
+                      className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                       placeholder="Enter embed scr url"
                       disabled={isSubmitting}
                     />
@@ -381,7 +381,7 @@ const ContactPage = () => {
                       name="phone_number"
                       value={formData.phone_number}
                       onChange={handleChange}
-                      className={`w-full px-4 py-2.5 rounded border ${errors.phone_number ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
+                      className={`w-full px-4 py-2 rounded border ${errors.phone_number ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
                       placeholder="+1 (555) 123-4567"
                       disabled={isSubmitting}
                     />
@@ -399,7 +399,7 @@ const ContactPage = () => {
                       name="telephone"
                       value={formData.telephone}
                       onChange={handleChange}
-                      className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
+                      className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                       placeholder="+1 (555) 987-6543"
                       disabled={isSubmitting}
                     />
@@ -414,7 +414,7 @@ const ContactPage = () => {
                       name="primary_email"
                       value={formData.primary_email}
                       onChange={handleChange}
-                      className={`w-full px-4 py-2.5 rounded border ${errors.primary_email ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
+                      className={`w-full px-4 py-2 rounded border ${errors.primary_email ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
                       placeholder="primary@example.com"
                       disabled={isSubmitting}
                     />
@@ -432,7 +432,7 @@ const ContactPage = () => {
                       name="secondary_email"
                       value={formData.secondary_email}
                       onChange={handleChange}
-                      className={`w-full px-4 py-2.5 rounded border ${errors.secondary_email ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
+                      className={`w-full px-4 py-2 rounded border ${errors.secondary_email ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-primary'} focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200`}
                       placeholder="secondary@example.com"
                       disabled={isSubmitting}
                     />
@@ -461,7 +461,7 @@ const ContactPage = () => {
                     name="facebook_group"
                     value={formData.facebook_group}
                     onChange={handleChange}
-                    className="w-full px-4 py-2.5 rounded border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
+                    className="w-full px-4 py-2 rounded border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                     placeholder="https://www.facebook.com/groups/your-group"
                     disabled={isSubmitting}
                   />
@@ -478,7 +478,7 @@ const ContactPage = () => {
                       name="facebook"
                       value={formData.facebook}
                       onChange={handleChange}
-                      className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
+                      className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                       placeholder="Enter facebook url"
                       disabled={isSubmitting}
                     />
@@ -493,7 +493,7 @@ const ContactPage = () => {
                       name="linkedIn"
                       value={formData.linkedIn}
                       onChange={handleChange}
-                      className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
+                      className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                       placeholder="Enter linkedin url"
                       disabled={isSubmitting}
                     />
@@ -508,7 +508,7 @@ const ContactPage = () => {
                       name="youtube"
                       value={formData.youtube}
                       onChange={handleChange}
-                      className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
+                      className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                       placeholder="Enter youtube url..."
                       disabled={isSubmitting}
                     />
@@ -523,7 +523,7 @@ const ContactPage = () => {
                       name="instagram"
                       value={formData.instagram}
                       onChange={handleChange}
-                      className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
+                      className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                       placeholder="Enter instagram url..."
                       disabled={isSubmitting}
                     />
@@ -538,7 +538,7 @@ const ContactPage = () => {
                       name="twitter"
                       value={formData.twitter}
                       onChange={handleChange}
-                      className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
+                      className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                       placeholder="Enter twitter url..."
                       disabled={isSubmitting}
                     />
@@ -552,7 +552,7 @@ const ContactPage = () => {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-6 py-2.5 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                    className="px-6 py-2 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
                   >
                     {isSubmitting ? (
                       <span className="flex items-center gap-2">
@@ -574,7 +574,7 @@ const ContactPage = () => {
                         type="button"
                         onClick={handleDelete}
                         disabled={isSubmitting}
-                        className="px-6 py-2.5 bg-red-50 text-red-600 rounded hover:bg-red-600 hover:text-white transition-all duration-200 border border-red-200"
+                        className="px-6 py-2 bg-red-50 text-red-600 rounded hover:bg-red-600 hover:text-white transition-all duration-200 border border-red-200"
                       >
                         Delete Contact
                       </button>

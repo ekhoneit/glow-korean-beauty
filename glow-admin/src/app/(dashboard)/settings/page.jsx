@@ -155,7 +155,7 @@ const AccountContent = ({ user }) => {
                                 type="text"
                                 value={displayName}
                                 onChange={(e) => setFullName(e.target.value)}
-                                className="w-full px-4 py-3 bg-stone-50 border border-stone-100 rounded"
+                                className="w-full px-4 py-2 bg-stone-50 border border-stone-100 rounded"
                                 placeholder="Enter your full name"
                                 disabled
 
@@ -171,7 +171,7 @@ const AccountContent = ({ user }) => {
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                className="w-full px-4 py-3 bg-stone-50 border border-stone-100 rounded"
+                                className="w-full px-4 py-2 bg-stone-50 border border-stone-100 rounded"
                                 disabled
                             />
                         </div>
@@ -221,7 +221,7 @@ const AccountContent = ({ user }) => {
                                     type={showCurrentPassword ? "text" : "password"}
                                     value={currentPassword}
                                     onChange={(e) => setCurrentPassword(e.target.value)}
-                                    className="w-full border border-gray-300 bg-white px-4 py-2.5 pr-10 text-sm text-gray-800 rounded placeholder:text-gray-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                                    className="w-full border border-gray-300 bg-white px-4 py-2 pr-10 text-sm text-gray-800 rounded placeholder:text-gray-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                     placeholder="Enter current password"
                                     required
                                     disabled={isPasswordLoading}
@@ -256,7 +256,7 @@ const AccountContent = ({ user }) => {
                                     type={showNewPassword ? "text" : "password"}
                                     value={newPassword}
                                     onChange={(e) => setNewPassword(e.target.value)}
-                                    className="w-full border border-gray-300 bg-white px-4 py-2.5 pr-10 text-sm text-gray-800 rounded placeholder:text-gray-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                                    className="w-full border border-gray-300 bg-white px-4 py-2 pr-10 text-sm text-gray-800 rounded placeholder:text-gray-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                     placeholder="Enter new password rounded"
                                     required
                                     minLength={6}
@@ -295,7 +295,7 @@ const AccountContent = ({ user }) => {
                                     type={showConfirmPassword ? "text" : "password"}
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
-                                    className="w-full border border-gray-300 bg-white px-4 py-2.5 pr-10 text-sm text-gray-800 rounded placeholder:text-gray-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                                    className="w-full border border-gray-300 bg-white px-4 py-2 pr-10 text-sm text-gray-800 rounded placeholder:text-gray-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                     placeholder="Confirm new password rounded"
                                     required
                                     minLength={6}
@@ -325,7 +325,7 @@ const AccountContent = ({ user }) => {
                         <button
                             type="submit"
                             disabled={isPasswordLoading}
-                            className="mt-4 w-full border border-secound bg-secound py-2.5 text-md  font-medium font-exo tracking-[0.2em] text-white transition-colors hover:bg-white hover:text-secound disabled:bg-gray-400 disabled:cursor-not-allowed rounded"
+                            className="mt-4 w-full border border-secound bg-secound py-2 text-md  font-medium font-exo tracking-[0.2em] text-white transition-colors hover:bg-white hover:text-secound disabled:bg-gray-400 disabled:cursor-not-allowed rounded"
                         >
                             {isPasswordLoading ? (
                                 <span className="flex items-center justify-center gap-2">

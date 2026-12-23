@@ -155,7 +155,7 @@ const DiscountCampaignsPage = () => {
                     {hasPermission('discount.create') && (
                         <button
                             onClick={addModal.open}
-                            className="flex items-center gap-2 px-4 py-2.5 bg-secound hover:bg-secound-hover text-white rounded font-medium transition-colors cursor-pointer"
+                            className="flex items-center gap-2 px-4 py-2 bg-secound hover:bg-secound-hover text-white rounded font-medium transition-colors cursor-pointer"
                         >
                             <Plus size={18} />
                             Create Campaign

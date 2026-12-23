@@ -42,7 +42,7 @@ const ProductErrorModal = ({ isOpen, onClose, title = "Action Failed", message, 
                     <button
                         type="button"
                         onClick={onClose}
-                        className="w-full py-2.5 px-4 bg-primary hover:bg-primary/90 text-white font-medium text-sm rounded-lg transition shadow-xs cursor-pointer"
+                        className="w-full py-2 px-4 bg-primary hover:bg-primary/90 text-white font-medium text-sm rounded-lg transition shadow-xs cursor-pointer"
                     >
                         I Understand / Fix Now
                     </button>

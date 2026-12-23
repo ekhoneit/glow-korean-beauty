@@ -155,7 +155,7 @@ function TrackingSettings() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 h-10 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary-hover disabled:opacity-60 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 h-9 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary-hover disabled:opacity-60 transition-colors cursor-pointer"
           >
             <Check size={16} /> {saving ? "Saving..." : "Save Tracking Settings"}
           </button>

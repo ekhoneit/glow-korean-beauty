@@ -290,7 +290,7 @@ const RolePermissionManager = () => {
                                     <button
                                         onClick={handleSubmit}
                                         disabled={loading || !selectedRole || loadingPermissions}
-                                        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-secound hover:bg-secound-hover disabled:opacity-50 disabled:cursor-not-allowed text-white rounded text-sm font-medium transition cursor-pointer"
+                                        className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-secound hover:bg-secound-hover disabled:opacity-50 disabled:cursor-not-allowed text-white rounded text-sm font-medium transition cursor-pointer"
                                     >
                                         {loading ? (
                                             <>

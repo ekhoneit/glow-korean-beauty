@@ -134,7 +134,7 @@ export default function OrderBumpSelector({
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search product for order bump by name or SKU..."
-                    className="w-full pl-9 pr-4 py-2.5 rounded border border-stone-300 text-sm font-hind focus:outline-none focus:border-[#D48B80] focus:ring-2 focus:ring-[#D48B80]/20 bg-white"
+                    className="w-full pl-9 pr-4 py-2 rounded border border-stone-300 text-sm font-hind focus:outline-none focus:border-[#D48B80] focus:ring-2 focus:ring-[#D48B80]/20 bg-white"
                   />
                 </div>
                 <div className="max-h-52 overflow-y-auto border border-gray-200 rounded-lg divide-y divide-gray-100 bg-white">

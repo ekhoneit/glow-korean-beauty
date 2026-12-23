@@ -1193,7 +1193,7 @@ function FollowUpContent() {
                   <button
                     type="submit"
                     disabled={submittingLog}
-                    className="w-full py-2.5 rounded bg-secound hover:bg-secound-hover text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                    className="w-full py-2 rounded bg-secound hover:bg-secound-hover text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
                   >
                     {submittingLog ? "Saving..." : "Save Call Log"}
                   </button>

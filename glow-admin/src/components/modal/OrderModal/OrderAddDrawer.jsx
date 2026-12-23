@@ -756,7 +756,7 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
                                                                 }}
                                                                 onFocus={() => setIsCustomerSearchOpen(true)}
                                                                 placeholder="Search by name, phone, email..."
-                                                                className={`w-full pl-9 pr-8 py-2.5 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 ${
+                                                                className={`w-full pl-9 pr-8 py-2 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 ${
                                                                     errors.customerId
                                                                         ? "border-red-300 focus:border-red-500 focus:ring-red-200"
                                                                         : "border-gray-300 focus:border-secound focus:ring-secound/20 hover:border-gray-400"
@@ -851,7 +851,7 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
                                                     <input
                                                         type="date"
                                                         {...register("orderDate", { required: "Order date is required" })}
-                                                        className={`w-full px-3 py-2.5 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 ${
+                                                        className={`w-full px-3 py-2 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 ${
                                                             errors.orderDate
                                                                 ? "border-red-300 focus:border-red-500 focus:ring-red-200"
                                                                 : "border-gray-300 focus:border-secound focus:ring-secound/20 hover:border-gray-400"
@@ -876,7 +876,7 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
                                                         {...register("shippingAddressId", { required: "Shipping address is required" })}
                                                         onChange={(e) => handleShippingAddressChange(e.target.value)}
                                                         value={shippingAddressId}
-                                                        className={`w-full px-3 py-2.5 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 ${
+                                                        className={`w-full px-3 py-2 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 ${
                                                             !selectedCustomerId || customerAddresses.length === 0
                                                                 ? "bg-gray-100 text-gray-400 cursor-not-allowed"
                                                                 : ""
@@ -994,7 +994,7 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
                                                     value={productSearchQuery}
                                                     onChange={(e) => setProductSearchQuery(e.target.value)}
                                                     onFocus={() => productSearchQuery.trim() && setShowSearchResults(true)}
-                                                    className="w-full pl-10 pr-10 py-2.5 rounded-md border border-gray-300 text-sm transition focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 hover:border-gray-400 shadow-2xs"
+                                                    className="w-full pl-10 pr-10 py-2 rounded-md border border-gray-300 text-sm transition focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 hover:border-gray-400 shadow-2xs"
                                                     disabled={isSubmitting}
                                                 />
                                                 {isSearching && (
@@ -1485,7 +1485,7 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
                                         <button
                                             type="button"
                                             onClick={onClose}
-                                            className="px-5 py-2.5 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-100 transition font-medium text-sm cursor-pointer disabled:opacity-50"
+                                            className="px-5 py-2 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-100 transition font-medium text-sm cursor-pointer disabled:opacity-50"
                                             disabled={isSubmitting}
                                         >
                                             Cancel
@@ -1493,7 +1493,7 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
                                         <button
                                             type="submit"
                                             disabled={isSubmitting || orderItems.length === 0 || !selectedCustomerId || !orderDate || !shippingAddressId}
-                                            className="px-7 py-2.5 rounded-md bg-secound text-white hover:bg-secound-hover disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm transition font-medium text-sm cursor-pointer"
+                                            className="px-7 py-2 rounded-md bg-secound text-white hover:bg-secound-hover disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm transition font-medium text-sm cursor-pointer"
                                         >
                                             {isSubmitting && <Loader2 className="animate-spin" size={16} />}
                                             {isSubmitting ? "Creating Order..." : "Confirm Order"}

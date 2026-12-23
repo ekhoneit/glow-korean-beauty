@@ -158,8 +158,9 @@ export const NAVIGATION_ITEMS = [
     section: "Shipping",
     subItems: [
       { name: "Courier Setup", href: "/courier-setup", icon: Settings, permission: "courier.setup" },
-      { name: "SteadFast", href: "/steadfast", icon: Truck, permission: "courier.steadfast" },
+      { name: "Steadfast", href: "/steadfast", icon: Truck, permission: "courier.steadfast" },
       { name: "Pathao", href: "/pathao", icon: Truck, permission: "courier.pathao" },
+      { name: "Delivery Charge", href: "/delivery-charge", icon: Truck, permission: "cms.update" },
       { name: "Fraud Check", href: "/fraud-check-settings", icon: ShieldCheck, permission: ["courier.steadfast", "courier.pathao"] },
     ]
   },
@@ -173,7 +174,7 @@ export const NAVIGATION_ITEMS = [
     subItems: [
       { name: "Ads Manager", href: "/marketing/ads-manager", icon: BarChart3, permission: ["marketing.ads_manager_view", "marketing.ads_manager_connect"] },
       { name: "Ad Spend Entry", href: "/marketing/ad-spend", icon: PenLine, permission: ["marketing.ad_spend_create", "marketing.ad_spend_manage"] },
-      { name: "Ads P&L Dashboard", href: "/marketing/pnl", icon: TrendingUp, permission: "marketing.pnl_view" },
+      { name: "Ads P&L", href: "/marketing/pnl", icon: TrendingUp, permission: "marketing.pnl_view" },
       { name: "Agent Confirmations", href: "/marketing/pnl/confirmations", icon: UserCheck, permission: "marketing.agent_confirmations_view" },
     ]
   },
@@ -205,7 +206,7 @@ export const NAVIGATION_ITEMS = [
     section: "Marketing",
     subItems: [
       { name: "Google Analytics", href: "/google-analytics", icon: BarChart3, permission: "analytics.google_view" },
-      { name: "Pixel, GTM & GA", href: "/tracking-settings", icon: Activity, permission: ["cms.update", "analytics.ga_connect", "analytics.capi_manage", "marketing.ads_manager_connect"] },
+      { name: "Pixel & Ad Connections", href: "/tracking-settings", icon: Activity, permission: ["cms.update", "analytics.ga_connect", "analytics.capi_manage", "marketing.ads_manager_connect"] },
     ]
   },
 
@@ -257,8 +258,8 @@ export const NAVIGATION_ITEMS = [
     section: "Administration",
     subItems: [
       { name: "All Users", href: "/admin-management", icon: User, permission: ["dashboard.create_admin", "user_role.view", "access_management.view"] },
-      { name: "Role Manage", href: "/role-management", icon: Shield, permission: "role_management.view" },
-      { name: "Role Create", href: "/create-role", icon: Key, permission: "role_management.create" },
+      { name: "Roles", href: "/role-management", icon: Shield, permission: "role_management.view" },
+      { name: "Create Role", href: "/create-role", icon: Key, permission: "role_management.create" },
       { name: "Permissions", href: "/create-permissions", icon: Key, permission: ["user_permission.view", "access_management.assign_role_permissions"] },
     ]
   },
@@ -270,7 +271,6 @@ export const NAVIGATION_ITEMS = [
     subItems: [
       { name: "My Account", href: "/settings", icon: Settings, permission: null },
       { name: "Branding & Colors", href: "/branding-settings", icon: Palette, permission: "cms.update" },
-      { name: "Delivery Charge", href: "/delivery-charge", icon: Truck, permission: "cms.update" },
       { name: "Duplicate Orders", href: "/duplicate-order-settings", icon: CopyCheck, permission: "access_management.view" },
     ]
   },

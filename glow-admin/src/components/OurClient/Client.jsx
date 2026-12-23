@@ -469,24 +469,24 @@ const ClientManagement = () => {
                                 <div className="space-y-5">
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">Client Name <span className="text-red-500">*</span></label>
-                                        <input type="text" name="name" value={formData.name} onChange={handleChange} className={`w-full px-4 py-2.5 rounded border ${errors.name ? 'border-red-500' : 'border-gray-300'} focus:outline-none focus:ring-2 focus:ring-blue-500`} placeholder="Enter client name" disabled={isSubmitting} />
+                                        <input type="text" name="name" value={formData.name} onChange={handleChange} className={`w-full px-4 py-2 rounded border ${errors.name ? 'border-red-500' : 'border-gray-300'} focus:outline-none focus:ring-2 focus:ring-blue-500`} placeholder="Enter client name" disabled={isSubmitting} />
                                         {formData.name && <p className="mt-1 text-xs text-gray-500">Slug will be: {formData.name.toLowerCase().replace(/[^\w\s-]/g, '').replace(/\s+/g, '-')}</p>}
                                         {errors.name && <p className="mt-1 text-sm text-red-600 flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.name}</p>}
                                     </div>
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div><label className="block text-sm font-medium text-gray-700 mb-2">Category <span className="text-red-500">*</span></label><input type="text" name="category" value={formData.category} onChange={handleChange} className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Enterprise, Startup" disabled={isSubmitting} />{errors.category && <p className="mt-1 text-sm text-red-600">{errors.category}</p>}</div>
-                                        <div><label className="block text-sm font-medium text-gray-700 mb-2">Industry <span className="text-red-500">*</span></label><input type="text" name="industry" value={formData.industry} onChange={handleChange} className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Technology, Healthcare" disabled={isSubmitting} />{errors.industry && <p className="mt-1 text-sm text-red-600">{errors.industry}</p>}</div>
+                                        <div><label className="block text-sm font-medium text-gray-700 mb-2">Category <span className="text-red-500">*</span></label><input type="text" name="category" value={formData.category} onChange={handleChange} className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Enterprise, Startup" disabled={isSubmitting} />{errors.category && <p className="mt-1 text-sm text-red-600">{errors.category}</p>}</div>
+                                        <div><label className="block text-sm font-medium text-gray-700 mb-2">Industry <span className="text-red-500">*</span></label><input type="text" name="industry" value={formData.industry} onChange={handleChange} className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Technology, Healthcare" disabled={isSubmitting} />{errors.industry && <p className="mt-1 text-sm text-red-600">{errors.industry}</p>}</div>
                                     </div>
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div><label className="block text-sm font-medium text-gray-700 mb-2">Location <span className="text-red-500">*</span></label><input type="text" name="location" value={formData.location} onChange={handleChange} className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Dhaka, Bangladesh" disabled={isSubmitting} />{errors.location && <p className="mt-1 text-sm text-red-600">{errors.location}</p>}</div>
-                                        <div><label className="block text-sm font-medium text-gray-700 mb-2">Founded Year <span className="text-red-500">*</span></label><input type="number" name="founded" value={formData.founded} onChange={handleChange} className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., 2026" disabled={isSubmitting} />{errors.founded && <p className="mt-1 text-sm text-red-600">{errors.founded}</p>}</div>
+                                        <div><label className="block text-sm font-medium text-gray-700 mb-2">Location <span className="text-red-500">*</span></label><input type="text" name="location" value={formData.location} onChange={handleChange} className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., Dhaka, Bangladesh" disabled={isSubmitting} />{errors.location && <p className="mt-1 text-sm text-red-600">{errors.location}</p>}</div>
+                                        <div><label className="block text-sm font-medium text-gray-700 mb-2">Founded Year <span className="text-red-500">*</span></label><input type="number" name="founded" value={formData.founded} onChange={handleChange} className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g., 2026" disabled={isSubmitting} />{errors.founded && <p className="mt-1 text-sm text-red-600">{errors.founded}</p>}</div>
                                     </div>
 
-                                    <div><label className="block text-sm font-medium text-gray-700 mb-2">Website URL</label><input type="url" name="websiteUrl" value={formData.websiteUrl} onChange={handleChange} className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://example.com" disabled={isSubmitting} /></div>
-                                    <div><label className="block text-sm font-medium text-gray-700 mb-2">Description <span className="text-red-500">*</span></label><textarea name="description" value={formData.description} onChange={handleChange} rows="4" className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Describe the client company..." disabled={isSubmitting} />{errors.description && <p className="mt-1 text-sm text-red-600">{errors.description}</p>}</div>
-                                    <div><label className="block text-sm font-medium text-gray-700 mb-2">Testimonials <span className="text-red-500">*</span></label><textarea name="testimonials" value={formData.testimonials} onChange={handleChange} rows="3" className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Client testimonial or feedback..." disabled={isSubmitting} />{errors.testimonials && <p className="mt-1 text-sm text-red-600">{errors.testimonials}</p>}</div>
+                                    <div><label className="block text-sm font-medium text-gray-700 mb-2">Website URL</label><input type="url" name="websiteUrl" value={formData.websiteUrl} onChange={handleChange} className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://example.com" disabled={isSubmitting} /></div>
+                                    <div><label className="block text-sm font-medium text-gray-700 mb-2">Description <span className="text-red-500">*</span></label><textarea name="description" value={formData.description} onChange={handleChange} rows="4" className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Describe the client company..." disabled={isSubmitting} />{errors.description && <p className="mt-1 text-sm text-red-600">{errors.description}</p>}</div>
+                                    <div><label className="block text-sm font-medium text-gray-700 mb-2">Testimonials <span className="text-red-500">*</span></label><textarea name="testimonials" value={formData.testimonials} onChange={handleChange} rows="3" className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Client testimonial or feedback..." disabled={isSubmitting} />{errors.testimonials && <p className="mt-1 text-sm text-red-600">{errors.testimonials}</p>}</div>
 
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">Client Logo</label>
@@ -548,10 +548,10 @@ const ClientManagement = () => {
                             )}
 
                             <div className="flex gap-3 pt-6 mt-6 border-t border-gray-100">
-                                <button type="submit" disabled={isSubmitting} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed">
+                                <button type="submit" disabled={isSubmitting} className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed">
                                     {isSubmitting ? <><Loader2 className="h-4 w-4 animate-spin" />{editingId ? "Updating..." : "Creating..."}</> : <><Save className="h-4 w-4" />{editingId ? "Update Client" : "Create Client"}</>}
                                 </button>
-                                <button type="button" onClick={handleCloseModal} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-all duration-200"><X className="h-4 w-4" />Cancel</button>
+                                <button type="button" onClick={handleCloseModal} className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-all duration-200"><X className="h-4 w-4" />Cancel</button>
                             </div>
                         </form>
                     </div>
@@ -680,7 +680,7 @@ const ProjectModal = ({ project, details, onSave, onClose, onAddDetail, onEditDe
                 <form onSubmit={handleSubmit} className="p-6 space-y-4">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Project Name <span className="text-red-500">*</span></label>
-                        <input type="text" name="name" value={formData.name} onChange={handleChange} className={`w-full px-4 py-2.5 rounded border ${errors.name ? 'border-red-500' : 'border-gray-300'} focus:outline-none focus:ring-2 focus:ring-blue-500`} placeholder="Enter project name" />
+                        <input type="text" name="name" value={formData.name} onChange={handleChange} className={`w-full px-4 py-2 rounded border ${errors.name ? 'border-red-500' : 'border-gray-300'} focus:outline-none focus:ring-2 focus:ring-blue-500`} placeholder="Enter project name" />
                     </div>
 
                     <div>
@@ -714,18 +714,18 @@ const ProjectModal = ({ project, details, onSave, onClose, onAddDetail, onEditDe
                         <label className="block text-sm font-medium text-gray-700 mb-2">YouTube Video Link</label>
                         <div className="flex items-center gap-2">
                             <Youtube className="h-5 w-5 text-red-600 flex-shrink-0" />
-                            <input type="url" name="youtubeLink" value={formData.youtubeLink} onChange={handleChange} className="flex-1 px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://youtube.com/watch?v=..." />
+                            <input type="url" name="youtubeLink" value={formData.youtubeLink} onChange={handleChange} className="flex-1 px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="https://youtube.com/watch?v=..." />
                         </div>
                     </div>
 
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Description <span className="text-red-500">*</span></label>
-                        <textarea name="description" value={formData.description} onChange={handleChange} rows="3" className={`w-full px-4 py-2.5 rounded border ${errors.description ? 'border-red-500' : 'border-gray-300'} focus:outline-none focus:ring-2 focus:ring-blue-500`} placeholder="Project description..." />
+                        <textarea name="description" value={formData.description} onChange={handleChange} rows="3" className={`w-full px-4 py-2 rounded border ${errors.description ? 'border-red-500' : 'border-gray-300'} focus:outline-none focus:ring-2 focus:ring-blue-500`} placeholder="Project description..." />
                     </div>
 
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Project Date</label>
-                        <input type="date" name="date" value={formData.date} onChange={handleChange} className="w-full px-4 py-2.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <input type="date" name="date" value={formData.date} onChange={handleChange} className="w-full px-4 py-2 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     </div>
 
                     <div className="border-t border-gray-100 pt-4">
@@ -747,8 +747,8 @@ const ProjectModal = ({ project, details, onSave, onClose, onAddDetail, onEditDe
                     </div>
 
                     <div className="flex gap-3 pt-4 border-t border-gray-100">
-                        <button type="button" onClick={onClose} className="flex-1 px-4 py-2.5 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-all duration-200">Cancel</button>
-                        <button type="submit" disabled={isSubmitting} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50">
+                        <button type="button" onClick={onClose} className="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-all duration-200">Cancel</button>
+                        <button type="submit" disabled={isSubmitting} className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50">
                             {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                             {project ? 'Update Project' : 'Add Project'}
                         </button>
@@ -804,10 +804,10 @@ const DetailModal = ({ detail, onSave, onClose }) => {
                 </div>
 
                 <form onSubmit={handleSubmit} className="p-6 space-y-4">
-                    <div><label className="block text-sm font-medium text-gray-700 mb-2">Title <span className="text-red-500">*</span></label><input type="text" name="title" value={formData.title} onChange={handleChange} className={`w-full px-4 py-2.5 rounded border ${errors.title ? 'border-red-500' : 'border-gray-300'} focus:outline-none focus:ring-2 focus:ring-blue-500`} placeholder="Detail title" /></div>
-                    <div><label className="block text-sm font-medium text-gray-700 mb-2">Description <span className="text-red-500">*</span></label><textarea name="description" value={formData.description} onChange={handleChange} rows="3" className={`w-full px-4 py-2.5 rounded border ${errors.description ? 'border-red-500' : 'border-gray-300'} focus:outline-none focus:ring-2 focus:ring-blue-500`} placeholder="Detail description..." /></div>
+                    <div><label className="block text-sm font-medium text-gray-700 mb-2">Title <span className="text-red-500">*</span></label><input type="text" name="title" value={formData.title} onChange={handleChange} className={`w-full px-4 py-2 rounded border ${errors.title ? 'border-red-500' : 'border-gray-300'} focus:outline-none focus:ring-2 focus:ring-blue-500`} placeholder="Detail title" /></div>
+                    <div><label className="block text-sm font-medium text-gray-700 mb-2">Description <span className="text-red-500">*</span></label><textarea name="description" value={formData.description} onChange={handleChange} rows="3" className={`w-full px-4 py-2 rounded border ${errors.description ? 'border-red-500' : 'border-gray-300'} focus:outline-none focus:ring-2 focus:ring-blue-500`} placeholder="Detail description..." /></div>
                     <div><label className="block text-sm font-medium text-gray-700 mb-2">Image (Optional)</label><CloudinaryImageInput value={formData.image} onUpload={handleImageUpload} onError={(error) => toast.error(error)} />{formData.image && (<div className="mt-2"><img src={formData.image} alt="Preview" className="w-full h-32 object-cover rounded" /><button type="button" onClick={() => setFormData(prev => ({ ...prev, image: '' }))} className="mt-1 text-xs text-red-600 hover:text-red-700">Remove Image</button></div>)}</div>
-                    <div className="flex gap-3 pt-4"><button type="button" onClick={onClose} className="flex-1 px-4 py-2.5 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-all duration-200">Cancel</button><button type="submit" disabled={isSubmitting} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200">{isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Save</button></div>
+                    <div className="flex gap-3 pt-4"><button type="button" onClick={onClose} className="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-all duration-200">Cancel</button><button type="submit" disabled={isSubmitting} className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200">{isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Save</button></div>
                 </form>
             </div>
         </div>

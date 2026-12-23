@@ -214,7 +214,7 @@ const CategoryTable = () => {
                 {hasPermission('category.create') && (
                     <button
                         onClick={addModal.open}
-                        className="flex items-center gap-2 px-4 py-2.5 bg-secound hover:bg-secound-hover text-white rounded font-medium cursor-pointer transition-colors duration-200"
+                        className="flex items-center gap-2 px-4 py-2 bg-secound hover:bg-secound-hover text-white rounded font-medium cursor-pointer transition-colors duration-200"
                     >
                         <Plus size={18} /> Add Category
                     </button>

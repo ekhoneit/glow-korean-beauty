@@ -82,6 +82,8 @@ app.use(express.json({
   },
 }));
 app.use(morgan('dev'));
+// storefront catalog/content answers kept 60s in memory; any write clears them
+app.use(require('./middlewares/publicCache').publicCache);
 
 app.get('/', (req, res) => res.json({ ok: true, message: 'Glow Korean Beauty E-commerce server is running powered by Ahmed Siyan' }));
 

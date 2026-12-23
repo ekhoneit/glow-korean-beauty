@@ -227,7 +227,7 @@ const POSCheckout = ({
                 type="button"
                 onClick={onSubmit}
                 disabled={isSubmitting || itemCount === 0}
-                className="w-full py-3 px-4 bg-secound hover:bg-secound-hover disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed text-white font-extrabold text-sm rounded shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer select-none tracking-wide"
+                className="w-full py-2 px-4 bg-secound hover:bg-secound-hover disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed text-white font-extrabold text-sm rounded shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer select-none tracking-wide"
             >
                 {isSubmitting ? (
                     <>

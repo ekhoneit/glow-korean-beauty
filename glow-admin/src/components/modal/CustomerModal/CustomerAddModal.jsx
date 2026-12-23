@@ -293,7 +293,7 @@ const CustomerAddModal = ({ isOpen, onClose, onSuccess, zIndex = "z-[99999]" }) 
                                                         pattern: { value: /^[A-Za-z\s.]+$/, message: "Full name can only contain letters and spaces" }
                                                     })}
                                                     placeholder="e.g. Ahmed Siyan"
-                                                    className={`w-full pl-10 pr-3.5 py-2.5 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 ${errors.fullName
+                                                    className={`w-full pl-10 pr-3.5 py-2 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 ${errors.fullName
                                                             ? "border-red-300 focus:border-red-500 focus:ring-red-200"
                                                             : "border-gray-300 focus:border-secound focus:ring-secound/20 hover:border-gray-400"
                                                         }`}
@@ -331,7 +331,7 @@ const CustomerAddModal = ({ isOpen, onClose, onSuccess, zIndex = "z-[99999]" }) 
                                                     })}
                                                     placeholder="01XXXXXXXXX"
                                                     maxLength={11}
-                                                    className={`w-full pl-[86px] pr-3.5 py-2.5 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 font-mono ${errors.phone
+                                                    className={`w-full pl-[86px] pr-3.5 py-2 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 font-mono ${errors.phone
                                                             ? "border-red-300 focus:border-red-500 focus:ring-red-200"
                                                             : "border-gray-300 focus:border-secound focus:ring-secound/20 hover:border-gray-400"
                                                         }`}
@@ -361,7 +361,7 @@ const CustomerAddModal = ({ isOpen, onClose, onSuccess, zIndex = "z-[99999]" }) 
                                                         }
                                                     })}
                                                     placeholder="customer@example.com"
-                                                    className={`w-full pl-10 pr-3.5 py-2.5 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 ${errors.email
+                                                    className={`w-full pl-10 pr-3.5 py-2 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 ${errors.email
                                                             ? "border-red-300 focus:border-red-500 focus:ring-red-200"
                                                             : "border-gray-300 focus:border-secound focus:ring-secound/20 hover:border-gray-400"
                                                         }`}
@@ -455,7 +455,7 @@ const CustomerAddModal = ({ isOpen, onClose, onSuccess, zIndex = "z-[99999]" }) 
                                             </label>
                                             <select
                                                 {...register("division", { required: "Division is required" })}
-                                                className={`w-full px-3 py-2.5 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 ${errors.division
+                                                className={`w-full px-3 py-2 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 ${errors.division
                                                         ? "border-red-300 focus:border-red-500 focus:ring-red-200"
                                                         : "border-gray-300 focus:border-secound focus:ring-secound/20 hover:border-gray-400"
                                                     }`}
@@ -481,7 +481,7 @@ const CustomerAddModal = ({ isOpen, onClose, onSuccess, zIndex = "z-[99999]" }) 
                                             <select
                                                 {...register("district", { required: "District is required" })}
                                                 disabled={loading || !selectedDivision}
-                                                className={`w-full px-3 py-2.5 rounded-md border text-sm transition focus:outline-none focus:ring-2 text-gray-800 ${!selectedDivision ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "bg-white"
+                                                className={`w-full px-3 py-2 rounded-md border text-sm transition focus:outline-none focus:ring-2 text-gray-800 ${!selectedDivision ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "bg-white"
                                                     } ${errors.district
                                                         ? "border-red-300 focus:border-red-500 focus:ring-red-200"
                                                         : "border-gray-300 focus:border-secound focus:ring-secound/20 hover:border-gray-400"
@@ -509,7 +509,7 @@ const CustomerAddModal = ({ isOpen, onClose, onSuccess, zIndex = "z-[99999]" }) 
                                             <select
                                                 {...register("upazila", { required: "Upazila is required" })}
                                                 disabled={loading || !selectedDistrict}
-                                                className={`w-full px-3 py-2.5 rounded-md border text-sm transition focus:outline-none focus:ring-2 text-gray-800 ${!selectedDistrict ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "bg-white"
+                                                className={`w-full px-3 py-2 rounded-md border text-sm transition focus:outline-none focus:ring-2 text-gray-800 ${!selectedDistrict ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "bg-white"
                                                     } ${errors.upazila
                                                         ? "border-red-300 focus:border-red-500 focus:ring-red-200"
                                                         : "border-gray-300 focus:border-secound focus:ring-secound/20 hover:border-gray-400"
@@ -538,7 +538,7 @@ const CustomerAddModal = ({ isOpen, onClose, onSuccess, zIndex = "z-[99999]" }) 
                                                 type="text"
                                                 {...register("city", { required: "City is required" })}
                                                 placeholder="e.g. Dhaka"
-                                                className={`w-full px-3 py-2.5 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 ${errors.city
+                                                className={`w-full px-3 py-2 rounded-md border text-sm transition focus:outline-none focus:ring-2 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 ${errors.city
                                                         ? "border-red-300 focus:border-red-500 focus:ring-red-200"
                                                         : "border-gray-300 focus:border-secound focus:ring-secound/20 hover:border-gray-400"
                                                     }`}
@@ -566,7 +566,7 @@ const CustomerAddModal = ({ isOpen, onClose, onSuccess, zIndex = "z-[99999]" }) 
                                                 })}
                                                 maxLength={4}
                                                 placeholder="e.g. 1219"
-                                                className="w-full px-3.5 py-2.5 rounded-md border border-gray-300 text-sm font-mono transition focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 hover:border-gray-400"
+                                                className="w-full px-3.5 py-2 rounded-md border border-gray-300 text-sm font-mono transition focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white text-gray-800 placeholder:text-gray-400 placeholder:opacity-100 hover:border-gray-400"
                                                 disabled={loading}
                                             />
                                             {errors.postalCode && (
@@ -582,7 +582,7 @@ const CustomerAddModal = ({ isOpen, onClose, onSuccess, zIndex = "z-[99999]" }) 
                                                 value="Bangladesh"
                                                 readOnly
                                                 disabled
-                                                className="w-full px-3.5 py-2.5 rounded-md border border-gray-200 bg-gray-100 text-gray-600 text-sm font-medium cursor-not-allowed"
+                                                className="w-full px-3.5 py-2 rounded-md border border-gray-200 bg-gray-100 text-gray-600 text-sm font-medium cursor-not-allowed"
                                             />
                                         </div>
                                     </div>
@@ -648,14 +648,14 @@ const CustomerAddModal = ({ isOpen, onClose, onSuccess, zIndex = "z-[99999]" }) 
                                     type="button"
                                     onClick={handleClose}
                                     disabled={loading}
-                                    className="px-5 py-2.5 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-100 font-medium text-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="px-5 py-2 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-100 font-medium text-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={loading}
-                                    className="px-7 py-2.5 rounded-md bg-secound hover:bg-secound-hover text-white font-medium text-sm transition shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                                    className="px-7 py-2 rounded-md bg-secound hover:bg-secound-hover text-white font-medium text-sm transition shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
                                     {loading ? (
                                         <>

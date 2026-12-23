@@ -255,7 +255,7 @@ const PromoSection = () => {
             <div className="flex gap-3 pt-4">
               <button
                 type="submit"
-                className="bg-secound text-white px-6 py-2 rounded hover:bg-secound-hover cursor-pointer"
+                className="bg-secound text-white px-4 py-2 rounded hover:bg-secound-hover cursor-pointer"
               >
                 {editingId ? "Update Promo" : "Create Promo"}
               </button>
@@ -275,7 +275,7 @@ const PromoSection = () => {
                     });
                     setErrors({});
                   }}
-                  className="bg-gray-500 text-white px-6 py-2 rounded hover:bg-gray-600"
+                  className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600"
                 >
                   Cancel
                 </button>

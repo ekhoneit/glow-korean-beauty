@@ -57,13 +57,13 @@ export default function AnalyticsDashboard() {
                 <p className="text-red-600 font-semibold text-lg">Error loading data</p>
                 <p className="text-red-500 text-sm mt-1">{error}</p>
                 {/not connected/i.test(String(error)) && (
-                    <a href="/tracking-settings" className="inline-block mt-4 mr-2 px-6 py-2 bg-white border border-red-300 text-red-700 rounded-xl hover:bg-red-50 transition shadow-sm">
+                    <a href="/tracking-settings" className="inline-block mt-4 mr-2 px-4 py-2 bg-white border border-red-300 text-red-700 rounded-xl hover:bg-red-50 transition shadow-sm">
                         Connect Google Analytics
                     </a>
                 )}
                 <button
                     onClick={() => refetch()}
-                    className="mt-4 px-6 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 transition shadow-sm"
+                    className="mt-4 px-4 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 transition shadow-sm"
                 >
                     Try Again
                 </button>
@@ -129,7 +129,7 @@ export default function AnalyticsDashboard() {
             {/* Header */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-5 sm:p-6 rounded-lg border border-slate-200">
                 <div>
-                    <h1 className="text-2xl lg:text-3xl font-bold text-gray-800 flex items-center gap-2 font-philosopher">
+                    <h1 className="text-2xl lg:text-2xl font-bold text-gray-800 flex items-center gap-2 font-philosopher">
                         <Activity className="w-6 h-6 text-primary" />
                         Analytics Dashboard
                     </h1>

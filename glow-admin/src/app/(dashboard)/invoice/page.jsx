@@ -239,7 +239,7 @@ const InvoicePage = () => {
                         <button
                             onClick={handleDownloadBulkInvoices}
                             disabled={isDownloadingAll || (selectedOrderIds.length === 0 && ordersData.length === 0)}
-                            className={`flex items-center gap-2 px-4 py-2.5 rounded font-medium cursor-pointer transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs ${selectedOrderIds.length > 0
+                            className={`flex items-center gap-2 px-4 py-2 rounded font-medium cursor-pointer transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs ${selectedOrderIds.length > 0
                                     ? "bg-amber-600 hover:bg-amber-700 text-white animate-pulse"
                                     : "bg-secound hover:bg-secound-hover text-white"
                                 }`}
@@ -262,7 +262,7 @@ const InvoicePage = () => {
                         {selectedOrderIds.length > 0 && (
                             <button
                                 onClick={() => setSelectedOrderIds([])}
-                                className="px-3 py-2.5 text-xs text-gray-600 hover:text-red-600 bg-gray-100 hover:bg-red-50 rounded border border-gray-200 transition-colors cursor-pointer"
+                                className="px-3 py-2 text-xs text-gray-600 hover:text-red-600 bg-gray-100 hover:bg-red-50 rounded border border-gray-200 transition-colors cursor-pointer"
                                 title="Clear selection"
                             >
                                 Clear ({selectedOrderIds.length})

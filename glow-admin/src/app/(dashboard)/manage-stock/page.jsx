@@ -421,14 +421,14 @@ const ManageStock = () => {
                 {/* Header */}
                 <div className="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
                     <div>
-                        <h1 className="text-3xl md:text-3xl font-bold text-gray-900 font-philosopher">Manage Stock</h1>
+                        <h1 className="text-3xl md:text-2xl font-bold text-gray-900 font-philosopher">Manage Stock</h1>
                         <p className="text-gray-600 mt-2">Update and monitor your product inventory</p>
                     </div>
                     <div className="flex items-center gap-2">
                         <button
                             onClick={() => handleExport("excel")}
                             disabled={isLoading || !!exporting}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 hover:border-slate-300 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 hover:border-slate-300 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                             title="Download the filtered inventory as Excel"
                         >
                             {exporting === "excel" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4 text-emerald-600" />}
@@ -437,7 +437,7 @@ const ManageStock = () => {
                         <button
                             onClick={() => handleExport("pdf")}
                             disabled={isLoading || !!exporting}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 hover:border-slate-300 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 hover:border-slate-300 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                             title="Download the filtered inventory as PDF"
                         >
                             {exporting === "pdf" ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4 text-red-600" />}
@@ -556,7 +556,7 @@ const ManageStock = () => {
                                     value={searchTerm}
                                     onChange={(e) => handleSearch(e.target.value)}
                                     placeholder="Search products by name, SKU, category, or brand..."
-                                    className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                                    className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                                 />
                             </div>
 

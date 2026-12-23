@@ -656,7 +656,7 @@ const ProductTable = () => {
                     <div className="flex gap-2">
                         <Link
                             href={'/create-product'}
-                            className="flex items-center gap-2 px-4 py-2.5 bg-secound hover:bg-secound-hover text-white rounded font-medium cursor-pointer transition-colors duration-200"
+                            className="flex items-center gap-2 px-4 py-2 bg-secound hover:bg-secound-hover text-white rounded font-medium cursor-pointer transition-colors duration-200"
                         >
                             <Plus size={18} /> Add Product
                         </Link>

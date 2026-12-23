@@ -142,7 +142,7 @@ const POSReceiptModal = ({
                     <button
                         type="button"
                         onClick={onNewSale}
-                        className="w-full py-3 px-4 bg-secound hover:bg-secound-hover text-white font-bold text-sm rounded shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                        className="w-full py-2 px-4 bg-secound hover:bg-secound-hover text-white font-bold text-sm rounded shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
                     >
                         <Plus size={18} />
                         <span>Start Next Sale</span>

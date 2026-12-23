@@ -553,7 +553,7 @@ const StockEditModal = ({ isOpen, onClose, product: initialProduct, onSuccess })
                                                     step="1"
                                                     value={getCurrentStockValue()}
                                                     onChange={(e) => handleStockChange(null, e.target.value)}
-                                                    className="w-full px-4 py-2.5 bg-white border-2 border-primary/40 focus:border-primary rounded text-center text-2xl font-bold text-gray-900 focus:outline-none shadow-xs"
+                                                    className="w-full px-4 py-2 bg-white border-2 border-primary/40 focus:border-primary rounded text-center text-2xl font-bold text-gray-900 focus:outline-none shadow-xs"
                                                     disabled={loading}
                                                 />
                                                 <span className="text-[11px] text-gray-400 block mt-1 font-medium">units</span>

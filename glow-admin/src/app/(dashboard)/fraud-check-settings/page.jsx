@@ -49,9 +49,9 @@ export default function FraudCheckPage() {
             inputMode="tel"
             autoFocus
             placeholder="01XXXXXXXXX"
-            className="flex-1 px-4 py-3 bg-white border border-slate-300 rounded-md text-base font-mono tracking-wide text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+            className="flex-1 px-4 py-2 bg-white border border-slate-300 rounded-md text-sm font-mono tracking-wide text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
           />
-          <button type="submit" className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-md bg-primary text-white text-sm font-semibold hover:opacity-90 cursor-pointer">
+          <button type="submit" className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:opacity-90 cursor-pointer">
             <Search size={16} /> Check
           </button>
         </div>

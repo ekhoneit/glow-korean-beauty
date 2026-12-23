@@ -65,7 +65,7 @@ const Layout = ({ children }) => {
                 />
 
                 <AuthProvider>
-                    <main className="admin-main py-5 sm:py-6 px-3 sm:px-6 lg:px-8 text-slate-800 max-w-[1600px] mx-auto w-full">
+                    <main className="admin-main py-5 sm:py-6 px-3 sm:px-6 lg:px-8 text-slate-800 max-w-[1600px] mx-auto w-full min-w-0 overflow-x-clip">
                         {children}
                     </main>
                 </AuthProvider>

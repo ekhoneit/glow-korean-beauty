@@ -110,7 +110,7 @@ export default function PopupBannerPage() {
             <Sparkles size={14} />
             <span>Storefront Marketing</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          <h1 className="text-2xl sm:text-2xl font-extrabold tracking-tight">
             Promotional Popup Banner
           </h1>
           <p className="text-slate-500 text-sm mt-1 max-w-2xl">
@@ -137,7 +137,7 @@ export default function PopupBannerPage() {
                 placeholder="e.g. 10% Discount Puja Offer"
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#D48B80]/20 focus:border-[#D48B80]"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#D48B80]/20 focus:border-[#D48B80]"
               />
             </div>
 
@@ -152,7 +152,7 @@ export default function PopupBannerPage() {
                   placeholder="e.g. /product/apple-iphone-12-pro-max"
                   value={formData.link}
                   onChange={(e) => setFormData({ ...formData, link: e.target.value })}
-                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#D48B80]/20 focus:border-[#D48B80]"
+                  className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#D48B80]/20 focus:border-[#D48B80]"
                 />
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
@@ -185,7 +185,7 @@ export default function PopupBannerPage() {
               <button
                 type="submit"
                 disabled={submitting || !formData.image}
-                className="w-full py-3 px-4 bg-gradient-to-r from-[#D48B80] to-[#FF6B35] text-white font-bold text-sm rounded-xl hover:opacity-95 disabled:opacity-50 transition-all cursor-pointer shadow-md active:scale-95"
+                className="w-full py-2 px-4 bg-gradient-to-r from-[#D48B80] to-[#FF6B35] text-white font-bold text-sm rounded-xl hover:opacity-95 disabled:opacity-50 transition-all cursor-pointer shadow-md active:scale-95"
               >
                 {submitting ? "Saving Banner..." : "Save & Activate Popup Banner"}
               </button>

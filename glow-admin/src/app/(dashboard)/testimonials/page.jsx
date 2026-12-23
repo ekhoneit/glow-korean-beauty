@@ -302,7 +302,7 @@ const Testimonials = () => {
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="flex-1 bg-secound text-white px-6 py-2.5 rounded hover:bg-secound-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
+                        className="flex-1 bg-secound text-white px-4 py-2 rounded hover:bg-secound-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
                       >
                         {isSubmitting ? (
                           <span className="flex items-center justify-center">
@@ -339,7 +339,7 @@ const Testimonials = () => {
                         type="button"
                         onClick={resetForm}
                         disabled={isSubmitting}
-                        className="px-6 py-2.5 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 transition-colors font-medium"
+                        className="px-6 py-2 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 transition-colors font-medium"
                       >
                         Cancel
                       </button>

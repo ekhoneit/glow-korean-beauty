@@ -493,7 +493,7 @@ export default function EditLandingPage() {
                                 href={`${process.env.NEXT_PUBLIC_FRONTEND_URL || "http://localhost:3000"}/landing/${originalSlug}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded border border-stone-300 bg-white hover:bg-gray-50 text-gray-700 font-medium text-sm transition cursor-pointer"
+                                className="flex items-center gap-1.5 px-3.5 py-2 rounded border border-stone-300 bg-white hover:bg-gray-50 text-gray-700 font-medium text-sm transition cursor-pointer"
                             >
                                 <ExternalLink size={16} /> Live Preview
                             </a>
@@ -508,7 +508,7 @@ export default function EditLandingPage() {
                         </button>
                         <Link
                             href="/landing-pages"
-                            className="flex items-center gap-2 px-4 py-2.5 rounded bg-secound text-white hover:bg-secound-hover font-medium text-sm transition cursor-pointer"
+                            className="flex items-center gap-2 px-4 py-2 rounded bg-secound text-white hover:bg-secound-hover font-medium text-sm transition cursor-pointer"
                         >
                             <ArrowLeft size={18} /> Back to Landing Pages
                         </Link>
@@ -542,7 +542,7 @@ export default function EditLandingPage() {
                                         value={productSearch}
                                         onChange={(e) => setProductSearch(e.target.value)}
                                         placeholder="Search catalog by product name or SKU..."
-                                        className="w-full pl-10 pr-4 py-2.5 rounded border border-stone-300 text-sm font-hind focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white"
+                                        className="w-full pl-10 pr-4 py-2 rounded border border-stone-300 text-sm font-hind focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white"
                                     />
                                 </div>
 
@@ -1011,7 +1011,7 @@ export default function EditLandingPage() {
                                                     value={orderBumpSearch}
                                                     onChange={(e) => setOrderBumpSearch(e.target.value)}
                                                     placeholder="Search complementary product for bump..."
-                                                    className="w-full pl-9 pr-4 py-2.5 rounded border border-stone-300 text-sm font-hind focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white"
+                                                    className="w-full pl-9 pr-4 py-2 rounded border border-stone-300 text-sm font-hind focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white"
                                                 />
                                             </div>
                                             <div className="max-h-48 overflow-y-auto border border-gray-200 rounded-lg divide-y divide-gray-100 bg-white">
@@ -1160,7 +1160,7 @@ export default function EditLandingPage() {
                                         value={relatedProductSearch}
                                         onChange={(e) => setRelatedProductSearch(e.target.value)}
                                         placeholder="Search products to add to related..."
-                                        className="w-full pl-10 pr-4 py-2.5 rounded border border-stone-300 text-sm font-hind focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white"
+                                        className="w-full pl-10 pr-4 py-2 rounded border border-stone-300 text-sm font-hind focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white"
                                     />
                                 </div>
 
@@ -1328,7 +1328,7 @@ export default function EditLandingPage() {
                                             </div>
                                         </div>
                                     ) : (
-                                        <label className={`w-full py-3 px-3 rounded-lg border-2 border-dashed border-stone-300 hover:border-secound hover:bg-secound/5 bg-white transition flex flex-col sm:flex-row items-center justify-center gap-2 cursor-pointer ${uploadingHighlightIdx === idx ? 'opacity-60 cursor-wait' : ''}`}>
+                                        <label className={`w-full py-2 px-3 rounded-lg border-2 border-dashed border-stone-300 hover:border-secound hover:bg-secound/5 bg-white transition flex flex-col sm:flex-row items-center justify-center gap-2 cursor-pointer ${uploadingHighlightIdx === idx ? 'opacity-60 cursor-wait' : ''}`}>
                                             {uploadingHighlightIdx === idx ? (
                                                 <>
                                                     <Loader2 size={18} className="animate-spin text-secound" />
@@ -1435,14 +1435,14 @@ export default function EditLandingPage() {
                 <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-200">
                     <Link
                         href="/landing-pages"
-                        className="px-5 py-2.5 rounded border border-stone-300 text-gray-700 bg-white hover:bg-gray-100 font-medium text-sm transition"
+                        className="px-5 py-2 rounded border border-stone-300 text-gray-700 bg-white hover:bg-gray-100 font-medium text-sm transition"
                     >
                         Cancel
                     </Link>
                     <button
                         type="submit"
                         disabled={submitting || !selectedProduct}
-                        className="px-6 py-2.5 rounded bg-secound hover:bg-secound-hover text-white font-medium text-sm transition shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                        className="px-6 py-2 rounded bg-secound hover:bg-secound-hover text-white font-medium text-sm transition shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                         {submitting ? (
                             <>

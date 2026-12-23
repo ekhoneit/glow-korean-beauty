@@ -138,7 +138,7 @@ const AdminUserTable = () => {
                     {hasPermission("role_management.create") && (
                         <div className="">
                             <Link href='/sign-up'>
-                                <button className="flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2.5 bg-secound hover:bg-secound-hover text-white rounded font-medium cursor-pointer transition-all duration-200">
+                                <button className="flex items-center justify-center gap-2 w-full sm:w-auto px-4 py-2 bg-secound hover:bg-secound-hover text-white rounded font-medium cursor-pointer transition-all duration-200">
                                     <Plus size={18} />
                                     <span>Create Admin User</span>
                                 </button>

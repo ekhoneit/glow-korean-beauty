@@ -474,7 +474,7 @@ const VariantAttributesEditModal = ({ isOpen, onClose, variantAttribute, onSucce
                                         updateColorValue(currentColorIndex, e.target.value);
                                     }}
                                     onClick={(e) => e.stopPropagation()}
-                                    className="w-10 h-10 p-1 border border-gray-300 rounded cursor-pointer"
+                                    className="w-10 h-9 p-1 border border-gray-300 rounded cursor-pointer"
                                     value={values[currentColorIndex] && /^#[0-9A-F]{6}$/i.test(values[currentColorIndex]) ? values[currentColorIndex] : "#000000"}
                                 />
                                 <span className="text-xs text-gray-500">
@@ -578,7 +578,7 @@ const VariantAttributesEditModal = ({ isOpen, onClose, variantAttribute, onSucce
                         type="button"
                         onClick={handleClose}
                         disabled={loading}
-                        className="px-6 py-3 border border-gray-300 rounded bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-6 py-2 border border-gray-300 rounded bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         Cancel
                     </button>
@@ -586,7 +586,7 @@ const VariantAttributesEditModal = ({ isOpen, onClose, variantAttribute, onSucce
                     <button
                         type="submit"
                         disabled={!isValid || loading || !hasChanges()}
-                        className={`px-6 py-3 rounded font-medium transition-all duration-200 flex items-center gap-2 ${!isValid || loading || !hasChanges()
+                        className={`px-6 py-2 rounded font-medium transition-all duration-200 flex items-center gap-2 ${!isValid || loading || !hasChanges()
                                 ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                                 : "bg-secound hover:bg-secound-hover text-white cursor-pointer transform hover:scale-105"
                             }`}
