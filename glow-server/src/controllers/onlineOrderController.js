@@ -2011,6 +2011,94 @@ module.exports = {
 // PATCH /api/online-orders/:id/advance  { advanceAmount, advanceMethod, advanceReference, fullPaid }
 // Money the customer paid before delivery. Locked once the parcel is with the courier,
 // because the courier already has the COD amount.
+// PATCH /api/order/:id/customer { name, phone, address, upazila, district }
+// Fixes the name / mobile / address the customer gave for one order (from the Manage Order box).
+// - The order's delivery address gets the new values; that is what the courier receives.
+//   If other orders share that address row, this order gets its own copy so they stay as they were.
+// - The customer's own name changes too. The customer's mobile changes only if no other customer
+//   already uses the new number (else only this order's delivery mobile changes).
+const updateOrderCustomer = async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const { normalizePhone } = require('../services/courier/fraudCheckService');
+        const clean = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+        const name = clean(req.body?.name);
+        const phone = normalizePhone(req.body?.phone);
+        const address = clean(req.body?.address);
+        const upazila = clean(req.body?.upazila);
+        const district = clean(req.body?.district);
+
+        if (!name) return errorResponse(res, 'Customer name is required', 400);
+        if (name.length > 100) return errorResponse(res, 'Name is too long (100 characters max)', 400);
+        if (!phone) return errorResponse(res, 'Enter a valid 11-digit mobile number (01XXXXXXXXX)', 400);
+        if (address.length < 5) return errorResponse(res, 'Enter the full delivery address', 400);
+
+        const order = await prisma.onlineOrder.findUnique({
+            where: { id },
+            select: { id: true, orderNumber: true, customerId: true, shippingAddressId: true, shippingAddress: true, customer: { select: { id: true, fullName: true, phone: true } } },
+        });
+        if (!order) return errorResponse(res, 'Order not found', 404);
+
+        const result = await prisma.$transaction(async (tx) => {
+            const old = order.shippingAddress;
+            const addrData = {
+                recipientName: name,
+                phoneNumber: phone,
+                address,
+                // a field the form did not send keeps its old value; one sent empty is cleared
+                upazila: req.body?.upazila === undefined ? (old?.upazila || '') : upazila,
+                district: req.body?.district === undefined ? (old?.district || '') : district,
+            };
+            let addressId = order.shippingAddressId;
+            const shared = old ? await tx.onlineOrder.count({ where: { shippingAddressId: old.id, NOT: { id } } }) : 0;
+            if (old && !shared) {
+                await tx.customerAddress.update({ where: { id: old.id }, data: addrData });
+            } else {
+                const created = await tx.customerAddress.create({
+                    data: {
+                        customerId: order.customerId,
+                        division: old?.division || '',
+                        city: old?.city || null,
+                        postalCode: old?.postalCode || null,
+                        country: old?.country || 'Bangladesh',
+                        type: old?.type || 'Home',
+                        isDefault: false,
+                        ...addrData,
+                    },
+                });
+                addressId = created.id;
+                await tx.onlineOrder.update({ where: { id }, data: { shippingAddressId: addressId } });
+            }
+
+            const customerData = { fullName: name };
+            let phoneOnlyOnOrder = false;
+            if (normalizePhone(order.customer?.phone) !== phone) {
+                const taken = await tx.customer.findFirst({ where: { phone, NOT: { id: order.customerId } }, select: { id: true } });
+                if (taken) phoneOnlyOnOrder = true;
+                else customerData.phone = phone;
+            }
+            await tx.customer.update({ where: { id: order.customerId }, data: customerData });
+            return { phoneOnlyOnOrder, newAddressRow: addressId !== order.shippingAddressId };
+        });
+
+        const updated = await prisma.onlineOrder.findUnique({
+            where: { id },
+            include: { customer: true, shippingAddress: true, shipment: true },
+        });
+        return res.status(200).json({
+            success: true,
+            message: result.phoneOnlyOnOrder
+                ? 'Saved. Another customer already uses this mobile, so it was changed on this order only.'
+                : 'Customer details updated',
+            data: updated,
+            ...result,
+        });
+    } catch (error) {
+        console.error('Error updating order customer:', error);
+        return errorResponse(res, error.message || 'Could not update customer details', 500);
+    }
+};
+
 const updateOrderAdvance = async (req, res) => {
     try {
         const id = Number(req.params.id);
@@ -2043,3 +2131,4 @@ const updateOrderAdvance = async (req, res) => {
 };
 
 module.exports.updateOrderAdvance = updateOrderAdvance;
+module.exports.updateOrderCustomer = updateOrderCustomer;

@@ -6,6 +6,7 @@ const {
     updateOrder,
     deleteOrder,
     bulkDeleteOrders,
+    updateOrderCustomer,
     createOrder,
     getOrdersWithoutInvoice,
     trackOrderStatus,
@@ -38,6 +39,8 @@ router.get('/:id', authMiddleware, getOrderById);
 router.patch('/:id', authMiddleware, updateOrder);
 router.post('/:id/add-items', authMiddleware, addOrderItems);
 router.patch('/:id/advance', authMiddleware, updateOrderAdvance);
+// fix the name / mobile / delivery address of one order (Manage Order box)
+router.patch('/:id/customer', authMiddleware, requirePanelPermission('order.update'), updateOrderCustomer);
 router.delete('/:id', authMiddleware, requirePanelPermission('order.delete'), deleteOrder);
 
 module.exports = router;

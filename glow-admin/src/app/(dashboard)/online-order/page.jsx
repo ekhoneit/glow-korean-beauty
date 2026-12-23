@@ -930,6 +930,12 @@ const Order = () => {
         setOpenDropdown(null);
     };
 
+    // Customer name in the list: opens Manage Order (or the details drawer for roles that can't manage)
+    const openFromCustomerName = (order) => {
+        if (hasPermission('order.status_update') || hasPermission('order.update')) openManageModal(order);
+        else handleOpenDrawer(order, "customer");
+    };
+
     const openPaymentModal = (order) => {
         setSelectedOrder(order);
         paymentModal.open();
@@ -2207,7 +2213,14 @@ const Order = () => {
                                                 </td>
                                                 <td className="px-4 py-3 text-sm align-middle">
                                                     <div className="flex flex-col items-start gap-1">
-                                                        <span className="font-semibold text-gray-900 line-clamp-1">{item.customer?.fullName || "—"}</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openFromCustomerName(item)}
+                                                            className="font-semibold text-gray-900 line-clamp-1 text-left underline decoration-gray-300 underline-offset-2 hover:text-secound hover:decoration-secound cursor-pointer"
+                                                            title="Open Manage Order"
+                                                        >
+                                                            {item.customer?.fullName || "—"}
+                                                        </button>
                                                         {item.customer?.phone && (
                                                             <div className="flex flex-col items-start gap-1">
                                                                 <span className="text-xs text-gray-500 font-mono">{item.customer.phone}</span>
@@ -2627,9 +2640,13 @@ const Order = () => {
                                     {/* Middle Row: Customer Info + Action Buttons (Call, More, Delete) */}
                                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-100">
                                         <div className="min-w-0 flex-1">
-                                            <p className="font-semibold text-gray-800 text-xs truncate">
+                                            <button
+                                                type="button"
+                                                onClick={(e) => { e.stopPropagation(); openFromCustomerName(item); }}
+                                                className="block max-w-full font-semibold text-gray-800 text-xs truncate text-left underline decoration-gray-300 underline-offset-2 hover:text-secound cursor-pointer"
+                                            >
                                                 {item.customer?.fullName || "Guest Customer"}
-                                            </p>
+                                            </button>
                                             {item.customer?.phone && (
                                                 <p className="text-[11px] text-gray-500 font-mono mt-0.5">
                                                     {item.customer.phone}
@@ -2761,6 +2778,7 @@ const Order = () => {
                     onClose={manageModal.close}
                     order={selectedOrder}
                     onSuccess={handleManageSuccess}
+                    onRefresh={() => { mutate(); mutateAllOrders(); }}
                 />
 
                 <CreatePaymentModal

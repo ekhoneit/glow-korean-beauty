@@ -8,10 +8,11 @@ import { apiClient } from "@/lib/apiClient";
 import toast from "react-hot-toast";
 import CourierSettlementPanel from "./CourierSettlementPanel";
 import OrderUpsellPanel from "./OrderUpsellPanel";
+import OrderCustomerCard from "./OrderCustomerCard";
 
 import { ORDER_STATUS_OPTIONS, normalizeOrderStatus, formatOrderStatusDisplay, isOrderWithCourier, COURIER_ONLY_STATUSES, getManualStatusOptions } from "@/app/(dashboard)/online-order/page";
 
-const OrderManageModal = ({ isOpen, onClose, order, onSuccess }) => {
+const OrderManageModal = ({ isOpen, onClose, order, onSuccess, onRefresh }) => {
     const [loading, setLoading] = useState(false);
 
     const {
@@ -121,32 +122,19 @@ const OrderManageModal = ({ isOpen, onClose, order, onSuccess }) => {
             size="md"
         >
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-                {/* Order Information */}
-                <div className="bg-cyan-50 border border-cyan-200 p-4 rounded-lg">
-                    <h3 className="font-semibold text-cyan-900 mb-2">Order Information</h3>
-                    <div className="space-y-2 text-sm">
-                        <div className="flex justify-between">
-                            <span className="text-cyan-700">Order ID:</span>
-                            <span className="font-medium">#{order.orderNumber}</span>
-                        </div>
-                        <div className="flex justify-between">
-                            <span className="text-cyan-700">Customer:</span>
-                            <span className="font-medium">
-                                {order.customer?.fullName}
-                            </span>
-                        </div>
-                        <div className="flex justify-between">
-                            <span className="text-cyan-700">Phone:</span>
-                            <span className="font-medium">{order.customer?.phone || "N/A"}</span>
-                        </div>
-                        <div className="flex justify-between">
-                            <span className="text-cyan-700">Current Order Status:</span>
-                            <span className={`px-2 py-1 rounded text-xs font-medium border ${getStatusColor(order.status)}`}>
-                                {formatOrderStatusDisplay(order.status)}
-                            </span>
-                        </div>
+                {/* Order number and current status */}
+                <div className="flex items-center justify-between gap-3 px-4 py-3 border border-gray-200 rounded-lg bg-gray-50 text-sm">
+                    <div>
+                        <span className="text-gray-500">Order </span>
+                        <span className="font-semibold text-gray-900">#{order.orderNumber}</span>
                     </div>
+                    <span className={`px-2 py-1 rounded text-xs font-medium border ${getStatusColor(order.status)}`}>
+                        {formatOrderStatusDisplay(order.status)}
+                    </span>
                 </div>
+
+                {/* Customer name / mobile / address, editable */}
+                <OrderCustomerCard order={order} onSaved={() => (onRefresh ? onRefresh() : onSuccess())} />
 
                 {/* Upsell: add more products while the order is still with us */}
                 <OrderUpsellPanel order={order} onAdded={() => onSuccess()} />
