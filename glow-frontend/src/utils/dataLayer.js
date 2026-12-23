@@ -179,6 +179,59 @@ const sendToMeta = (payload) => {
   }
 };
 
+// GA4 dataLayer event -> TikTok Pixel event (ttq). Only runs when the TikTok Pixel is loaded
+// (a TikTok Pixel ID is saved on the admin Pixel, GTM & GA page).
+const tiktokPhone = (phone) => {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.startsWith('880')) d = d.slice(3);
+  else if (d.startsWith('0')) d = d.slice(1);
+  return /^1[3-9]\d{8}$/.test(d) ? `+880${d}` : '';
+};
+
+const sendToTikTok = (payload) => {
+  if (typeof window === 'undefined' || !window.ttq || typeof window.ttq.track !== 'function') return;
+  try {
+    const ev = payload.event;
+    if (ev === 'page_view') { window.ttq.page(); return; }
+
+    const ecommerce = payload.ecommerce || {};
+    const items = Array.isArray(ecommerce.items) ? ecommerce.items : [];
+    const contents = items.map((i) => ({
+      content_id: String(i.item_id || i.id || ''),
+      content_type: 'product',
+      content_name: String(i.item_name || i.name || ''),
+      quantity: Number(i.quantity || 1),
+      price: Number(i.price || 0),
+    })).filter((c) => c.content_id);
+    const base = { contents, content_type: 'product', value: Number(ecommerce.value || 0), currency: String(ecommerce.currency || DEFAULT_CURRENCY) };
+
+    let name = null;
+    let params = base;
+    let eventId;
+    if (ev === 'view_item') name = 'ViewContent';
+    else if (ev === 'add_to_cart') name = 'AddToCart';
+    else if (ev === 'begin_checkout') name = 'InitiateCheckout';
+    else if (ev === 'purchase') {
+      name = 'CompletePayment';
+      eventId = ecommerce.transaction_id ? `purchase_${ecommerce.transaction_id}` : undefined;
+      // advanced matching: TikTok hashes these itself before they leave the browser
+      const u = payload.user_data || {};
+      const ident = {};
+      const ph = tiktokPhone(u.phone);
+      if (ph) ident.phone_number = ph;
+      if (u.email) ident.email = String(u.email).trim().toLowerCase();
+      if (Object.keys(ident).length) window.ttq.identify(ident);
+    } else if (ev === 'search' && payload.search_term) {
+      name = 'Search';
+      params = { query: String(payload.search_term) };
+    }
+    if (!name) return;
+    window.ttq.track(name, params, { event_id: eventId || `${name.toLowerCase()}_${newId()}` });
+  } catch (e) {
+    // tracking never breaks the page
+  }
+};
+
 /**
  * Safely push an event to window.dataLayer with try/catch protection.
  * Analytics failures will never throw or disrupt application functionality.
@@ -202,6 +255,7 @@ export const pushToDataLayer = (payload, isEcommerce = false) => {
     // Direct Meta Pixel (fbq) bridge, plus the same event to our server for the Conversions API.
     // Both carry one event_id, so Meta counts the event once.
     sendToMeta(payload);
+    sendToTikTok(payload);
 
     if (process.env.NODE_ENV === 'development') {
       console.log('[DataLayer Event]', payload.event, payload);

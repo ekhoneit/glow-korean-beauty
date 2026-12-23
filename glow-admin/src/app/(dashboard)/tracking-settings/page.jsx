@@ -10,6 +10,7 @@ import CapiConnectionCard from "@/components/tracking/CapiConnectionCard";
 import MetaAdsConnectionCard from "@/components/tracking/MetaAdsConnectionCard";
 import TikTokAdsConnectionCard from "@/components/tracking/TikTokAdsConnectionCard";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
+import { FaTiktok } from "react-icons/fa";
 import { usePermission } from "@/context/PermissionProvider";
 
 const PAGE_PERMISSIONS = ["cms.update", "analytics.ga_connect", "analytics.capi_manage", "marketing.ads_manager_connect"];
@@ -27,7 +28,7 @@ function TrackingSettings() {
   const { settings, isLoading, mutate } = useStoreSetting();
   const { updateSettings } = useUpdateStoreSetting();
 
-  const [formData, setFormData] = useState({ gtmId: "", pixelId: "", facebookDomainVerification: "" });
+  const [formData, setFormData] = useState({ gtmId: "", pixelId: "", tiktokPixelId: "", facebookDomainVerification: "" });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -35,6 +36,7 @@ function TrackingSettings() {
       setFormData({
         gtmId: settings.gtmId || "",
         pixelId: settings.pixelId || "",
+        tiktokPixelId: settings.tiktokPixelId || "",
         facebookDomainVerification: settings.facebookDomainVerification || "",
       });
     }
@@ -50,10 +52,14 @@ function TrackingSettings() {
       toast.error("Meta Pixel ID should contain digits only");
       return;
     }
+    if (formData.tiktokPixelId && !/^[A-Z0-9]{10,40}$/.test(formData.tiktokPixelId)) {
+      toast.error("TikTok Pixel ID should be letters and digits only (e.g. CXXXXXXXXXXXXXXXXXXX)");
+      return;
+    }
     setSaving(true);
     try {
       // Only tracking fields are sent — backend does a partial update.
-      await updateSettings({ gtmId: formData.gtmId, pixelId: formData.pixelId, facebookDomainVerification: formData.facebookDomainVerification });
+      await updateSettings({ gtmId: formData.gtmId, pixelId: formData.pixelId, tiktokPixelId: formData.tiktokPixelId, facebookDomainVerification: formData.facebookDomainVerification });
       toast.success("Tracking settings saved!");
       mutate();
     } catch (err) {
@@ -82,7 +88,7 @@ function TrackingSettings() {
         </div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Pixel, GTM & Google Analytics</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Connect your Meta Pixel, Conversions API, GTM container and Google Analytics reports. Changes take effect right away, without a redeploy.
+          Connect your Meta Pixel, TikTok Pixel, Conversions API, GTM container and Google Analytics reports. Changes take effect right away, without a redeploy.
         </p>
       </div>
 
@@ -105,6 +111,30 @@ function TrackingSettings() {
           />
           <p className="text-xs text-slate-500 leading-relaxed font-hind">
             আপনার ফেসবুক মেটা পিক্সেল আইডিটি (যেমন: <b>1104521979241113</b>) এখানে দিয়ে সেভ করলেই স্বয়ংক্রিয়ভাবে সরাসরি ব্রাউজার ও এক্সটেনশনে ফেসবুক ইভেন্ট ফায়ার হওয়া শুরু করবে।
+          </p>
+        </div>
+
+        <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+              <FaTiktok size={15} className="text-slate-900" /> TikTok Pixel ID
+            </label>
+            <StatusPill active={!!settings?.tiktokPixelId} />
+          </div>
+          <input
+            type="text"
+            placeholder="e.g. CXXXXXXXXXXXXXXXXXXX"
+            value={formData.tiktokPixelId}
+            onChange={(e) => {
+              // paste the ID or the whole TikTok base code; only the ID is kept
+              const text = e.target.value;
+              const fromCode = /ttq\.load\(\s*['"]([A-Za-z0-9]+)['"]/.exec(text);
+              setFormData({ ...formData, tiktokPixelId: (fromCode ? fromCode[1] : text).replace(/[^A-Za-z0-9]/g, "").toUpperCase() });
+            }}
+            className={inputCls}
+          />
+          <p className="text-xs text-slate-500 leading-relaxed font-hind">
+            TikTok Ads Manager → Tools → Events → Web Events থেকে Pixel ID (অথবা পুরো base code) পেস্ট করে সেভ করুন। এরপর ওয়েবসাইটে PageView, ViewContent, AddToCart, InitiateCheckout আর CompletePayment (অর্ডার) ইভেন্ট নিজে থেকে TikTok-এ যাবে।
           </p>
         </div>
 

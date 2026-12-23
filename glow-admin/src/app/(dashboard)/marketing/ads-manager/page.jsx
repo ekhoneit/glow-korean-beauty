@@ -1,6 +1,6 @@
 "use client";
 
-// Ads Manager: every Facebook / Instagram ad (Meta Marketing API) and Google / YouTube ad (via GA4)
+// Ads Manager: every Facebook / Instagram ad (Meta Marketing API), Google / YouTube ad (via GA4) and TikTok campaign (TikTok Business API)
 // with status, spend and results, read live for any date range. Read only.
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -15,13 +15,16 @@ import { apiClient } from "@/lib/apiClient";
 import DollarRateManager from "@/components/marketing/DollarRateManager";
 import MetaAdsView from "@/components/adsManager/MetaAdsView";
 import GoogleAdsView from "@/components/adsManager/GoogleAdsView";
+import TikTokAdsView from "@/components/adsManager/TikTokAdsView";
 import { STATUS } from "@/components/adsManager/shared";
 import { downloadAdsManagerExcel } from "@/lib/adsManagerExcel";
 
 const PLATFORMS = [
     { id: "meta", label: "Facebook & Instagram", sub: "Meta Ads" },
     { id: "google", label: "Google & YouTube", sub: "Google Ads" },
+    { id: "tiktok", label: "TikTok", sub: "TikTok Ads" },
 ];
+const RATE_PLATFORM = { meta: "META", google: "GOOGLE", tiktok: "TIKTOK" };
 
 const GLOSSARY = [
     ["Campaign / Ad set / Ad", "ক্যাম্পেইন হলো বড় বিজ্ঞাপন পরিকল্পনা; তার ভিতরে অ্যাড সেট (কাকে দেখাবে, বাজেট); তার ভিতরে আসল অ্যাড (ছবি/ভিডিও)।"],
@@ -33,7 +36,7 @@ const GLOSSARY = [
     ["CTR", "১০০ বার দেখানোয় কতবার ক্লিক হয়েছে। বেশি মানে বিজ্ঞাপনটা মানুষের পছন্দ হচ্ছে।"],
     ["CPC / CPM", "CPC = একটি ক্লিকের খরচ; CPM = ১০০০ বার দেখানোর খরচ।"],
     ["Frequency", "একজন মানুষ গড়ে কতবার দেখেছে। ৩-এর বেশি হলে নতুন ছবি/ভিডিও দেওয়ার সময়।"],
-    ["Purchases (Meta / Google)", "এটা প্ল্যাটফর্মের নিজের হিসাব। আসলে কতগুলো অর্ডার কনফার্ম হলো তা Ads P&L ড্যাশবোর্ডে দেখুন।"],
+    ["Purchases (Meta / Google / TikTok)", "এটা প্ল্যাটফর্মের নিজের হিসাব। আসলে কতগুলো অর্ডার কনফার্ম হলো তা Ads P&L ড্যাশবোর্ডে দেখুন।"],
 ];
 
 export default function AdsManagerPage() {
@@ -48,6 +51,7 @@ export default function AdsManagerPage() {
     const [refreshTick, setRefreshTick] = useState(0);
     const [metaData, setMetaData] = useState(null);
     const [googleData, setGoogleData] = useState(null);
+    const [tiktokData, setTiktokData] = useState(null);
     const [exporting, setExporting] = useState(false);
     const [glossary, setGlossary] = useState(false);
 
@@ -55,7 +59,7 @@ export default function AdsManagerPage() {
     const canSetRate = hasPermission("marketing.ad_spend_manage") || hasPermission("marketing.ads_manager_connect");
     // the rate for the chosen days: each day at the rate that was in force on it (rate history)
     useEffect(() => {
-        const q = new URLSearchParams({ start: range.start || "", end: range.end || "", platform: platform === "google" ? "GOOGLE" : "META" });
+        const q = new URLSearchParams({ start: range.start || "", end: range.end || "", platform: RATE_PLATFORM[platform] || "META" });
         apiClient(`/api/marketing/ad-rate?${q}`)
             .then((r) => {
                 const n = Number(r?.data?.rangeRate || r?.data?.rate);
@@ -66,14 +70,16 @@ export default function AdsManagerPage() {
 
     const onMeta = useCallback((d) => setMetaData(d), []);
     const onGoogle = useCallback((d) => setGoogleData(d), []);
+    const onTiktok = useCallback((d) => setTiktokData(d), []);
 
     const exportExcel = async () => {
         const meta = platform === "meta" ? metaData : null;
         const google = platform === "google" ? googleData : null;
-        if (!meta && !google?.linked) return toast.error("Nothing to export yet");
+        const tiktok = platform === "tiktok" ? tiktokData : null;
+        if (!meta && !google?.linked && !tiktok?.campaigns?.length) return toast.error("Nothing to export yet");
         try {
             setExporting(true);
-            await downloadAdsManagerExcel({ storeName: storeSettings?.siteTitle || "Glow Korean Beauty", rangeText: rangeLabel(range), meta, google, usdRate: rate });
+            await downloadAdsManagerExcel({ storeName: storeSettings?.siteTitle || "Glow Korean Beauty", rangeText: rangeLabel(range), meta, google, tiktok, usdRate: rate });
             toast.success("Excel downloaded");
         } catch (e) {
             console.error(e);
@@ -86,8 +92,8 @@ export default function AdsManagerPage() {
     return (
         <ProtectedRoute requiredPermission={["marketing.ads_manager_view", "marketing.ads_manager_connect"]}>
             <div className="pb-14 text-gray-800">
-                <PageHeader icon={BarChart3} title="Ads Manager" subtitle="Every Facebook, Instagram, Google and YouTube ad in one place — what is running, what it cost and what it brought, for any date">
-                    <button type="button" onClick={() => setRefreshTick((x) => x + 1)} className={btn.ghost} title="Read the latest numbers from Meta / Google now">
+                <PageHeader icon={BarChart3} title="Ads Manager" subtitle="Every Facebook, Instagram, Google, YouTube and TikTok ad in one place — what is running, what it cost and what it brought, for any date">
+                    <button type="button" onClick={() => setRefreshTick((x) => x + 1)} className={btn.ghost} title="Read the latest numbers from Meta / Google / TikTok now">
                         <RefreshCw size={14} /> Refresh
                     </button>
                     {hasPermission("marketing.ads_manager_export") && (
@@ -112,17 +118,17 @@ export default function AdsManagerPage() {
                 </div>
 
                 {/* filters */}
-                <div className={`bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-6 grid grid-cols-1 sm:grid-cols-2 ${platform === "meta" ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-4 items-start`}>
+                <div className={`bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-6 grid grid-cols-1 sm:grid-cols-2 ${platform !== "google" ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-4 items-start`}>
                     <div>
                         <span className={label}>Period</span>
                         <DateRangePicker value={range} onChange={setRange} />
                     </div>
-                    {platform === "meta" && (
+                    {platform !== "google" && (
                         <div>
                             <label className={label}>Status</label>
                             <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${input} cursor-pointer`}>
                                 <option value="all">All statuses</option>
-                                {["active", "paused", "issue", "review", "ended"].map((g) => (
+                                {(platform === "tiktok" ? ["active", "paused", "ended"] : ["active", "paused", "issue", "review", "ended"]).map((g) => (
                                     <option key={g} value={g}>{STATUS[g].label} ({STATUS[g].bn})</option>
                                 ))}
                             </select>
@@ -144,9 +150,9 @@ export default function AdsManagerPage() {
                     </div>
                 </div>
 
-                {platform === "meta"
-                    ? <MetaAdsView range={range} search={search} status={status} usdRate={rate} refreshTick={refreshTick} onData={onMeta} />
-                    : <GoogleAdsView key={refreshTick} range={range} search={search} usdRate={rate} onData={onGoogle} />}
+                {platform === "meta" && <MetaAdsView range={range} search={search} status={status} usdRate={rate} refreshTick={refreshTick} onData={onMeta} />}
+                {platform === "google" && <GoogleAdsView key={refreshTick} range={range} search={search} usdRate={rate} onData={onGoogle} />}
+                {platform === "tiktok" && <TikTokAdsView range={range} search={search} status={status} usdRate={rate} refreshTick={refreshTick} onData={onTiktok} />}
 
                 {/* glossary */}
                 <div className="mt-8 bg-white rounded-xl border border-gray-200 shadow-sm">

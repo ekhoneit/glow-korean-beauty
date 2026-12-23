@@ -1432,6 +1432,8 @@ model StoreSetting {
   pixelTestEventCode          String?  @default("")
   // Meta (Facebook) domain verification code, rendered as <meta name="facebook-domain-verification">
   facebookDomainVerification  String?  @default("")
+  // TikTok Pixel ID (from TikTok Ads Manager -> Events). Loaded on the website when set.
+  tiktokPixelId               String?  @default("")
 
   // Default delivery charges: used at checkout when the cart has more than one
   // product, or the product has no delivery charge of its own

@@ -90,7 +90,7 @@ function summary(ws, startRow, items) {
     });
 }
 
-export async function downloadAdsManagerExcel({ storeName, rangeText, meta, google, usdRate }) {
+export async function downloadAdsManagerExcel({ storeName, rangeText, meta, google, tiktok, usdRate }) {
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     wb.creator = storeName;
@@ -184,6 +184,26 @@ export async function downloadAdsManagerExcel({ storeName, rangeText, meta, goog
             { header: "Sales value", key: "revenue", width: 13, fmt: MF },
             { header: "ROAS", key: "roas", width: 8, fmt: DEC },
         ], google.campaigns || [], { cost: t.cost, clicks: t.clicks, impressions: t.impressions, sessions: t.sessions, purchases: t.purchases, revenue: t.revenue });
+    }
+
+    if (tiktok?.campaigns) {
+        const cur = tiktok.currency || "USD";
+        const MF = moneyFmt(cur);
+        const rows = tiktok.campaigns.map((c) => ({ ...c, status: c.status ? c.status[0].toUpperCase() + c.status.slice(1) : "" }));
+        const sum = (k) => rows.reduce((a, c) => a + (Number(c[k]) || 0), 0);
+        const ws = wb.addWorksheet("TikTok campaigns", { properties: { tabColor: { argb: "FF111827" } } });
+        header(ws, `${storeName} · TikTok Ads`, `${rangeText} · ${cur}`, 9);
+        table(ws, 4, [
+            { header: "Campaign", key: "name", width: 40 },
+            { header: "Status", key: "status", width: 10 },
+            { header: `Daily budget (${cur})`, key: "dailyBudget", width: 14, fmt: MF },
+            { header: `Spend (${cur})`, key: "spend", width: 13, fmt: MF },
+            { header: "Results", key: "results", width: 10, fmt: INT },
+            { header: "Result type", key: "resultType", width: 13 },
+            { header: "Cost / result", key: "costPerResult", width: 12, fmt: MF },
+            { header: "Clicks", key: "clicks", width: 10, fmt: INT },
+            { header: "Impressions", key: "impressions", width: 12, fmt: INT },
+        ], rows, { spend: sum("spend"), results: sum("results"), clicks: sum("clicks"), impressions: sum("impressions") });
     }
 
     const buffer = await wb.xlsx.writeBuffer();

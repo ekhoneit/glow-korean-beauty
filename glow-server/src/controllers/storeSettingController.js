@@ -19,6 +19,7 @@ const DEFAULT_SETTINGS = {
   pixelId: "",
   pixelTestEventCode: "",
   facebookDomainVerification: "",
+  tiktokPixelId: "",
   insideDhakaDeliveryCharge: 80,
   outsideDhakaDeliveryCharge: 150
 };
@@ -28,6 +29,14 @@ const cleanVerificationCode = (value) => {
   const text = String(value || "").trim();
   const fromTag = /content\s*=\s*["']([^"']*)["']/i.exec(text);
   return (fromTag ? fromTag[1] : text).replace(/[^A-Za-z0-9_-]/g, "");
+};
+
+// TikTok Pixel ID: accepts the ID alone or the whole base code (ttq.load('ID')); "" when not valid
+const cleanTiktokPixelId = (value) => {
+  const text = String(value || "").trim();
+  const fromCode = /ttq\.load\(\s*['"]([A-Za-z0-9]+)['"]/.exec(text);
+  const id = (fromCode ? fromCode[1] : text).replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  return /^[A-Z0-9]{10,40}$/.test(id) ? id : "";
 };
 
 // a delivery charge must be a non-negative number; anything else keeps the default
@@ -77,6 +86,7 @@ const updateStoreSettings = async (req, res) => {
       pixelId,
       pixelTestEventCode,
       facebookDomainVerification,
+      tiktokPixelId,
       insideDhakaDeliveryCharge,
       outsideDhakaDeliveryCharge
     } = req.body;
@@ -85,6 +95,11 @@ const updateStoreSettings = async (req, res) => {
     if (gtmId !== undefined) dataToUpdate.gtmId = gtmId?.trim() || "";
     if (pixelId !== undefined) dataToUpdate.pixelId = pixelId?.trim() || "";
     if (pixelTestEventCode !== undefined) dataToUpdate.pixelTestEventCode = pixelTestEventCode?.trim() || "";
+    if (tiktokPixelId !== undefined) {
+      const id = cleanTiktokPixelId(tiktokPixelId);
+      if (String(tiktokPixelId || "").trim() && !id) return errorResponse(res, "That is not a TikTok Pixel ID. Copy it from TikTok Ads Manager -> Tools -> Events.", 400);
+      dataToUpdate.tiktokPixelId = id;
+    }
     if (facebookDomainVerification !== undefined) dataToUpdate.facebookDomainVerification = cleanVerificationCode(facebookDomainVerification);
     if (siteTitle !== undefined) dataToUpdate.siteTitle = siteTitle.trim() || 'Glow Korean Beauty';
     if (logo !== undefined) dataToUpdate.logo = logo || null;
