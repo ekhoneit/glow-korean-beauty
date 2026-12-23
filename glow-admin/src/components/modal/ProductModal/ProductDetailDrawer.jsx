@@ -1261,7 +1261,7 @@ export default function ProductDetailDrawer({
                                         onClose();
                                         onEdit(activeProduct);
                                     }}
-                                    className="px-3.5 py-2 bg-primary hover:bg-primary-hover text-white font-semibold rounded text-xs flex items-center gap-1.5 transition shadow-xs cursor-pointer"
+                                    className="px-3.5 py-2 bg-secound hover:bg-secound-hover text-white font-semibold rounded text-xs flex items-center gap-1.5 transition shadow-xs cursor-pointer"
                                 >
                                     <Edit2 size={14} />
                                     <span>Edit Product</span>

@@ -52,21 +52,25 @@ export default function AnalyticsDashboard() {
     // Show error state
     if (error) {
         return (
-            <div className="bg-gradient-to-r from-red-50 to-red-100/50 border border-red-200 rounded-2xl p-8 text-center">
-                <AlertCircle className="w-12 h-12 text-red-600 mx-auto mb-3" />
-                <p className="text-red-600 font-semibold text-lg">Error loading data</p>
-                <p className="text-red-500 text-sm mt-1">{error}</p>
-                {/not connected/i.test(String(error)) && (
-                    <a href="/tracking-settings" className="inline-block mt-4 mr-2 px-4 py-2 bg-white border border-red-300 text-red-700 rounded-xl hover:bg-red-50 transition shadow-sm">
-                        Connect Google Analytics
-                    </a>
-                )}
-                <button
-                    onClick={() => refetch()}
-                    className="mt-4 px-4 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 transition shadow-sm"
-                >
-                    Try Again
-                </button>
+            <div className="bg-white border border-gray-200 rounded-xl p-8 text-center">
+                <AlertCircle className="w-10 h-10 text-amber-500 mx-auto mb-3" />
+                <p className="text-gray-900 font-semibold text-base">
+                    {/not connected/i.test(String(error)) ? "Google Analytics is not connected" : "Could not load Google Analytics"}
+                </p>
+                <p className="text-gray-500 text-sm mt-1 max-w-xl mx-auto">{error}</p>
+                <div className="mt-4 flex items-center justify-center gap-2">
+                    {/not connected/i.test(String(error)) && (
+                        <a href="/tracking-settings" className="inline-flex items-center px-4 py-2 text-sm font-medium bg-secound text-white rounded-lg hover:bg-secound-hover transition-colors">
+                            Connect Google Analytics
+                        </a>
+                    )}
+                    <button
+                        onClick={() => refetch()}
+                        className="inline-flex items-center px-4 py-2 text-sm font-medium bg-white border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                    >
+                        Try Again
+                    </button>
+                </div>
             </div>
         );
     }
@@ -146,7 +150,7 @@ export default function AnalyticsDashboard() {
                                 onClick={() => setDateRange({ startDate: `${days}daysAgo`, endDate: 'today' })}
                                 className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
                                     dateRange.startDate === `${days}daysAgo`
-                                        ? 'bg-primary text-white shadow-sm'
+                                        ? 'bg-secound text-white shadow-sm'
                                         : 'text-gray-600 hover:bg-gray-50 cursor-pointer'
                                 }`}
                             >

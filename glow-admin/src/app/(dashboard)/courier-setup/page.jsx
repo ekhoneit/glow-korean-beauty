@@ -235,7 +235,7 @@ function CourierCard({ c, onChange }) {
             {busy === "test" ? <Loader2 size={14} className="animate-spin" /> : <Plug size={14} />} Test connection
           </button>
         )}
-        <button type="submit" disabled={!!busy} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50">
+        <button type="submit" disabled={!!busy} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-secound text-white text-sm font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50">
           {busy === "save" ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />} Save & test
         </button>
       </div>

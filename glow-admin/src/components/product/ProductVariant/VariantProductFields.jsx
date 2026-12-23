@@ -358,7 +358,7 @@ const VariantProductFields = ({ variants, setVariants, variantData, register, er
                         type="button"
                         onClick={handleAddAttribute}
                         disabled={!currentAttribute}
-                        className="h-10 px-4 bg-primary text-white rounded disabled:bg-gray-300 hover:bg-primary-hover transition flex items-center gap-2 cursor-pointer"
+                        className="h-9 px-4 bg-secound text-white rounded disabled:bg-gray-300 hover:bg-secound-hover transition flex items-center gap-2 cursor-pointer"
                     >
                         <Plus size={18} />
                         Add
@@ -434,14 +434,14 @@ const VariantProductFields = ({ variants, setVariants, variantData, register, er
                             <button
                                 type="button"
                                 onClick={handlePreviewCombinations}
-                                className="px-6 py-2 bg-stone-200 text-black rounded hover:bg-stone-300 transition"
+                                className="px-4 py-2 bg-stone-200 text-black rounded hover:bg-stone-300 transition"
                             >
                                 Preview Combinations
                             </button>
                             <button
                                 type="button"
                                 onClick={handleApplyCombinations}
-                                className="px-6 py-2 bg-primary text-white rounded hover:bg-primary-hover transition cursor-pointer"
+                                className="px-4 py-2 bg-secound text-white rounded hover:bg-secound-hover transition cursor-pointer"
                             >
                                 Apply Combinations
                             </button>

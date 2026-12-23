@@ -196,7 +196,7 @@ const HeroCardSection = () => {
     <div className="bg-white p-4 rounded-lg shadow space-y-6 border border-stone-200">
       {/* Header */}
       <div className="bg-white p-4 rounded-lg shadow border border-stone-200">
-        <h1 className="text-3xl font-bold mb-2 font-philosopher">Hero Card Management</h1>
+        <h1 className="text-2xl font-bold mb-2 text-gray-900 font-philosopher">Hero Card Management</h1>
         <p className="text-gray-600">Manage your website hero banners</p>
       </div>
 

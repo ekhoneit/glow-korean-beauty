@@ -1,11 +1,6 @@
-import React from 'react';
+import { redirect } from "next/navigation";
 
-const GiftCard = () => {
-    return (
-        <div>
-            <h2 className="text-center mt-52">Under Development</h2>
-        </div>
-    );
-};
-
-export default GiftCard;
+// Unfinished template page (no real data). Kept as a redirect so old links still land somewhere useful.
+export default function Page() {
+    redirect("/dashboard");
+}

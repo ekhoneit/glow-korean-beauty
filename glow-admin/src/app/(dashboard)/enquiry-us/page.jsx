@@ -163,7 +163,7 @@ const EnquiryUsPage = () => {
             <div className="space-y-6 text-gray-800">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
-                        <h1 className="text-2xl font-bold font-philosopher">Enquiry Us</h1>
+                        <h1 className="text-2xl font-bold text-gray-900 font-philosopher">Enquiry Us</h1>
                         <p className="text-gray-600 text-sm">Total number of enquiry : ({enquiryData.length})</p>
                     </div>
                 </div>

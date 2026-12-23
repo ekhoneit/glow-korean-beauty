@@ -865,7 +865,7 @@ const BundleEditModal = ({ isOpen, onClose, bundle, onSuccess }) => {
                                 <button
                                     type="button"
                                     onClick={onClose}
-                                    className="px-6 py-2 text-gray-700 font-medium border-2 border-gray-300 rounded hover:bg-gray-100 transition-all cursor-pointer"
+                                    className="px-4 py-2 text-gray-700 font-medium border-2 border-gray-300 rounded hover:bg-gray-100 transition-all cursor-pointer"
                                 >
                                     Cancel
                                 </button>

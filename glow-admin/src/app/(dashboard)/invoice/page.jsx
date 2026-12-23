@@ -229,7 +229,7 @@ const InvoicePage = () => {
             <div className="space-y-6 text-gray-800">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
-                        <h1 className="text-2xl font-bold font-philosopher">Invoice Management</h1>
+                        <h1 className="text-2xl font-bold text-gray-900 font-philosopher">Invoice Management</h1>
                         <p className="text-gray-600 text-sm">
                             Generate & manage invoices ({ordersPagination?.totalItems || 0} orders available)
                         </p>

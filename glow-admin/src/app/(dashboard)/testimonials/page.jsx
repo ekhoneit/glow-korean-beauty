@@ -178,7 +178,7 @@ const Testimonials = () => {
       <div className="min-h-screen bg-gray-50">
         <div className="p-4">
           <div className="gap-4 bg-white p-4 rounded-lg shadow mb-8 border border-stone-200">
-            <h1 className="text-3xl font-bold text-gray-800 font-philosopher">
+            <h1 className="text-2xl font-bold text-gray-900 font-philosopher">
               Manage Testimonials
             </h1>
             <p className="text-gray-600 mt-2">
@@ -339,7 +339,7 @@ const Testimonials = () => {
                         type="button"
                         onClick={resetForm}
                         disabled={isSubmitting}
-                        className="px-6 py-2 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 transition-colors font-medium"
+                        className="px-4 py-2 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 transition-colors font-medium"
                       >
                         Cancel
                       </button>

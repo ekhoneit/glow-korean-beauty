@@ -1,11 +1,6 @@
-import React from 'react';
+import { redirect } from "next/navigation";
 
-const page = () => {
-    return (
-        <div>
-            Our Work page......!!!
-        </div>
-    );
-};
-
-export default page;
+// Unfinished template page (no real data). Kept as a redirect so old links still land somewhere useful.
+export default function Page() {
+    redirect("/dashboard");
+}

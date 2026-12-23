@@ -1303,7 +1303,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                             <button
                                 type="button"
                                 onClick={() => onClose?.()}
-                                className="px-5 py-2 rounded border border-gray-300 text-gray-700 bg-white hover:bg-gray-100 font-medium text-sm transition cursor-pointer"
+                                className="px-4 py-2 rounded border border-gray-300 text-gray-700 bg-white hover:bg-gray-100 font-medium text-sm transition cursor-pointer"
                             >
                                 Cancel
                             </button>
@@ -1311,7 +1311,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                 type="submit"
                                 form="product-edit-form"
                                 disabled={isSubmitting}
-                                className={`px-6 py-2 rounded bg-secound text-white hover:bg-secound-hover font-medium text-sm transition flex items-center gap-2 ${isSubmitting ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
+                                className={`px-4 py-2 rounded bg-secound text-white hover:bg-secound-hover font-medium text-sm transition flex items-center gap-2 ${isSubmitting ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
                             >
                                 {isSubmitting ? (
                                     <>

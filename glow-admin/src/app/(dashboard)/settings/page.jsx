@@ -325,7 +325,7 @@ const AccountContent = ({ user }) => {
                         <button
                             type="submit"
                             disabled={isPasswordLoading}
-                            className="mt-4 w-full border border-secound bg-secound py-2 text-md  font-medium font-exo tracking-[0.2em] text-white transition-colors hover:bg-white hover:text-secound disabled:bg-gray-400 disabled:cursor-not-allowed rounded"
+                            className="mt-4 w-full border border-secound bg-secound py-2 text-sm font-semibold text-white transition-colors hover:bg-secound-hover disabled:bg-gray-400 disabled:cursor-not-allowed rounded"
                         >
                             {isPasswordLoading ? (
                                 <span className="flex items-center justify-center gap-2">

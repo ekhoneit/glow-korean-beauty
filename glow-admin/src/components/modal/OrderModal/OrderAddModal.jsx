@@ -1155,7 +1155,7 @@ const OrderAddModal = ({ isOpen, onClose, onSuccess }) => {
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-5 py-2 rounded border border-gray-300 text-gray-700 hover:bg-gray-100 transition font-medium cursor-pointer"
+                            className="px-4 py-2 rounded border border-gray-300 text-gray-700 hover:bg-gray-100 transition font-medium cursor-pointer"
                             disabled={isSubmitting}
                         >
                             Cancel
@@ -1163,7 +1163,7 @@ const OrderAddModal = ({ isOpen, onClose, onSuccess }) => {
                         <button
                             type="submit"
                             disabled={isSubmitting || orderItems.length === 0 || !selectedCustomerId || !orderDate || !shippingAddressId}
-                            className="px-6 py-2 rounded bg-secound text-white hover:bg-secound-hover disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm transition font-medium cursor-pointer"
+                            className="px-4 py-2 rounded bg-secound text-white hover:bg-secound-hover disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm transition font-medium cursor-pointer"
                         >
                             {isSubmitting && <Loader2 className="animate-spin" size={16} />}
                             {isSubmitting ? "Creating Order..." : "Confirm Order"}

@@ -606,7 +606,7 @@ const Customers = () => {
             <div className="space-y-6 pt-4 text-gray-800">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
-                        <h1 className="text-2xl font-bold font-philosopher">
+                        <h1 className="text-2xl font-bold text-gray-900 font-philosopher">
                             Customer Management
                         </h1>
                         <p className="text-gray-600 text-sm">
@@ -987,7 +987,7 @@ const Customers = () => {
                                                     {!hasActiveFilters && (
                                                         <button
                                                             onClick={addModal.open}
-                                                            className="mt-4 flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg font-medium transition-colors duration-200"
+                                                            className="mt-4 flex items-center gap-2 px-4 py-2 bg-secound hover:bg-primary-dark text-white rounded-lg font-medium transition-colors duration-200"
                                                         >
                                                             <Plus size={16} /> Add First Customer
                                                         </button>

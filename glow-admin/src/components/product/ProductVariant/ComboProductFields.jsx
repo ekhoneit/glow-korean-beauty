@@ -359,7 +359,7 @@ export default function ComboProductFields({
               disabled={!selectedProduct}
               className={`w-full py-2 px-3 rounded text-xs font-bold flex items-center justify-center gap-1.5 transition ${
                 selectedProduct
-                  ? "bg-primary text-white hover:bg-primary-hover cursor-pointer shadow-xs"
+                  ? "bg-secound text-white hover:bg-secound-hover cursor-pointer shadow-xs"
                   : "bg-slate-200 text-slate-400 cursor-not-allowed"
               }`}
             >

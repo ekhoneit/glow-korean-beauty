@@ -173,7 +173,7 @@ const VariantAttributes = () => {
             <div className="space-y-6 text-gray-900">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
-                        <h1 className="text-2xl font-bold font-philosopher">Manage Variant Attributes</h1>
+                        <h1 className="text-2xl font-bold text-gray-900 font-philosopher">Manage Variant Attributes</h1>
                         <p className="text-gray-600 text-sm">Manage your variant attributes list</p>
                     </div>
                     {hasPermission('variant_attribute.create') && (

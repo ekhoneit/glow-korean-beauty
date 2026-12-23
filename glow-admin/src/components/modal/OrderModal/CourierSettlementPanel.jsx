@@ -140,7 +140,7 @@ const CourierSettlementPanel = ({ order, onSaved }) => {
                     type="button"
                     onClick={save}
                     disabled={saving}
-                    className="px-4 py-2 rounded bg-primary hover:bg-primary-hover text-white text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="px-4 py-2 rounded bg-secound hover:bg-secound-hover text-white text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                     {saving ? "Saving..." : "Save settlement"}
                 </button>

@@ -1485,7 +1485,7 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
                                         <button
                                             type="button"
                                             onClick={onClose}
-                                            className="px-5 py-2 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-100 transition font-medium text-sm cursor-pointer disabled:opacity-50"
+                                            className="px-4 py-2 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-100 transition font-medium text-sm cursor-pointer disabled:opacity-50"
                                             disabled={isSubmitting}
                                         >
                                             Cancel
@@ -1493,7 +1493,7 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
                                         <button
                                             type="submit"
                                             disabled={isSubmitting || orderItems.length === 0 || !selectedCustomerId || !orderDate || !shippingAddressId}
-                                            className="px-7 py-2 rounded-md bg-secound text-white hover:bg-secound-hover disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm transition font-medium text-sm cursor-pointer"
+                                            className="px-4 py-2 rounded-md bg-secound text-white hover:bg-secound-hover disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm transition font-medium text-sm cursor-pointer"
                                         >
                                             {isSubmitting && <Loader2 className="animate-spin" size={16} />}
                                             {isSubmitting ? "Creating Order..." : "Confirm Order"}

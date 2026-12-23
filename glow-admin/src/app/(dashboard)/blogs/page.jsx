@@ -309,7 +309,7 @@ const Blogs = () => {
         <div className="p-4">
           {/* Header */}
           <div className="gap-4 bg-white p-4 rounded-lg shadow mb-8 border border-stone-200">
-            <h1 className="text-3xl font-bold text-gray-800 font-philosopher">
+            <h1 className="text-2xl font-bold text-gray-900 font-philosopher">
               Manage Blogs
             </h1>
             <p className="text-gray-600 mt-2">
@@ -424,7 +424,7 @@ const Blogs = () => {
                         <button
                           type="button"
                           onClick={() => setShowSectionForm(true)}
-                          className="text-sm bg-sky-600 text-white px-3 py-1 rounded hover:bg-sky-700"
+                          className="text-sm bg-secound text-white px-3 py-1.5 rounded-lg hover:bg-secound-hover"
                         >
                           + Add Section
                         </button>
@@ -493,7 +493,7 @@ const Blogs = () => {
                               <button
                                 type="button"
                                 onClick={addSection}
-                                className="bg-sky-600 text-white px-4 py-2 rounded hover:bg-sky-700 cursor-pointer"
+                                className="bg-secound text-white px-4 py-2 rounded-lg hover:bg-secound-hover cursor-pointer"
                               >
                                 {editingSectionIndex !== null ? "Update Section" : "Add Section"}
                               </button>
@@ -595,7 +595,7 @@ const Blogs = () => {
                         type="button"
                         onClick={resetForm}
                         disabled={isSubmitting}
-                        className="px-6 py-2 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 transition-colors font-medium"
+                        className="px-4 py-2 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 transition-colors font-medium"
                       >
                         Cancel
                       </button>

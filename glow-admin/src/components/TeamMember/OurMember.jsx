@@ -289,7 +289,7 @@ const OurMember = () => {
                     <div className="bg-white rounded shadow-sm border border-gray-100 p-6">
                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                             <div>
-                                <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent font-philosopher">
+                                <h1 className="text-2xl font-bold text-gray-900 font-philosopher">
                                     Team Members Management
                                 </h1>
                                 <p className="text-gray-500 mt-1">Manage your organization's team members</p>

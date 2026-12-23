@@ -21,7 +21,7 @@ export default function Error({ error, reset }) {
             <div className="flex items-center gap-3">
                 <button
                     onClick={() => reset()}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-hover transition cursor-pointer shadow-sm"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-secound text-white text-xs font-bold hover:bg-secound-hover transition cursor-pointer shadow-sm"
                 >
                     <RotateCcw size={14} />
                     <span>Try Again</span>

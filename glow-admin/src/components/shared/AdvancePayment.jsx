@@ -235,7 +235,7 @@ export function OrderAdvanceEditor({ order, hasShipment = false, onSaved }) {
                             type="button"
                             onClick={save}
                             disabled={saving}
-                            className="px-3 py-1.5 rounded bg-primary hover:bg-primary-hover text-white font-semibold cursor-pointer disabled:opacity-60"
+                            className="px-3 py-1.5 rounded bg-secound hover:bg-secound-hover text-white font-semibold cursor-pointer disabled:opacity-60"
                         >
                             {saving ? "Saving..." : "Save Advance"}
                         </button>

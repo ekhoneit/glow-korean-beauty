@@ -108,7 +108,7 @@ export default function DateRangeSelect({ value, onChange, range, onRangeChange,
               type="button"
               onClick={apply}
               disabled={invalid || (!draft.start && !draft.end)}
-              className="px-3 h-8 rounded-md bg-primary text-white text-xs font-semibold hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 h-8 rounded-md bg-secound text-white text-xs font-semibold hover:bg-secound-hover disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Apply
             </button>

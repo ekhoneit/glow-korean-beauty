@@ -121,7 +121,7 @@ const POSReceiptModal = ({
                             type="button"
                             onClick={() => handleDownload("pos")}
                             disabled={isGenerating}
-                            className="py-2.5 px-3 rounded border border-secound text-secound hover:bg-secound/10 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            className="py-2 px-3 rounded border border-secound text-secound hover:bg-secound/10 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                             {isGenerating ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />}
                             <span>POS Slip</span>
@@ -131,7 +131,7 @@ const POSReceiptModal = ({
                             type="button"
                             onClick={() => handleDownload("invoice")}
                             disabled={isGenerating}
-                            className="py-2.5 px-3 rounded border border-gray-300 text-gray-700 hover:bg-gray-100 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            className="py-2 px-3 rounded border border-gray-300 text-gray-700 hover:bg-gray-100 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                             <FileText size={15} />
                             <span>Full Invoice</span>

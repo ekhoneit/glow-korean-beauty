@@ -146,7 +146,7 @@ const PromoSection = () => {
   return (
     <div className="bg-white p-4 rounded-lg shadow space-y-6 border border-stone-200">
       <div className="bg-white p-4 rounded-lg border border-stone-300">
-        <h1 className="text-3xl font-bold mb-2 font-philosopher">
+        <h1 className="text-2xl font-bold mb-2 text-gray-900 font-philosopher">
           Special Offers & Promotions
         </h1>
         <p className="text-gray-600 font-exo">

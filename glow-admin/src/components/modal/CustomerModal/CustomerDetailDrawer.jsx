@@ -238,7 +238,7 @@ export default function CustomerDetailDrawer({
                         <div className="px-6 py-4 border-b border-gray-200 bg-gray-50/80 flex items-center justify-between gap-4">
                             <div className="flex items-center gap-3.5 min-w-0">
                                 {/* Circle Avatar with Primary Background */}
-                                <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center text-white font-bold text-xl shadow-xs shrink-0">
+                                <div className="w-12 h-12 rounded-full bg-secound flex items-center justify-center text-white font-bold text-xl shadow-xs shrink-0">
                                     {activeCustomer.fullName?.[0]?.toUpperCase() || 'C'}
                                 </div>
                                 <div className="min-w-0">

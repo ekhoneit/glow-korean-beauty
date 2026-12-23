@@ -338,7 +338,7 @@ const StockEditModal = ({ isOpen, onClose, product: initialProduct, onSuccess })
                                     className="w-12 h-12 object-cover rounded border border-gray-200 bg-white shrink-0 shadow-xs"
                                 />
                             ) : (
-                                <div className="w-12 h-12 rounded bg-primary flex items-center justify-center text-white shrink-0 shadow-xs">
+                                <div className="w-12 h-12 rounded bg-secound flex items-center justify-center text-white shrink-0 shadow-xs">
                                     <Package size={22} />
                                 </div>
                             )}
@@ -784,7 +784,7 @@ const StockEditModal = ({ isOpen, onClose, product: initialProduct, onSuccess })
                                     type="button"
                                     onClick={handleUpdateStock}
                                     disabled={loading || !hasChanges}
-                                    className={`px-5 py-2 text-xs font-semibold rounded bg-primary text-white hover:bg-primary-hover transition shadow-xs ${
+                                    className={`px-4 py-2 text-xs font-semibold rounded bg-secound text-white hover:bg-secound-hover transition shadow-xs ${
                                         loading || !hasChanges ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
                                     }`}
                                 >

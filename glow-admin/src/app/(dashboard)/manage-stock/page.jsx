@@ -421,7 +421,7 @@ const ManageStock = () => {
                 {/* Header */}
                 <div className="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
                     <div>
-                        <h1 className="text-3xl md:text-2xl font-bold text-gray-900 font-philosopher">Manage Stock</h1>
+                        <h1 className="text-2xl md:text-2xl font-bold text-gray-900 font-philosopher">Manage Stock</h1>
                         <p className="text-gray-600 mt-2">Update and monitor your product inventory</p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1113,7 +1113,7 @@ const ManageStock = () => {
                                                     ) : allProducts.length === 0 ? (
                                                         <Link
                                                             href="/create-product"
-                                                            className="inline-flex items-center px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded transition-colors"
+                                                            className="inline-flex items-center px-4 py-2 bg-secound hover:bg-primary-dark text-white rounded transition-colors"
                                                         >
                                                             Add First Product
                                                         </Link>

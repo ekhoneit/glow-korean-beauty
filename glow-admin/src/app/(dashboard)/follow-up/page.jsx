@@ -604,7 +604,7 @@ function FollowUpContent() {
             <button
               onClick={handleAutoSync}
               disabled={syncing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-2xs cursor-pointer disabled:opacity-60 transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-secound hover:bg-secound-hover text-white text-xs font-semibold shadow-2xs cursor-pointer disabled:opacity-60 transition"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
               <span>{syncing ? "Syncing..." : "Sync Existing Orders"}</span>
@@ -716,7 +716,7 @@ function FollowUpContent() {
               onClick={() => handleSelectBucket(b.id)}
               className={`px-3 py-1.5 rounded text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 active
-                  ? "bg-primary text-white shadow-2xs"
+                  ? "bg-secound text-white shadow-2xs"
                   : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
               }`}
             >
@@ -962,7 +962,7 @@ function FollowUpContent() {
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <button
                           onClick={() => openDrawer(task)}
-                          className="px-3 py-1.5 rounded bg-primary hover:bg-primary-hover text-white text-xs font-semibold cursor-pointer transition shadow-2xs whitespace-nowrap"
+                          className="px-3 py-1.5 rounded bg-secound hover:bg-secound-hover text-white text-xs font-semibold cursor-pointer transition shadow-2xs whitespace-nowrap"
                         >
                           Manage
                         </button>
@@ -1258,7 +1258,7 @@ function FollowUpContent() {
                         type="button"
                         onClick={handleConvertOrder}
                         disabled={converting || cancelling}
-                        className="py-2.5 px-3 rounded bg-primary hover:bg-primary-hover text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                        className="py-2 px-3 rounded bg-secound hover:bg-secound-hover text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
                       >
                         {converting ? "Confirming..." : "Confirm Order"}
                       </button>
@@ -1268,7 +1268,7 @@ function FollowUpContent() {
                         type="button"
                         onClick={handleCancelOrder}
                         disabled={converting || cancelling}
-                        className="py-2.5 px-3 rounded bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                        className="py-2 px-3 rounded bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
                       >
                         {cancelling ? "Cancelling..." : "Cancel Order"}
                       </button>
@@ -1278,7 +1278,7 @@ function FollowUpContent() {
                         type="button"
                         onClick={handleMarkFake}
                         disabled={converting || cancelling}
-                        className="py-2.5 px-3 rounded bg-gray-700 hover:bg-gray-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                        className="py-2 px-3 rounded bg-gray-700 hover:bg-gray-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
                       >
                         Mark as Fake
                       </button>

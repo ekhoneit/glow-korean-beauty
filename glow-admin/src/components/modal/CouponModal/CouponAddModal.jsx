@@ -557,7 +557,7 @@ const CouponAddModal = ({ isOpen, onClose, onSuccess }) => {
                                 <button
                                     type="button"
                                     onClick={selectAllProducts}
-                                    className="text-xs px-3 py-1.5 bg-sky-500 text-white rounded hover:bg-sky-600 transition-colors"
+                                    className="text-xs px-3 py-1.5 bg-secound text-white rounded-lg hover:bg-secound-hover transition-colors"
                                     disabled={loadingData}
                                 >
                                     Select All
@@ -661,7 +661,7 @@ const CouponAddModal = ({ isOpen, onClose, onSuccess }) => {
                                 <button
                                     type="button"
                                     onClick={selectAllCategories}
-                                    className="text-xs px-3 py-1.5 bg-sky-500 text-white rounded hover:bg-sky-600 transition-colors"
+                                    className="text-xs px-3 py-1.5 bg-secound text-white rounded-lg hover:bg-secound-hover transition-colors"
                                     disabled={loadingData}
                                 >
                                     Select All
@@ -807,7 +807,7 @@ const CouponAddModal = ({ isOpen, onClose, onSuccess }) => {
                         type="button"
                         onClick={handleClose}
                         disabled={loading}
-                        className="px-6 py-2 border border-gray-300 rounded bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-4 py-2 border border-gray-300 rounded bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         Cancel
                     </button>
@@ -815,7 +815,7 @@ const CouponAddModal = ({ isOpen, onClose, onSuccess }) => {
                     <button
                         type="submit"
                         disabled={!isValid || loading || !isDirty || (!appliesToAll && selectedProducts.length === 0 && selectedCategories.length === 0)}
-                        className={`px-6 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || !isDirty || (!appliesToAll && selectedProducts.length === 0 && selectedCategories.length === 0)
+                        className={`px-4 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || !isDirty || (!appliesToAll && selectedProducts.length === 0 && selectedCategories.length === 0)
                             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                             : "bg-secound hover:bg-secound-hover text-white cursor-pointer transform hover:scale-105 shadow-md hover:shadow-lg"
                             }`}

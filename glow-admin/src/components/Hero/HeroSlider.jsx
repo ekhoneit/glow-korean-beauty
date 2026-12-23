@@ -549,7 +549,7 @@ const HeroSliderSection = () => {
               {hasPermission("cms.create") && (
                 <button
                   type="submit"
-                  className="bg-primary hover:bg-primary-hover text-white px-4 py-2 rounded-lg font-bold text-xs transition cursor-pointer shadow-sm active:scale-95"
+                  className="bg-secound hover:bg-secound-hover text-white px-4 py-2 rounded-lg font-bold text-xs transition cursor-pointer shadow-sm active:scale-95"
                 >
                   {editingId ? "Update Slide" : "Add to Hero Carousel"}
                 </button>

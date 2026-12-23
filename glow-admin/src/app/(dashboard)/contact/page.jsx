@@ -231,7 +231,7 @@ const ContactPage = () => {
           <div className="bg-white rounded shadow-sm border border-gray-100 p-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
-                <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                <h1 className="text-2xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">
                   Contact Information
                 </h1>
                 <p className="text-gray-500 mt-1">Manage your company's contact details and social media links</p>
@@ -552,7 +552,7 @@ const ContactPage = () => {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-6 py-2 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
+                    className="px-4 py-2 bg-secound text-white rounded hover:bg-secound-hover transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
                   >
                     {isSubmitting ? (
                       <span className="flex items-center gap-2">
@@ -574,7 +574,7 @@ const ContactPage = () => {
                         type="button"
                         onClick={handleDelete}
                         disabled={isSubmitting}
-                        className="px-6 py-2 bg-red-50 text-red-600 rounded hover:bg-red-600 hover:text-white transition-all duration-200 border border-red-200"
+                        className="px-4 py-2 bg-red-50 text-red-600 rounded hover:bg-red-600 hover:text-white transition-all duration-200 border border-red-200"
                       >
                         Delete Contact
                       </button>

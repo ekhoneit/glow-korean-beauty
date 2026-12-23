@@ -359,7 +359,7 @@ export default function DispatchModal({
                     <button
                         type="submit"
                         disabled={loading}
-                        className={`px-5 py-2 text-sm font-semibold text-white rounded-lg flex items-center gap-2 shadow-sm transition-all cursor-pointer ${
+                        className={`px-4 py-2 text-sm font-semibold text-white rounded-lg flex items-center gap-2 shadow-sm transition-all cursor-pointer ${
                             isSteadfast
                                 ? "bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400"
                                 : "bg-rose-600 hover:bg-rose-700 disabled:bg-rose-400"

@@ -138,7 +138,7 @@ function ChooseAgents({ open, onClose, onSaved }) {
           </button>
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="px-3.5 py-2 rounded border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer">Cancel</button>
-            <button type="button" disabled={saving} onClick={() => save([...picked])} className="px-3.5 py-2 rounded bg-primary text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5">
+            <button type="button" disabled={saving} onClick={() => save([...picked])} className="px-3.5 py-2 rounded bg-secound text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5">
               {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Save ({picked.size})
             </button>
           </div>
@@ -312,7 +312,7 @@ function AgentPerformance() {
           <button
             type="button"
             onClick={() => setChooseOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary text-white hover:opacity-90 text-xs font-semibold shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-secound text-white hover:opacity-90 text-xs font-semibold shadow-2xs transition cursor-pointer"
           >
             <UserCog className="w-3.5 h-3.5" /> Choose Agents{data?.pickedAgents?.length ? ` (${data.pickedAgents.length})` : ""}
           </button>
@@ -556,7 +556,7 @@ function AgentPerformance() {
                   setPage(1);
                 }}
                 className={`px-3 py-1.5 rounded text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
-                  outcome === o.id ? "bg-primary text-white shadow-2xs" : "text-gray-600 bg-gray-50 hover:bg-gray-100 hover:text-gray-900"
+                  outcome === o.id ? "bg-secound text-white shadow-2xs" : "text-gray-600 bg-gray-50 hover:bg-gray-100 hover:text-gray-900"
                 }`}
               >
                 {o.label}

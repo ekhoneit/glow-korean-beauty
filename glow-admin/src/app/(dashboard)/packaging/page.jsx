@@ -478,7 +478,7 @@ function PackagingContent() {
                     >
                       {t.auto && <Lock className="w-3 h-3 opacity-60" />}
                       {t.label}
-                      <span className={`min-w-[20px] px-1.5 rounded text-[11px] font-semibold tabular-nums ${active ? "bg-primary text-white" : "bg-slate-100 text-slate-600"}`}>
+                      <span className={`min-w-[20px] px-1.5 rounded text-[11px] font-semibold tabular-nums ${active ? "bg-secound text-white" : "bg-slate-100 text-slate-600"}`}>
                         {firstLoad ? "·" : counts[t.value] || 0}
                       </span>
                     </button>
@@ -508,12 +508,12 @@ function PackagingContent() {
           <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2.5 bg-primary-light border-b border-slate-200 text-sm">
             <span className="font-semibold text-slate-800 mr-1">{selectedOrders.length} selected</span>
             {canUpdate && activeTab === "Confirmed" && (
-              <button onClick={() => setStatus(selectedOrders, "Processing")} className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md bg-primary text-white text-xs font-semibold hover:bg-primary-hover">
+              <button onClick={() => setStatus(selectedOrders, "Processing")} className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md bg-secound text-white text-xs font-semibold hover:bg-secound-hover">
                 <Boxes className="w-3.5 h-3.5" /> Start Packing
               </button>
             )}
             {canUpdate && activeTab === "Processing" && (
-              <button onClick={() => setStatus(selectedOrders, "ReadyToShip")} className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md bg-primary text-white text-xs font-semibold hover:bg-primary-hover">
+              <button onClick={() => setStatus(selectedOrders, "ReadyToShip")} className="inline-flex items-center gap-1.5 px-3 h-8 rounded-md bg-secound text-white text-xs font-semibold hover:bg-secound-hover">
                 <PackageCheck className="w-3.5 h-3.5" /> Mark Ready to Ship
               </button>
             )}
@@ -651,14 +651,14 @@ function PackagingContent() {
                       {isBusy && <Loader2 className="w-4 h-4 animate-spin text-primary" />}
 
                       {!isBusy && st === "Confirmed" && canUpdate && (
-                        <button onClick={() => setStatus([o], "Processing")} className="inline-flex items-center justify-center gap-1.5 px-3 h-8 rounded-md bg-primary text-white text-xs font-semibold hover:bg-primary-hover">
+                        <button onClick={() => setStatus([o], "Processing")} className="inline-flex items-center justify-center gap-1.5 px-3 h-8 rounded-md bg-secound text-white text-xs font-semibold hover:bg-secound-hover">
                           <Boxes className="w-3.5 h-3.5" /> Start Packing
                         </button>
                       )}
 
                       {!isBusy && st === "Processing" && canUpdate && (
                         <>
-                          <button onClick={() => setStatus([o], "ReadyToShip")} className="inline-flex items-center justify-center gap-1.5 px-3 h-8 rounded-md bg-primary text-white text-xs font-semibold hover:bg-primary-hover">
+                          <button onClick={() => setStatus([o], "ReadyToShip")} className="inline-flex items-center justify-center gap-1.5 px-3 h-8 rounded-md bg-secound text-white text-xs font-semibold hover:bg-secound-hover">
                             <PackageCheck className="w-3.5 h-3.5" /> Mark Ready to Ship
                           </button>
                           <button onClick={() => setStatus([o], "Confirmed")} className="inline-flex items-center gap-1 px-2 h-7 text-[11px] text-slate-500 hover:text-slate-800">
