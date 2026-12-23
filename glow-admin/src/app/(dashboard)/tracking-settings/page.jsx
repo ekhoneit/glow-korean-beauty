@@ -8,6 +8,7 @@ import { useStoreSetting, useUpdateStoreSetting } from "@/hooks/useStoreSetting"
 import GaConnectionCard from "@/components/tracking/GaConnectionCard";
 import CapiConnectionCard from "@/components/tracking/CapiConnectionCard";
 import MetaAdsConnectionCard from "@/components/tracking/MetaAdsConnectionCard";
+import TikTokAdsConnectionCard from "@/components/tracking/TikTokAdsConnectionCard";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import { usePermission } from "@/context/PermissionProvider";
 
@@ -164,6 +165,7 @@ function TrackingSettings() {
 
       {hasPermission("analytics.capi_manage") && <CapiConnectionCard />}
       {hasPermission("marketing.ads_manager_connect") && <MetaAdsConnectionCard />}
+      {hasPermission("marketing.ads_manager_connect") && <TikTokAdsConnectionCard />}
       {hasPermission("analytics.ga_connect") && <GaConnectionCard />}
     </div>
   );

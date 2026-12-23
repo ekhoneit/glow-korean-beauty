@@ -21,15 +21,16 @@
 const prisma = require('../utils/db');
 const metaAds = require('./metaAds');
 const googleAds = require('./googleAdsReport');
+const tiktokAds = require('./tiktokAds');
 
 const DAY = 86400000;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const ACCOUNT = '__account__';
-const PLATFORMS = ['META', 'GOOGLE'];
-const LABEL = { META: 'Meta (Facebook / Instagram)', GOOGLE: 'Google / YouTube' };
-const SHORT = { META: 'Facebook', GOOGLE: 'Google' };
+const PLATFORMS = ['META', 'GOOGLE', 'TIKTOK'];
+const LABEL = { META: 'Meta (Facebook / Instagram)', GOOGLE: 'Google / YouTube', TIKTOK: 'TikTok' };
+const SHORT = { META: 'Facebook', GOOGLE: 'Google', TIKTOK: 'TikTok' };
 // manual entry platform -> the connection that reports the same money
-const COVERED_BY = { Facebook: 'META', Instagram: 'META', Google: 'GOOGLE', YouTube: 'GOOGLE' };
+const COVERED_BY = { Facebook: 'META', Instagram: 'META', Google: 'GOOGLE', YouTube: 'GOOGLE', TikTok: 'TIKTOK' };
 const MAX_HISTORY_DAYS = 36 * 31; // Meta keeps about 37 months of insights
 const CHUNK_DAYS = 90;
 const RECENT_DAYS = 3; // the platforms still adjust the last few days
@@ -262,7 +263,7 @@ async function store(platform, since, until, fetched) {
 async function syncRange(platform, since, until, conn) {
     for (let a = since; a <= until; a = addDays(a, CHUNK_DAYS)) {
         const b = minDay(addDays(a, CHUNK_DAYS - 1), until);
-        const fetched = platform === 'META' ? await fetchMeta(conn, a, b) : await fetchGoogle(a, b);
+        const fetched = platform === 'META' ? await fetchMeta(conn, a, b) : platform === 'TIKTOK' ? await tiktokAds.dailySpend(await tiktokAds.connection(), a, b) : await fetchGoogle(a, b);
         await store(platform, a, b, fetched);
     }
 }
@@ -285,9 +286,11 @@ async function ensureSynced(start, end, { force = false } = {}) {
     const result = { synced: [], errors: [] };
     const conn = await metaConn();
     const google = await googleConnected();
+    const tiktok = await tiktokAds.connected();
     for (const platform of PLATFORMS) {
         if (platform === 'META' && !conn) continue;
         if (platform === 'GOOGLE' && !google) continue;
+        if (platform === 'TIKTOK' && !tiktok) continue;
         const key = `${platform}|${s}|${e}|${force}`;
         if (running.has(key)) {
             await running.get(key).catch(() => {});
@@ -338,14 +341,14 @@ async function ensureSynced(start, end, { force = false } = {}) {
 
 /** for each platform: is it connected, which days are read, last error */
 async function syncStatus() {
-    const [conn, google, states] = await Promise.all([metaConn(), googleConnected(), prisma.adSyncState.findMany()]);
+    const [conn, google, tiktok, states] = await Promise.all([metaConn(), googleConnected(), tiktokAds.connected(), prisma.adSyncState.findMany()]);
     const byP = new Map(states.map((x) => [x.platform, x]));
     return PLATFORMS.map((p) => {
         const st = byP.get(p);
-        const connected = p === 'META' ? Boolean(conn) : google;
+        const connected = p === 'META' ? Boolean(conn) : p === 'TIKTOK' ? Boolean(tiktok) : google;
         return {
             platform: p, label: LABEL[p], connected,
-            currency: p === 'META' ? conn?.currency || '' : '',
+            currency: p === 'META' ? conn?.currency || '' : p === 'TIKTOK' ? tiktok?.currency || '' : '',
             syncedFrom: st && st.syncedUntil >= st.syncedFrom ? dayStr(st.syncedFrom) : null,
             syncedUntil: st && st.syncedUntil >= st.syncedFrom ? dayStr(st.syncedUntil) : null,
             syncedAt: st && new Date(st.syncedAt).getTime() > 0 ? st.syncedAt : null,
@@ -356,10 +359,10 @@ async function syncStatus() {
 
 /** days each platform covers, for skipping manual entries of the same money */
 async function coverage() {
-    const [conn, google, states] = await Promise.all([metaConn(), googleConnected(), prisma.adSyncState.findMany()]);
+    const [conn, google, tiktok, states] = await Promise.all([metaConn(), googleConnected(), tiktokAds.connected(), prisma.adSyncState.findMany()]);
     const out = {};
     for (const st of states) {
-        const connected = st.platform === 'META' ? Boolean(conn) : google;
+        const connected = st.platform === 'META' ? Boolean(conn) : st.platform === 'TIKTOK' ? Boolean(tiktok) : google;
         if (!connected || st.syncedUntil < st.syncedFrom) continue;
         out[st.platform] = { from: dayStr(st.syncedFrom), until: dayStr(st.syncedUntil) };
     }
@@ -563,8 +566,16 @@ async function googleCampaigns() {
     })).sort((a, b) => b.spent180 - a.spent180);
 }
 
+/** TikTok campaigns (running first) */
+async function tiktokCampaigns() {
+    const t = bdToday();
+    const { campaigns } = await tiktokAds.campaigns(addDays(t, -29), t);
+    return campaigns.filter((c) => c.status !== 'ended' || c.spend > 0).map((c) => ({ id: c.id, name: c.name, status: c.status, start: c.start || null, spent30: c.spend }))
+        .sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || (b.spent30 || 0) - (a.spent30 || 0));
+}
+
 module.exports = {
     ACCOUNT, LABEL, SHORT, COVERED_BY, AD_HEAD, getRate, setRate, rateHistory, rateOn, removeRate, rangeRate, ensureSynced, syncStatus, coverage, coveredOn,
-    productSpend, manualDaily, accountDaily, postAdExpenses, repostAll, isAutoVoucher, metaCampaigns, googleCampaigns,
+    productSpend, manualDaily, accountDaily, postAdExpenses, repostAll, isAutoVoucher, metaCampaigns, googleCampaigns, tiktokCampaigns,
     _test: { convert, store, eachDay },
 };

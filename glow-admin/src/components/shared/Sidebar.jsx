@@ -80,6 +80,7 @@ const activeSubHref = (subItems = [], pathname = "") => {
 export const NAVIGATION_ITEMS = [
   // ----- OVERVIEW -----
   { id: "dashboard", name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, section: "Overview", permission: "dashboard.view" },
+  { id: "roi", name: "ROI Dashboard", href: "/roi", icon: Activity, section: "Overview", permission: "roi.view" },
 
   // ----- SALES -----
   {

@@ -35,6 +35,8 @@ const normalizeOrderStatus = (status) => {
     return map[s] || status;
 };
 
+const orderSource = require("../services/orderSource");
+
 const createOrder = async (req, res) => {
     try {
         const orderNumber = await generateNumber("ORDER");
@@ -590,6 +592,7 @@ const createOrder = async (req, res) => {
                     paymentStatus: orderPaymentStatus,
                     pointsRedeemed: pointsToRedeemInt > 0 ? pointsToRedeemInt : null,
                     pointsRedeemedValue: pointsDiscountFloat > 0 ? pointsDiscountFloat : null,
+                    orderSource: orderSource.fromOrderBody(req.body),
                 },
             });
 

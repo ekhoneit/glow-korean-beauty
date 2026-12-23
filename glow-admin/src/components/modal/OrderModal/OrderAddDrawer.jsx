@@ -30,6 +30,7 @@ import { toast } from "react-hot-toast";
 import { apiClient } from "@/lib/apiClient";
 import { useCustomers, useProducts } from "@/lib/dataFetch";
 import CustomerAddModal from "@/components/modal/CustomerModal/CustomerAddModal";
+import { ORDER_SOURCES } from "@/lib/orderSource";
 import { confirmAction } from "@/lib/confirm";
 
 const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
@@ -39,6 +40,7 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
     const [paidAmount, setPaidAmount] = useState(0);
     const [discount, setDiscount] = useState(0);
     const [note, setNote] = useState("");
+    const [orderSource, setOrderSource] = useState("PHONE_CALL");
     const [selectedShippingAddress, setSelectedShippingAddress] = useState(null);
     const [isSearching, setIsSearching] = useState(false);
     const [productSearchQuery, setProductSearchQuery] = useState("");
@@ -229,6 +231,7 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
         setPaidAmount(0);
         setDiscount(0);
         setNote("");
+        setOrderSource("PHONE_CALL");
         setSelectedShippingAddress(null);
         setProductSearchQuery("");
         setSearchResults([]);
@@ -588,6 +591,7 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
                 orderStatus: "Pending",
                 paymentMethod: "COD",
                 source: "Manual",
+                orderSource,
                 note: note.trim(),
                 items: mappedItems,
                 orderItems: mappedItems,
@@ -1397,6 +1401,18 @@ const OrderAddDrawer = ({ isOpen, onClose, onSuccess }) => {
                                                     className="w-full border border-gray-300 rounded-md p-2 mt-1 focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white text-gray-800 text-sm"
                                                     disabled={isSubmitting}
                                                 />
+                                            </div>
+
+                                            <div>
+                                                <label className="text-xs font-semibold text-gray-700">Order From</label>
+                                                <select
+                                                    value={orderSource}
+                                                    onChange={(e) => setOrderSource(e.target.value)}
+                                                    className="w-full border border-gray-300 rounded-md p-2 mt-1 focus:outline-none focus:border-secound focus:ring-2 focus:ring-secound/20 bg-white text-gray-800 text-sm"
+                                                    disabled={isSubmitting}
+                                                >
+                                                    {ORDER_SOURCES.filter((s) => s.manual).map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                                                </select>
                                             </div>
 
                                             <div>

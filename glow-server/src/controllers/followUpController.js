@@ -760,6 +760,8 @@ exports.convertFollowUpToOrder = async (req, res) => {
           confirmedBy: agentName,
           confirmedByAuthId: req.user?.id || null,
           confirmedVia: "FOLLOW_UP",
+          // a checkout the customer left unfinished, recovered by a follow-up call
+          orderSource: "INCOMPLETE",
           paymentStatus: "Unpaid",
           paymentMethod: "COD",
           note: `Converted from Follow-up ${task.taskCode}. ${note}`,

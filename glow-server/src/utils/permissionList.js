@@ -137,6 +137,10 @@ const ALL_PERMISSIONS = [
     { module: "marketing", action: "ads_manager_view", slug: "marketing.ads_manager_view" },
     { module: "marketing", action: "ads_manager_export", slug: "marketing.ads_manager_export" },
     { module: "marketing", action: "ads_manager_connect", slug: "marketing.ads_manager_connect" },
+    // ROI dashboard: live profit, cost per order, targets; settings = monthly target and loss alert
+    { module: "roi", action: "view", slug: "roi.view" },
+    { module: "roi", action: "export", slug: "roi.export" },
+    { module: "roi", action: "settings", slug: "roi.settings" },
     // tracking connections on the Pixel, GTM & GA page (Pixel / GTM IDs stay on cms.update)
     { module: "analytics", action: "ga_connect", slug: "analytics.ga_connect" },
     { module: "analytics", action: "capi_manage", slug: "analytics.capi_manage" },

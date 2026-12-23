@@ -391,6 +391,9 @@ model OnlineOrder {
   confirmedBy         String?
   confirmedByAuthId   String?
   confirmedVia        String?
+  // where the order came from: META | GOOGLE | TIKTOK | ORGANIC (website, no ad click) | INCOMPLETE (recovered checkout)
+  // | PHONE_CALL | TELESALES | MESSENGER | WHATSAPP | OTHERS (chosen in the admin). null = placed before tracking.
+  orderSource         String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -407,6 +410,8 @@ model OnlineOrder {
   @@index([customerId])
   @@index([shippingAddressId])
   @@index([status])
+  @@index([orderDate])
+  @@index([orderSource])
   @@map("OnlineOrders")
 }
 
@@ -2024,4 +2029,24 @@ model ReturnRatioDay {
 
   @@unique([day, productId])
   @@index([productId, day])
+}
+
+// ROI dashboard settings (one row). alertProfitPerPc: a product earning less than this per piece shows in
+// "Needs attention". targetMetric: what the monthly target counts, PROFIT (approved profit) or SALES (approved sales).
+model RoiSetting {
+  id               Int      @id @default(1)
+  alertProfitPerPc Decimal  @default(0) @db.Decimal(10, 2)
+  targetMetric     String   @default("PROFIT")
+  updatedBy        String?
+  updatedAt        DateTime @updatedAt
+}
+
+// Target of one month (YYYY-MM) in taka, for the ROI dashboard
+model MonthlyTarget {
+  id        Int      @id @default(autoincrement())
+  month     String   @unique
+  amount    Decimal  @db.Decimal(14, 2)
+  setBy     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

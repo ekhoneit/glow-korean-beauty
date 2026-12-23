@@ -33,7 +33,8 @@ const usd = (n) => `$${Number(n || 0).toLocaleString("en-US", { minimumFractionD
 const tk = (n) => `৳${Math.round(Number(n || 0)).toLocaleString("en-US")}`;
 const fmtDay = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) : "");
 const fmtTime = (d) => (d ? new Date(d).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" }) : "never");
-const PLATFORM_PILL = { META: "bg-blue-50 text-blue-700 border-blue-200", GOOGLE: "bg-amber-50 text-amber-700 border-amber-200" };
+const PLATFORM_PILL = { META: "bg-blue-50 text-blue-700 border-blue-200", GOOGLE: "bg-amber-50 text-amber-700 border-amber-200", TIKTOK: "bg-gray-100 text-gray-800 border-gray-300" };
+const PLATFORM_NAME = { META: "Meta", GOOGLE: "Google", TIKTOK: "TikTok" };
 const STATUS_PILL = { active: "bg-emerald-50 text-emerald-700 border-emerald-200", paused: "bg-gray-100 text-gray-600 border-gray-200", ended: "bg-gray-100 text-gray-500 border-gray-200" };
 
 export default function CampaignLinks({ range, products, canEnter, canManage, onChanged }) {
@@ -229,7 +230,7 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                                 {ov.unlinked.map((u) => (
                                     <tr key={`${u.platform}-${u.campaignId}`}>
                                         <td className={td}><p className="text-gray-900">{u.campaignName || u.campaignId}</p><p className="text-[11px] text-gray-400">{u.campaignId}</p></td>
-                                        <td className={td}><Pill className={PLATFORM_PILL[u.platform]}>{u.platform === "META" ? "Meta" : "Google"}</Pill></td>
+                                        <td className={td}><Pill className={PLATFORM_PILL[u.platform]}>{PLATFORM_NAME[u.platform] || u.platform}</Pill></td>
                                         <td className={`${td} text-right tabular-nums`}>{u.days}</td>
                                         <td className={`${td} text-right tabular-nums`}><p className="font-semibold text-gray-900">{usd(u.usd)}</p><p className="text-[11px] text-gray-500">{tk(u.bdt)}</p></td>
                                     </tr>
@@ -275,7 +276,7 @@ export default function CampaignLinks({ range, products, canEnter, canManage, on
                                         </td>
                                         <td className={td}><div className="flex items-center gap-2.5"><Thumb src={l.productImage} /><span className="font-medium text-gray-900 truncate max-w-[220px]">{l.productName}</span></div></td>
                                         <td className={td}>
-                                            <div className="flex items-center gap-2"><Pill className={PLATFORM_PILL[l.platform]}>{l.platform === "META" ? "Meta" : "Google"}</Pill><span className="text-gray-900 truncate max-w-[260px]" title={l.campaignName}>{l.campaignName}</span></div>
+                                            <div className="flex items-center gap-2"><Pill className={PLATFORM_PILL[l.platform]}>{PLATFORM_NAME[l.platform] || l.platform}</Pill><span className="text-gray-900 truncate max-w-[260px]" title={l.campaignName}>{l.campaignName}</span></div>
                                             {l.sharedWith > 1 && <p className="text-[11px] text-amber-700 mt-0.5">Shared by {l.sharedWith} products: split equally</p>}
                                         </td>
                                         <td className={`${td} text-xs whitespace-nowrap`}>
@@ -344,7 +345,7 @@ function LinkForm({ products, connected, onSaved }) {
     return (
         <Card className="xl:col-span-2" title="Link campaigns to a product" subtitle="Their daily spend comes from the ad account by itself">
             {!connected.length ? (
-                <p className="p-5 text-sm text-gray-500">No ad account is connected. Connect Meta in Ads Manager (or Google in Analytics) first.</p>
+                <p className="p-5 text-sm text-gray-500">No ad account is connected. Connect Meta or TikTok on the Pixel, GTM & GA page (or Google in Analytics) first.</p>
             ) : (
                 <form onSubmit={save} className="p-5 space-y-4">
                     <div>
@@ -354,10 +355,10 @@ function LinkForm({ products, connected, onSaved }) {
                     {connected.length > 1 && (
                         <div>
                             <span className={label}>Platform</span>
-                            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-gray-100">
+                            <div className={`grid ${connected.length > 2 ? "grid-cols-3" : "grid-cols-2"} gap-1 p-1 rounded-lg bg-gray-100`}>
                                 {connected.map((s) => (
                                     <button type="button" key={s.platform} onClick={() => { setPlatform(s.platform); setPicked({}); }} className={`py-1.5 rounded-md text-xs font-semibold cursor-pointer ${plat === s.platform ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"}`}>
-                                        {s.platform === "META" ? "Meta" : "Google"}
+                                        {PLATFORM_NAME[s.platform] || s.platform}
                                     </button>
                                 ))}
                             </div>
@@ -384,6 +385,7 @@ function LinkForm({ products, connected, onSaved }) {
                                                             {c.status && c.status !== "unknown" && <Pill className={STATUS_PILL[c.status] || STATUS_PILL.paused}>{c.status}</Pill>}
                                                             {c.start && <span>from {fmtDay(c.start)}</span>}
                                                             {c.spent180 !== undefined && <span>{usd(c.spent180)} in 180 days</span>}
+                                                            {c.spent30 !== undefined && <span>{usd(c.spent30)} in 30 days</span>}
                                                             {c.linkedTo?.length > 0 && <span className="text-amber-700">linked: {c.linkedTo.join(", ")}</span>}
                                                         </span>
                                                     </span>

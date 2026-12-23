@@ -257,7 +257,7 @@ const deleteEntry = async (req, res) => {
 };
 
 // ------------------------------------------------------------------ campaigns linked to products
-const LINK_PLATFORMS = ["META", "GOOGLE"];
+const LINK_PLATFORMS = ["META", "GOOGLE", "TIKTOK"];
 const linkOut = (l, myId) => ({
     id: l.id, productId: l.productId, productName: l.product?.productName || "", productImage: firstImage(l.product?.images), sku: l.product?.sku || "",
     platform: l.platform, platformLabel: adSync.LABEL[l.platform] || l.platform, campaignId: l.campaignId, campaignName: l.campaignName,
@@ -274,10 +274,10 @@ const optDay = (v, what) => {
 const listCampaigns = async (req, res) => {
     try {
         const platform = String(req.query.platform || "META").toUpperCase();
-        if (!LINK_PLATFORMS.includes(platform)) fail(400, "Choose Meta or Google");
+        if (!LINK_PLATFORMS.includes(platform)) fail(400, "Choose Meta, Google or TikTok");
         let list = [];
         try {
-            list = platform === "META" ? await adSync.metaCampaigns() : await adSync.googleCampaigns();
+            list = platform === "META" ? await adSync.metaCampaigns() : platform === "TIKTOK" ? await adSync.tiktokCampaigns() : await adSync.googleCampaigns();
         } catch (e) {
             fail(e.notConnected ? 400 : e.status || 502, e.message);
         }
@@ -300,7 +300,7 @@ const createLinks = async (req, res) => {
         const product = await prisma.product.findUnique({ where: { id: productId }, select: { id: true } });
         if (!product) fail(400, "That product does not exist");
         const platform = String(b.platform || "").toUpperCase();
-        if (!LINK_PLATFORMS.includes(platform)) fail(400, "Choose Meta or Google");
+        if (!LINK_PLATFORMS.includes(platform)) fail(400, "Choose Meta, Google or TikTok");
         const list = (Array.isArray(b.campaigns) ? b.campaigns : [])
             .map((c) => ({ id: String(c?.id || "").trim(), name: String(c?.name || "").trim().slice(0, 250) }))
             .filter((c) => /^[\w-]{3,40}$/.test(c.id));
@@ -493,7 +493,7 @@ const getAdRate = async (req, res) => {
         const [rate, history, forRange] = await Promise.all([
             adSync.getRate(),
             adSync.rateHistory(),
-            range ? adSync.rangeRate(start, end, ["META", "GOOGLE"].includes(platform) ? platform : null) : null,
+            range ? adSync.rangeRate(start, end, ["META", "GOOGLE", "TIKTOK"].includes(platform) ? platform : null) : null,
         ]);
         return res.json({ success: true, data: { rate, history: [...history].reverse(), rangeRate: forRange } });
     } catch (err) {

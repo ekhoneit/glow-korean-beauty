@@ -47,6 +47,32 @@ const rememberFbclid = () => {
   } catch (e) { /* ignore */ }
 };
 
+// ---------------------------------------------------------------- order origin
+// The last ad click (Meta / Google / TikTok) is kept for 7 days and sent with the order, so the admin
+// can see which platform each order came from. A visit with no ad click does not wipe it out.
+const ORIGIN_KEY = "glow_origin";
+const ORIGIN_DAYS = 7;
+export const rememberOrigin = () => {
+  try {
+    const p = new URLSearchParams(window.location.search);
+    const utm = (p.get("utm_source") || "").toLowerCase();
+    let source = null;
+    if (p.get("fbclid") || /^(facebook|fb|instagram|ig|meta|messenger)/.test(utm)) source = "META";
+    else if (p.get("gclid") || p.get("gbraid") || p.get("wbraid") || /^(google|youtube|adwords)/.test(utm)) source = "GOOGLE";
+    else if (p.get("ttclid") || /^tiktok/.test(utm)) source = "TIKTOK";
+    if (!source) return;
+    safeStorage.set(ORIGIN_KEY, JSON.stringify({ source, at: Date.now(), campaign: (p.get("utm_campaign") || "").slice(0, 120) }));
+  } catch (e) { /* ignore */ }
+};
+const readOrigin = () => {
+  rememberOrigin();
+  try {
+    const o = JSON.parse(safeStorage.get(ORIGIN_KEY) || "null");
+    if (o && o.source && Date.now() - Number(o.at || 0) < ORIGIN_DAYS * 86400000) return o;
+  } catch (e) { /* ignore */ }
+  return { source: "ORGANIC" };
+};
+
 /**
  * What the server needs to match an event to a Meta account: the Pixel cookies, the page,
  * an anonymous browser id. Sent with every order (metaTracking) and every relayed event.
@@ -65,6 +91,7 @@ export const getMetaTracking = () => {
     eventSourceUrl: window.location.href,
     browserId,
     userAgent: window.navigator?.userAgent || '',
+    origin: readOrigin(),
   };
 };
 

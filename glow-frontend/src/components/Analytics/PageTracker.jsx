@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { trackPageView } from '@/utils/dataLayer';
+import { trackPageView, rememberOrigin } from '@/utils/dataLayer';
 
 function PageTrackerContent() {
   const pathname = usePathname();
@@ -11,6 +11,7 @@ function PageTrackerContent() {
 
   useEffect(() => {
     if (!pathname) return;
+    rememberOrigin();
 
     const queryString = searchParams?.toString();
     const currentPath = queryString ? `${pathname}?${queryString}` : pathname;

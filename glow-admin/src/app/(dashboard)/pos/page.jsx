@@ -427,6 +427,7 @@ const POSPage = () => {
                 paymentStatus: finalPaymentStatus,
                 paymentMethod: paymentMethod, // "Cash", "OnlinePayment", "COD"
                 note: note || "POS Sale",
+                orderSource: "OTHERS",
                 items: calculations.itemsWithTotals.map(item => ({
                     productId: item.id,
                     productVariantId: item.productVariantId || null,

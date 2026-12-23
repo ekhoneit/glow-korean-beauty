@@ -52,4 +52,34 @@ router.get('/google/overview', authMiddleware, canView, async (req, res) => {
     try { return res.json({ success: true, data: await googleAds.overview({ start: req.query.start, end: req.query.end }) }); } catch (e) { return fail(res, e); }
 });
 
+// ---- TikTok connection (Pixel, GTM & GA page)
+const tiktokAds = require('../services/tiktokAds');
+router.get('/tiktok/settings', manage, async (req, res) => {
+    try { return res.json({ success: true, data: await tiktokAds.view() }); } catch (e) { return fail(res, e); }
+});
+router.put('/tiktok/settings', manage, async (req, res) => {
+    try {
+        const r = await tiktokAds.save(req.body || {});
+        return res.json({ success: true, message: `Connected to TikTok advertiser "${r.account.name}" (${r.account.currency})`, data: r.settings });
+    } catch (e) { return fail(res, e); }
+});
+router.delete('/tiktok/settings', manage, async (req, res) => {
+    try { await tiktokAds.remove(); return res.json({ success: true, message: 'TikTok Ads disconnected' }); } catch (e) { return fail(res, e); }
+});
+router.post('/tiktok/settings/test', manage, async (req, res) => {
+    try {
+        const a = await tiktokAds.test();
+        return res.json({ success: true, message: `Working: "${a.name}" · ${a.currency}`, data: { account: a, settings: await tiktokAds.view() } });
+    } catch (e) { return fail(res, e); }
+});
+router.get('/tiktok/campaigns', authMiddleware, canView, async (req, res) => {
+    try {
+        const t = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+        const iso = /^\d{4}-\d{2}-\d{2}$/;
+        const end = iso.test(req.query.end || '') ? req.query.end : t;
+        const start = iso.test(req.query.start || '') ? req.query.start : end;
+        return res.json({ success: true, data: await tiktokAds.campaigns(start, end) });
+    } catch (e) { return fail(res, e); }
+});
+
 module.exports = router;
