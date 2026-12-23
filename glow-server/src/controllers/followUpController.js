@@ -245,7 +245,7 @@ exports.getFollowUps = async (req, res) => {
     if (orderIds.length) {
       const rows = await prisma.onlineOrder.findMany({
         where: { id: { in: orderIds } },
-        select: { id: true, totalAmount: true, shippingCost: true, discount: true, grandTotal: true, paidAmount: true, dueAmount: true, paymentStatus: true, advanceAmount: true, advanceMethod: true, advanceReference: true },
+        select: { id: true, totalAmount: true, shippingCost: true, discount: true, grandTotal: true, paidAmount: true, dueAmount: true, paymentStatus: true, advanceAmount: true, advanceMethod: true, advanceReference: true, shippingAddress: { select: { recipientName: true, phoneNumber: true, address: true, upazila: true, district: true } } },
       });
       for (const r of rows) {
         payments.set(r.id, {
@@ -259,6 +259,8 @@ exports.getFollowUps = async (req, res) => {
           advanceAmount: Number(r.advanceAmount || 0),
           advanceMethod: r.advanceMethod,
           advanceReference: r.advanceReference,
+          // delivery name / mobile / address of the order (Customer Details box in Manage)
+          address: r.shippingAddress || null,
         });
       }
     }
@@ -1405,3 +1407,34 @@ exports.savePerformanceAgents = async (req, res) => {
     return res.status(500).json({ success: false, message: error.message });
   }
 };
+
+// PATCH /api/follow-up/:id/customer { name, phone, address, upazila, district }
+// Customer Details box in the Manage drawer. A task with an order changes the order's delivery
+// details (same as Manage Order on Online Orders); a task without one (failed / abandoned
+// checkout) changes the task's own name, mobile and address, which Confirm Order then uses.
+const updateFollowUpCustomer = async (req, res) => {
+  try {
+    const o = require("./onlineOrderController");
+    const v = o.readCustomerForm(req.body);
+    const id = Number(req.params.id);
+    const task = await prisma.followUpTask.findUnique({ where: { id } });
+    if (!task) return res.status(404).json({ success: false, message: "Task not found" });
+
+    if (task.orderId) {
+      const r = await o.applyOrderCustomer(task.orderId, v);
+      const updated = await prisma.followUpTask.findUnique({ where: { id } });
+      return res.json({ success: true, message: o.customerSavedMessage(r), task: updated, address: r.order?.shippingAddress || null, phoneOnlyOnOrder: r.phoneOnlyOnOrder });
+    }
+
+    const area = [v.upazila, v.district].filter(Boolean).join(", ");
+    const updated = await prisma.followUpTask.update({
+      where: { id },
+      data: { customerName: v.name, customerPhone: v.phone, notes: `Address: ${v.address}${area ? `, ${area}` : ""}` },
+    });
+    return res.json({ success: true, message: "Customer details updated", task: updated, address: null });
+  } catch (error) {
+    if (!error.status) console.error("Update follow-up customer error:", error);
+    return res.status(error.status || 500).json({ success: false, message: error.message || "Could not update customer details" });
+  }
+};
+module.exports.updateFollowUpCustomer = updateFollowUpCustomer;

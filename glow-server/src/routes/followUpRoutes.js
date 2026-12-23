@@ -15,7 +15,9 @@ const {
   getAgentPerformance,
   getPerformanceAgents,
   savePerformanceAgents,
+  updateFollowUpCustomer,
 } = require("../controllers/followUpController");
+const { requirePanelPermission } = require("../middlewares/permissionMiddleware");
 
 router.get("/", authMiddleware, getFollowUps);
 router.get("/performance", authMiddleware, getAgentPerformance);
@@ -29,5 +31,7 @@ router.post("/:id/convert", authMiddleware, convertFollowUpToOrder);
 router.post("/:id/cancel", authMiddleware, cancelFollowUpOrder);
 router.post("/:id/fake", authMiddleware, hasAnyPermission("follow_up.mark_fake"), markFollowUpFake);
 router.patch("/:id/status", authMiddleware, updateFollowUpStatus);
+// fix the customer's name / mobile / address from the Manage drawer
+router.patch("/:id/customer", authMiddleware, requirePanelPermission(["follow_up.manage", "follow_up.log", "follow_up.convert", "order.update"]), updateFollowUpCustomer);
 
 module.exports = router;

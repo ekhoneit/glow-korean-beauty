@@ -36,7 +36,7 @@ const RECORDS_PER_PAGE = 20;
 export const ORDER_STATUS_OPTIONS = [
     { value: "Pending", label: "Pending" },
     { value: "Confirmed", label: "Confirmed" },
-    { value: "Processing", label: "Processing (Packaging)" },
+    { value: "Processing", label: "Packing" },
     { value: "ReadyToShip", label: "Ready To Ship" },
     { value: "InCourier", label: "Courier Submitted" },
     { value: "Shipped", label: "In Transit" },
@@ -57,9 +57,16 @@ export const COURIER_ONLY_STATUSES = ["InCourier", "Shipped"];
 // Once a parcel is with Steadfast/Pathao, its status is driven by the courier API
 export const isOrderWithCourier = (order) =>
     Boolean(order?.shipment && !["Cancelled", "Returned"].includes(order.shipment.status));
+// The statuses the team works with: Follow-up (Pending, Confirmed, Cancelled, Fake) and
+// Packaging (To Pack = Confirmed, Packing, Ready To Ship, then the courier's own statuses).
+// Ship Later, Pre-order, Missing, Lost and Trash are not used there, so they are not offered;
+// an old order already in one of them still shows it.
+export const WORKFLOW_STATUSES = ["Pending", "Confirmed", "Processing", "ReadyToShip", "InCourier", "Shipped", "Hold", "Delivered", "Returned", "Cancelled", "Fake"];
 // Options an admin may pick by hand for this order
 export const getManualStatusOptions = (currentStatus) =>
-    ORDER_STATUS_OPTIONS.filter((o) => !COURIER_ONLY_STATUSES.includes(o.value) || o.value === currentStatus);
+    ORDER_STATUS_OPTIONS.filter((o) =>
+        o.value === currentStatus ||
+        (WORKFLOW_STATUSES.includes(o.value) && !COURIER_ONLY_STATUSES.includes(o.value)));
 
 export const normalizeOrderStatus = (status) => {
     if (!status) return "Pending";
@@ -970,7 +977,8 @@ const Order = () => {
     // Get unique status and payment status values for filter options from global data
     const statusOptions = useMemo(() => {
         const customStatuses = allOrders.map(item => item.status).filter(Boolean).map(s => normalizeOrderStatus(s));
-        const allSet = Array.from(new Set([...ORDER_STATUS_OPTIONS.map(o => o.value), ...customStatuses]));
+        // the workflow statuses, plus any other status an order really has
+        const allSet = Array.from(new Set([...WORKFLOW_STATUSES, ...customStatuses]));
         return allSet.map(val => {
             const found = ORDER_STATUS_OPTIONS.find(o => o.value === val);
             return { value: val, label: found ? found.label : val };
@@ -2216,7 +2224,7 @@ const Order = () => {
                                                         <button
                                                             type="button"
                                                             onClick={() => openFromCustomerName(item)}
-                                                            className="font-semibold text-gray-900 line-clamp-1 text-left underline decoration-gray-300 underline-offset-2 hover:text-secound hover:decoration-secound cursor-pointer"
+                                                            className="font-semibold text-gray-900 line-clamp-1 text-left underline decoration-gray-500 decoration-[1.5px] underline-offset-[3px] hover:text-secound hover:decoration-secound cursor-pointer"
                                                             title="Open Manage Order"
                                                         >
                                                             {item.customer?.fullName || "—"}
@@ -2643,7 +2651,7 @@ const Order = () => {
                                             <button
                                                 type="button"
                                                 onClick={(e) => { e.stopPropagation(); openFromCustomerName(item); }}
-                                                className="block max-w-full font-semibold text-gray-800 text-xs truncate text-left underline decoration-gray-300 underline-offset-2 hover:text-secound cursor-pointer"
+                                                className="block max-w-full font-semibold text-gray-800 text-xs truncate text-left underline decoration-gray-500 decoration-[1.5px] underline-offset-[3px] hover:text-secound cursor-pointer"
                                             >
                                                 {item.customer?.fullName || "Guest Customer"}
                                             </button>

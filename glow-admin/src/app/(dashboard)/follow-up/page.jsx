@@ -34,6 +34,7 @@ import {
   BarChart3,
 } from "lucide-react";
 import { confirmAction } from "@/lib/confirm";
+import OrderCustomerCard from "@/components/modal/OrderModal/OrderCustomerCard";
 
 const BUCKETS = FOLLOW_UP_BUCKETS;
 
@@ -837,7 +838,14 @@ function FollowUpContent() {
                     >
                       {/* Customer Info */}
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-semibold text-gray-900">{task.customerName}</div>
+                        <button
+                          type="button"
+                          onClick={() => openDrawer(task)}
+                          className="font-semibold text-gray-900 text-left underline decoration-gray-500 decoration-[1.5px] underline-offset-[3px] hover:text-secound hover:decoration-secound cursor-pointer"
+                          title="Open Manage"
+                        >
+                          {task.customerName}
+                        </button>
                         <div className="flex items-center gap-2 mt-1">
                           <a
                             href={`tel:${task.customerPhone}`}
@@ -1032,6 +1040,23 @@ function FollowUpContent() {
             </div>
 
             <div className="p-5 space-y-5 flex-1">
+              {/* Customer name / mobile / address, editable */}
+              <OrderCustomerCard
+                task={selectedTask}
+                onSaved={(t, next) => {
+                  setSelectedTask((cur) => cur && ({
+                    ...cur,
+                    customerName: next.name,
+                    customerPhone: next.phone,
+                    ...(t?.notes !== undefined ? { notes: t.notes } : {}),
+                    ...(cur.orderPayment ? { orderPayment: { ...cur.orderPayment, address: { recipientName: next.name, phoneNumber: next.phone, address: next.address, upazila: next.upazila, district: next.district } } } : {}),
+                  }));
+                  // Confirm Order of a failed checkout uses this address
+                  if (!selectedTask?.orderId) setConvertAddress(next.address);
+                  mutateFollowUps?.();
+                }}
+              />
+
               {/* 1. Quick Communication Buttons */}
               <div className="space-y-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">

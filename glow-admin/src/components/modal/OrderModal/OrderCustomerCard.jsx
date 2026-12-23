@@ -1,7 +1,10 @@
 "use client";
 
-// Customer name / mobile / delivery address of one order, with an edit (pencil) button.
-// Saving changes the order's delivery address (what the courier receives) and the customer's name.
+// Customer name / mobile / delivery address with an edit (pencil) button. Used for
+// - an order (Manage Order on Online Orders): saving changes the order's delivery address
+//   (what the courier receives) and the customer's name;
+// - a follow-up task (Manage drawer on Follow-up): a task with an order changes that order the
+//   same way; a task without one (failed checkout) changes the task's own name / mobile / address.
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { User, Phone, MapPin, Pencil, X, Check, Loader2, AlertTriangle } from "lucide-react";
@@ -11,6 +14,20 @@ import { isOrderWithCourier } from "@/app/(dashboard)/online-order/page";
 
 const inputCls = "w-full px-3 py-2 border border-gray-300 rounded text-sm bg-white text-gray-800 focus:outline-none focus:ring-1 focus:ring-secound focus:border-secound";
 const labelCls = "block text-[11px] font-semibold text-gray-600 mb-1";
+
+// "Address: House 5, Dhanmondi" (failed-checkout task notes) -> "House 5, Dhanmondi"
+const addressFromNotes = (notes) => {
+    const m = /^Address:\s*([\s\S]*)$/i.exec(String(notes || "").trim());
+    return m ? m[1].trim() : "";
+};
+
+const fromTask = (task) => {
+    const a = task?.orderPayment?.address;
+    if (a) {
+        return { name: a.recipientName || task.customerName || "", phone: a.phoneNumber || task.customerPhone || "", address: a.address || "", upazila: a.upazila || "", district: a.district || "" };
+    }
+    return { name: task?.customerName || "", phone: task?.customerPhone || "", address: addressFromNotes(task?.notes), upazila: "", district: "" };
+};
 
 const fromOrder = (order) => {
     const a = order?.shippingAddress || {};
@@ -23,24 +40,29 @@ const fromOrder = (order) => {
     };
 };
 
-export default function OrderCustomerCard({ order, onSaved }) {
+export default function OrderCustomerCard({ order, task, onSaved }) {
     const { hasPermission } = usePermission();
-    const canEdit = hasPermission("order.update");
-    const [info, setInfo] = useState(() => fromOrder(order));
+    const canEdit = task
+        ? hasPermission(["follow_up.manage", "follow_up.log", "follow_up.convert", "order.update"])
+        : hasPermission("order.update");
+    const read = () => (task ? fromTask(task) : fromOrder(order));
+    const [info, setInfo] = useState(read);
     const [form, setForm] = useState(info);
     const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
-        const next = fromOrder(order);
+        const next = read();
         setInfo(next);
         setForm(next);
         setEditing(false);
-    }, [order?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [order?.id, task?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
     const area = [info.upazila, info.district].filter(Boolean).join(", ");
-    const withCourier = isOrderWithCourier(order);
+    const withCourier = order ? isOrderWithCourier(order) : false;
+    // a failed-checkout task has no area fields: the whole address is one line
+    const noOrder = Boolean(task && !task.orderId);
 
     const save = async () => {
         if (!form.name.trim()) return toast.error("Customer name is required");
@@ -51,14 +73,19 @@ export default function OrderCustomerCard({ order, onSaved }) {
         if (form.address.trim().length < 5) return toast.error("Enter the full delivery address");
         setSaving(true);
         try {
-            const res = await apiClient(`/api/order/${order.id}/customer`, { method: "PATCH", body: JSON.stringify(form) });
-            const next = fromOrder(res?.data);
+            const url = task ? `/api/follow-up/${task.id}/customer` : `/api/order/${order.id}/customer`;
+            const res = await apiClient(url, { method: "PATCH", body: JSON.stringify(noOrder ? { ...form, upazila: undefined, district: undefined } : form) });
+            const next = task
+                ? (res?.address
+                    ? { name: res.address.recipientName || form.name, phone: res.address.phoneNumber || form.phone, address: res.address.address || "", upazila: res.address.upazila || "", district: res.address.district || "" }
+                    : { name: res?.task?.customerName || form.name, phone: res?.task?.customerPhone || form.phone, address: addressFromNotes(res?.task?.notes) || form.address, upazila: "", district: "" })
+                : fromOrder(res?.data);
             setInfo(next);
             setForm(next);
             setEditing(false);
             if (res?.phoneOnlyOnOrder) toast(res.message, { icon: "ℹ️", duration: 6000 });
             else toast.success(res?.message || "Customer details updated");
-            onSaved?.(res?.data);
+            onSaved?.(task ? res?.task : res?.data, next);
         } catch (e) {
             toast.error(e.message || "Could not save");
         } finally {
@@ -130,7 +157,7 @@ export default function OrderCustomerCard({ order, onSaved }) {
                         <label className={labelCls}>Address <span className="text-rose-500">*</span></label>
                         <textarea value={form.address} onChange={set("address")} rows={2} className={inputCls} placeholder="House, road, area" />
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
+                    {!noOrder && <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className={labelCls}>Thana / Upazila</label>
                             <input value={form.upazila} onChange={set("upazila")} className={inputCls} />
@@ -139,7 +166,7 @@ export default function OrderCustomerCard({ order, onSaved }) {
                             <label className={labelCls}>District</label>
                             <input value={form.district} onChange={set("district")} className={inputCls} />
                         </div>
-                    </div>
+                    </div>}
                     <div className="flex justify-end gap-2 pt-1">
                         <button type="button" onClick={() => { setForm(info); setEditing(false); }} disabled={saving} className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded border border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer disabled:opacity-50">
                             <X size={13} /> Cancel
