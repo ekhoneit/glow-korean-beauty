@@ -347,7 +347,7 @@ function PathaoManagementContent() {
                         <button
                             onClick={handleBulkSync}
                             disabled={bulkSyncing}
-                            className="bg-secound hover:bg-secound-hover text-white font-semibold py-2 px-4 rounded-xl text-xs flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
+                            className="bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2 px-4 rounded-xl text-xs flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
                         >
                             <RefreshCw className={`w-3.5 h-3.5 ${bulkSyncing ? "animate-spin" : ""}`} />
                             {bulkSyncing ? "Syncing..." : "Sync Active Shipments"}
@@ -401,7 +401,7 @@ function PathaoManagementContent() {
                                         setCurrentPage(1);
                                     }}
                                     className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${statusFilter === tab.id && courierStatusFilter === "all"
-                                            ? "bg-secound text-white shadow-xs"
+                                            ? "bg-rose-600 text-white shadow-xs"
                                             : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                                         }`}
                                 >
@@ -463,7 +463,7 @@ function PathaoManagementContent() {
                                         setCurrentPage(1);
                                     }}
                                     className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
-                                        isActive ? "bg-secound text-white border-transparent" : count ? "bg-white text-slate-700 border-slate-200 hover:bg-slate-50" : "bg-white text-slate-400 border-slate-100 hover:text-slate-600"
+                                        isActive ? "bg-rose-600 text-white border-transparent" : count ? "bg-white text-slate-700 border-slate-200 hover:bg-slate-50" : "bg-white text-slate-400 border-slate-100 hover:text-slate-600"
                                     }`}
                                 >
                                     {st.label}
