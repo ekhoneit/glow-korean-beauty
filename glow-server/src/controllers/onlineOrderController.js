@@ -1419,53 +1419,103 @@ const updateOrder = async (req, res) => {
 };
 
 
+// Deletes one order inside a transaction: puts its stock back (unless that already happened on
+// cancel / return), then removes the order with its items, bundle lines and follow-up records.
+// A parcel already booked with a courier is NOT cancelled at the courier.
+const removeOrder = async (tx, existingOrder, req) => {
+    const currentStatus = normalizeOrderStatus(existingOrder.status);
+    const isRestored = isRestoredStatus(currentStatus) || Boolean(existingOrder.shipment?.isStockRestored);
+
+    // If deleting an order whose stock hasn't been restored yet, restore stock to inventory
+    if (!isRestored && existingOrder.orderItems?.length > 0) {
+        await setStockContext(tx, { type: 'SALE_RESTORE', refType: 'order', refId: existingOrder.id, refLabel: `Order #${existingOrder.orderNumber} deleted`, by: actorOf(req) });
+        for (const item of existingOrder.orderItems) {
+            const qty = parseInt(item.quantity || 1);
+            if (item.productVariantId) {
+                await tx.productVariant.update({
+                    where: { id: item.productVariantId },
+                    data: { quantity: { increment: qty } }
+                });
+            } else if (item.product?.productType === 'combo' && item.product?.comboItems?.length > 0) {
+                // checkout deducted the combo's component products, so put those back
+                for (const cItem of item.product.comboItems) {
+                    await tx.product.update({
+                        where: { id: cItem.productId },
+                        data: { quantity: { increment: parseInt(cItem.quantity || 1) * qty } }
+                    });
+                }
+            } else if (item.productId) {
+                await tx.product.update({
+                    where: { id: item.productId },
+                    data: { quantity: { increment: qty } }
+                });
+            }
+        }
+    }
+
+    const id = existingOrder.id;
+    // items would otherwise stay behind with no order and still count in product sales
+    await tx.orderItem.deleteMany({ where: { onlineOrderId: id } });
+    await tx.bundleOrderItem.deleteMany({ where: { onlineOrderId: id } });
+    await tx.followUpTask.deleteMany({ where: { orderId: id } });
+    await tx.orderHandleTime.deleteMany({ where: { orderId: id } });
+    await tx.onlineOrder.delete({ where: { id } });
+};
+
+const ORDER_DELETE_INCLUDE = {
+    orderItems: { include: { product: { select: { trackQuantity: true, productType: true, comboItems: { select: { productId: true, quantity: true } } } } } },
+    shipment: true,
+};
+
 const deleteOrder = async (req, res) => {
     try {
         const { id } = req.params;
         const existingOrder = await prisma.onlineOrder.findUnique({
             where: { id: Number(id) },
-            include: { orderItems: { include: { product: { select: { trackQuantity: true, productType: true, comboItems: { select: { productId: true, quantity: true } } } } } }, shipment: true }
+            include: ORDER_DELETE_INCLUDE,
         });
 
         if (!existingOrder) return errorResponse(res, "Order not found", 404);
 
-        await prisma.$transaction(async (tx) => {
-            const currentStatus = normalizeOrderStatus(existingOrder.status);
-            const isRestored = isRestoredStatus(currentStatus) || Boolean(existingOrder.shipment?.isStockRestored);
-
-            // If deleting an order whose stock hasn't been restored yet, restore stock to inventory
-            if (!isRestored && existingOrder.orderItems?.length > 0) {
-                await setStockContext(tx, { type: 'SALE_RESTORE', refType: 'order', refId: existingOrder.id, refLabel: `Order #${existingOrder.orderNumber} deleted`, by: actorOf(req) });
-                for (const item of existingOrder.orderItems) {
-                    const qty = parseInt(item.quantity || 1);
-                    if (item.productVariantId) {
-                        await tx.productVariant.update({
-                            where: { id: item.productVariantId },
-                            data: { quantity: { increment: qty } }
-                        });
-                    } else if (item.product?.productType === 'combo' && item.product?.comboItems?.length > 0) {
-                        // checkout deducted the combo's component products, so put those back
-                        for (const cItem of item.product.comboItems) {
-                            await tx.product.update({
-                                where: { id: cItem.productId },
-                                data: { quantity: { increment: parseInt(cItem.quantity || 1) * qty } }
-                            });
-                        }
-                    } else if (item.productId) {
-                        await tx.product.update({
-                            where: { id: item.productId },
-                            data: { quantity: { increment: qty } }
-                        });
-                    }
-                }
-            }
-
-            await tx.onlineOrder.delete({ where: { id: Number(id) } });
-        });
+        await prisma.$transaction((tx) => removeOrder(tx, existingOrder, req), { maxWait: 15000, timeout: 60000 });
 
         return successResponse(res, null, "Order deleted successfully");
     } catch (error) {
         console.error("Error deleting order:", error);
+        return errorResponse(res, error.message, 500);
+    }
+};
+
+// POST /api/order/bulk-delete { ids: [1, 2, 3] } -- each order in its own transaction, so one
+// failure does not undo the others; the answer says which were deleted and which failed.
+const bulkDeleteOrders = async (req, res) => {
+    try {
+        const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+        if (!ids.length) return errorResponse(res, "Select at least one order", 400);
+        if (ids.length > 200) return errorResponse(res, "Delete at most 200 orders at a time", 400);
+
+        const orders = await prisma.onlineOrder.findMany({ where: { id: { in: ids } }, include: ORDER_DELETE_INCLUDE });
+        const deleted = [];
+        const failed = [];
+        for (const order of orders) {
+            try {
+                await prisma.$transaction((tx) => removeOrder(tx, order, req), { maxWait: 15000, timeout: 60000 });
+                deleted.push(order.orderNumber);
+            } catch (e) {
+                console.error(`Bulk delete: order ${order.id} failed:`, e);
+                failed.push({ orderNumber: order.orderNumber, reason: e.message });
+            }
+        }
+        const notFound = ids.length - orders.length;
+        return res.status(200).json({
+            success: failed.length === 0,
+            message: `${deleted.length} order(s) deleted${failed.length ? `, ${failed.length} failed` : ""}${notFound ? `, ${notFound} not found` : ""}`,
+            deleted,
+            failed,
+            notFound,
+        });
+    } catch (error) {
+        console.error("Error bulk deleting orders:", error);
         return errorResponse(res, error.message, 500);
     }
 };
@@ -1950,6 +2000,8 @@ module.exports = {
     getOrderById,
     updateOrder,
     deleteOrder,
+    bulkDeleteOrders,
+    removeOrder,
     getOrdersWithoutInvoice,
     trackOrderStatus,
     recordAbandonedOrder,

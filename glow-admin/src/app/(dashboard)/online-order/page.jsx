@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { Search, Trash2, Plus, Loader2, MoreVertical, Eye, Download, ShoppingCart, TrendingUp, Clock, ShieldCheck, XCircle, RotateCcw, Phone, Printer, Tag, FileText, MapPin, Copy, Pencil, Check, Truck, Send, Package, X, ChevronDown, CheckSquare, Square, Info, AlertCircle, SlidersHorizontal } from "lucide-react";
 import { toast } from "react-hot-toast";
 import Swal from "sweetalert2";
+import { confirmAction } from "@/lib/confirm";
 import { useOrders, useCustomers } from "@/lib/dataFetch";
 import { useModal } from "@/hooks/useModal";
 import Pagination from "@/components/shared/pagination";
@@ -787,28 +788,58 @@ const Order = () => {
     };
 
     /** Delete order */
-    const handleDelete = async (id) => {
-        const result = await Swal.fire({
-            title: "Delete Order?",
-            text: "This action cannot be undone.",
-            icon: "warning",
-            showCancelButton: true,
-            confirmButtonColor: "#3085d6",
-            cancelButtonColor: "#d33",
-            confirmButtonText: "Yes, delete it!",
-            cancelButtonText: "Cancel",
-        });
+    // Courier parcels are not cancelled at the courier when an order is deleted, so say so
+    const courierNote = (orders) => {
+        const sent = orders.filter((o) => isOrderWithCourier(o)).length;
+        return sent ? ` ${sent} of them ${sent > 1 ? "are" : "is"} already with the courier: cancel ${sent > 1 ? "those parcels" : "that parcel"} at the courier yourself.` : "";
+    };
 
-        if (result.isConfirmed) {
-            try {
-                await apiClient(`/api/order/${id}`, { method: "DELETE" });
-                await mutate();
-                await mutateAllOrders();
-                toast.success("Order deleted successfully");
-            } catch (err) {
-                console.error("Delete failed:", err);
-                toast.error("Delete failed. Please try again.");
-            }
+    const handleDelete = async (id) => {
+        const order = allOrders.find((o) => o.id === id);
+        const ok = await confirmAction({
+            title: "Delete this order?",
+            text: `Order ${order?.orderNumber ? `#${order.orderNumber} ` : ""}will be removed for good and its stock put back. This cannot be undone.${order ? courierNote([order]) : ""}`,
+            confirmText: "Delete Order",
+        });
+        if (!ok) return;
+        try {
+            await apiClient(`/api/order/${id}`, { method: "DELETE" });
+            setSelectedOrderIds((prev) => prev.filter((x) => x !== id));
+            await mutate();
+            await mutateAllOrders();
+            toast.success("Order deleted");
+        } catch (err) {
+            console.error("Delete failed:", err);
+            toast.error(err.message || "Delete failed. Please try again.");
+        }
+    };
+
+    const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+    const handleBulkDelete = async () => {
+        const ids = [...selectedOrderIds];
+        if (!ids.length) return;
+        const orders = allOrders.filter((o) => ids.includes(o.id));
+        const numbers = orders.slice(0, 5).map((o) => `#${o.orderNumber}`).join(", ") + (orders.length > 5 ? ` and ${orders.length - 5} more` : "");
+        const ok = await confirmAction({
+            title: `Delete ${ids.length} order${ids.length > 1 ? "s" : ""}?`,
+            text: `${numbers} will be removed for good and their stock put back. This cannot be undone.${courierNote(orders)}`,
+            confirmText: `Delete ${ids.length} Order${ids.length > 1 ? "s" : ""}`,
+        });
+        if (!ok) return;
+        setIsBulkDeleting(true);
+        try {
+            const res = await apiClient("/api/order/bulk-delete", { method: "POST", body: JSON.stringify({ ids }) });
+            const failedNumbers = new Set((res?.failed || []).map((f) => f.orderNumber));
+            setSelectedOrderIds(orders.filter((o) => failedNumbers.has(o.orderNumber)).map((o) => o.id));
+            if (res?.failed?.length) toast.error(res.message || "Some orders could not be deleted");
+            else toast.success(res?.message || "Orders deleted");
+            await mutate();
+            await mutateAllOrders();
+        } catch (err) {
+            console.error("Bulk delete failed:", err);
+            toast.error(err.message || "Delete failed. Please try again.");
+        } finally {
+            setIsBulkDeleting(false);
         }
     };
 
@@ -2040,6 +2071,19 @@ const Order = () => {
                                         <Package size={12} /> POS
                                     </button>
                                 </div>
+
+                                {/* Delete selected: only for roles with the order delete permission */}
+                                {hasPermission('order.delete') && (
+                                    <button
+                                        onClick={handleBulkDelete}
+                                        disabled={isBulkDeleting}
+                                        className="px-3 py-1 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                                        title="Delete the selected orders"
+                                    >
+                                        {isBulkDeleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                                        Delete ({selectedOrderIds.length})
+                                    </button>
+                                )}
 
                                 {/* Clear Selection */}
                                 <button

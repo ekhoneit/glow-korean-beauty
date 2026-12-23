@@ -70,3 +70,25 @@ exports.hasAnyPermission = (...slugs) => async (req, res, next) => {
         return res.status(500).json({ success: false, message: err.message });
     }
 };
+
+// Same rule as the admin panel's hasPermission(): a role whose name contains "admin" holds
+// everything; any other role needs the permission itself. Use it where the panel shows a
+// button only to that permission, so what a user sees is exactly what the API lets them do.
+exports.requirePanelPermission = (permissionSlug) => {
+    return async (req, res, next) => {
+        try {
+            const admin = await prisma.adminUser.findFirst({
+                where: { authId: req.user?.id },
+                select: { role: { select: { name: true, permissions: { select: { permission: { select: { slug: true } } } } } } },
+            });
+            if (!admin) return res.status(403).json({ success: false, message: "Admin not found" });
+            const roleName = String(admin.role?.name || "").toLowerCase();
+            const slugs = (admin.role?.permissions || []).map((p) => p.permission.slug);
+            if (roleName.includes("admin") || slugs.includes(permissionSlug)) return next();
+            return res.status(403).json({ success: false, message: "You do not have permission to do this" });
+        } catch (err) {
+            console.error(err);
+            return res.status(500).json({ success: false, message: err.message });
+        }
+    };
+};

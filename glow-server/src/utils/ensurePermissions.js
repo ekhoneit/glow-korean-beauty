@@ -36,6 +36,9 @@ const INHERIT_FROM = {
     'analytics.capi_manage': 'cms.update',
     // Mark as Fake used to come with the cancel permission
     'follow_up.mark_fake': ['follow_up.cancel', 'follow_up.manage'],
+    // Inventory -> Stores / Warehouses for whoever already manages stock
+    'stock_location.view': 'manage_stock.view',
+    'stock_location.manage': 'manage_stock.update',
 };
 
 const ROLE_PERMISSIONS = {

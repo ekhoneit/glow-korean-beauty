@@ -5,6 +5,7 @@ const {
     getOrderById,
     updateOrder,
     deleteOrder,
+    bulkDeleteOrders,
     createOrder,
     getOrdersWithoutInvoice,
     trackOrderStatus,
@@ -13,6 +14,7 @@ const {
     updateOrderAdvance
 } = require('../controllers/onlineOrderController');
 const { authMiddleware } = require("../middlewares/authMiddleware");
+const { requirePanelPermission } = require("../middlewares/permissionMiddleware");
 
 
 router.get('/track-status/:orderNumber', trackOrderStatus);
@@ -29,11 +31,13 @@ router.post('/quote', async (req, res) => {
         res.status(500).json({ success: false, message: e.message });
     }
 });
+// delete several orders at once (selected on the Online Orders page)
+router.post('/bulk-delete', authMiddleware, requirePanelPermission('order.delete'), bulkDeleteOrders);
 router.get('/', authMiddleware, getAllOrder);
 router.get('/:id', authMiddleware, getOrderById);
 router.patch('/:id', authMiddleware, updateOrder);
 router.post('/:id/add-items', authMiddleware, addOrderItems);
 router.patch('/:id/advance', authMiddleware, updateOrderAdvance);
-router.delete('/:id', authMiddleware, deleteOrder);
+router.delete('/:id', authMiddleware, requirePanelPermission('order.delete'), deleteOrder);
 
 module.exports = router;
