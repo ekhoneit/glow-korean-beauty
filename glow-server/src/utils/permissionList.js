@@ -50,6 +50,8 @@ const ALL_PERMISSIONS = [
     { module: "manage_stock", action: "view", slug: "manage_stock.view" },
     { module: "manage_stock", action: "update", slug: "manage_stock.update" },
     { module: "inventory", action: "view", slug: "inventory.view" },
+    { module: "stock_location", action: "view", slug: "stock_location.view" },
+    { module: "stock_location", action: "manage", slug: "stock_location.manage" },
     { module: "supplier", action: "view", slug: "supplier.view" },
     { module: "supplier", action: "manage", slug: "supplier.manage" },
     { module: "purchase", action: "view", slug: "purchase.view" },

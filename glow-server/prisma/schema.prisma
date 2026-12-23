@@ -2050,3 +2050,21 @@ model MonthlyTarget {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// Stores and warehouses that hold stock (Inventory -> Stores / Warehouses).
+// Products keep the location's name in Product.store / Product.warehouse; "Online" is the
+// built-in default and is never stored here.
+model StockLocation {
+  id        Int      @id @default(autoincrement())
+  type      String // STORE | WAREHOUSE
+  name      String
+  address   String?
+  phone     String?
+  note      String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([type, name])
+  @@map("StockLocations")
+}

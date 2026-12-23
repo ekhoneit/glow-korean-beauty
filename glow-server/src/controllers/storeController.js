@@ -2,15 +2,18 @@
 const prisma = require('../utils/db');
 const { successResponse, errorResponse } = require('../utils/responseHandler');
 
+// Text value for a column that cannot be null: missing or empty becomes ""
+const txt = (v) => (v === undefined || v === null ? '' : String(v).trim());
+
 // Validation utility function
 const validateStoreData = (data) => {
     const errors = [];
 
-    if (!data.title || data.title.trim() === '') {
+    if (!txt(data.title)) {
         errors.push('Title is required');
     }
 
-    if (!data.address || data.address.trim() === '') {
+    if (!txt(data.address)) {
         errors.push('Address is required');
     }
 
@@ -38,14 +41,14 @@ const createStore = async (req, res) => {
 
         const newStore = await prisma.ourStore.create({
             data: {
-                title: title.trim(),
-                image: image?.trim() || null,
-                address: address.trim(),
-                phone_number: phone_number?.trim() || null,
-                email: email?.trim() || null,
-                google_mapLink: google_mapLink?.trim() || null,
-                notice: notice?.trim() || null,
-                open_time: open_time?.trim() || null,
+                title: txt(title),
+                image: txt(image),
+                address: txt(address),
+                phone_number: txt(phone_number),
+                email: txt(email),
+                google_mapLink: txt(google_mapLink),
+                notice: txt(notice),
+                open_time: txt(open_time),
             },
         });
 
@@ -124,25 +127,25 @@ const updateStore = async (req, res) => {
         if (!existingStore) return errorResponse(res, 'Store not found', 404);
 
         // Validate required fields
-        if (title !== undefined && title.trim() === '') {
+        if (title !== undefined && txt(title) === '') {
             return errorResponse(res, 'Title cannot be empty', 400);
         }
 
-        if (address !== undefined && address.trim() === '') {
+        if (address !== undefined && txt(address) === '') {
             return errorResponse(res, 'Address cannot be empty', 400);
         }
 
         const updatedStore = await prisma.ourStore.update({
             where: { id },
             data: {
-                title: title !== undefined ? title.trim() : existingStore.title,
-                image: image !== undefined ? image.trim() : existingStore.image,
-                address: address !== undefined ? address.trim() : existingStore.address,
-                phone_number: phone_number !== undefined ? phone_number.trim() : existingStore.phone_number,
-                email: email !== undefined ? email.trim() : existingStore.email,
-                google_mapLink: google_mapLink !== undefined ? google_mapLink.trim() : existingStore.google_mapLink,
-                notice: notice !== undefined ? notice.trim() : existingStore.notice,
-                open_time: open_time !== undefined ? open_time.trim() : existingStore.open_time,
+                title: title !== undefined ? txt(title) : existingStore.title,
+                image: image !== undefined ? txt(image) : existingStore.image,
+                address: address !== undefined ? txt(address) : existingStore.address,
+                phone_number: phone_number !== undefined ? txt(phone_number) : existingStore.phone_number,
+                email: email !== undefined ? txt(email) : existingStore.email,
+                google_mapLink: google_mapLink !== undefined ? txt(google_mapLink) : existingStore.google_mapLink,
+                notice: notice !== undefined ? txt(notice) : existingStore.notice,
+                open_time: open_time !== undefined ? txt(open_time) : existingStore.open_time,
             },
         });
 

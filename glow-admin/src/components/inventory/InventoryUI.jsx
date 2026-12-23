@@ -6,7 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
     LayoutDashboard, Boxes, BookOpenText, Truck, ShoppingBag, Undo2, SlidersHorizontal,
-    Calendar, ChevronDown, X, Search, Loader2, Package, Inbox,
+    Calendar, ChevronDown, X, Search, Loader2, Package, Inbox, Store, Warehouse,
 } from "lucide-react";
 import { apiClient } from "@/lib/apiClient";
 import { DATE_PRESETS, presetRange, rangeLabel, qty as fmtQty, money } from "@/lib/inventory";
@@ -16,6 +16,8 @@ const TABS = [
     { name: "Dashboard", href: "/inventory", icon: LayoutDashboard },
     { name: "Products & Stock", href: "/manage-stock", icon: Boxes },
     { name: "Stock Ledger", href: "/stock-ledger", icon: BookOpenText },
+    { name: "Stores", href: "/store", icon: Store },
+    { name: "Warehouses", href: "/warehouse", icon: Warehouse },
     { name: "Suppliers", href: "/suppliers", icon: Truck },
     { name: "Purchases", href: "/purchases", icon: ShoppingBag },
     { name: "Purchase Returns", href: "/purchase-returns", icon: Undo2 },

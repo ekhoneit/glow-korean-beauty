@@ -160,6 +160,8 @@ export const useProducts = (page = 1, limit = 20, search = '', filters = {}) => 
     if (filters.collectionId && filters.collectionId !== 'all') url += `&collectionId=${filters.collectionId}`;
     if (filters.visibility && filters.visibility !== 'all') url += `&visibility=${filters.visibility}`;
     if (filters.stockStatus && filters.stockStatus !== 'all') url += `&stockStatus=${filters.stockStatus}`;
+    if (filters.store && filters.store !== 'all') url += `&store=${encodeURIComponent(filters.store)}`;
+    if (filters.warehouse && filters.warehouse !== 'all') url += `&warehouse=${encodeURIComponent(filters.warehouse)}`;
     if (filters.sortBy) url += `&sortBy=${filters.sortBy}`;
     if (filters.sortOrder) url += `&sortOrder=${filters.sortOrder}`;
 

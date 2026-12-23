@@ -108,6 +108,9 @@ const createProduct = async (req, res) => {
         if (!data.visibility) {
             data.visibility = "public";
         }
+        // No store / warehouse chosen: the product sits in the built-in "Online" location
+        data.store = String(data.store || "").trim() || "Online";
+        data.warehouse = String(data.warehouse || "").trim() || "Online";
 
         if (data.orderBumpProductId !== undefined) {
             data.orderBumpProductId = data.orderBumpProductId ? parseInt(data.orderBumpProductId) : null;
@@ -608,6 +611,10 @@ const updateProduct = async (req, res) => {
         if (productType !== undefined) {
             data.productType = productType;
         }
+        // A cleared store / warehouse goes back to the built-in "Online" location
+        for (const k of ["store", "warehouse"]) {
+            if (data[k] !== undefined) data[k] = String(data[k] || "").trim() || "Online";
+        }
 
         if (data.orderBumpProductId !== undefined) {
             data.orderBumpProductId = data.orderBumpProductId ? parseInt(data.orderBumpProductId) : null;
@@ -1052,12 +1059,16 @@ const getAllProductForAdmin = async (req, res) => {
         }
 
         // Store & Warehouse filter
-        if (store && store !== "all") {
-            where.store = store;
-        }
-        if (warehouse && warehouse !== "all") {
-            where.warehouse = warehouse;
-        }
+        // "Online" also covers products that have no location yet
+        const locationFilter = (column, value) => {
+            if (!value || value === "all") return;
+            const cond = value.toLowerCase() === "online"
+                ? { OR: [{ [column]: null }, { [column]: "" }, { [column]: { equals: "Online", mode: "insensitive" } }] }
+                : { [column]: { equals: value, mode: "insensitive" } };
+            where.AND = [...(where.AND || []), cond];
+        };
+        locationFilter("store", store);
+        locationFilter("warehouse", warehouse);
 
         // Unit & Warranty filter
         if (unitId && unitId !== "all" && !isNaN(parseInt(unitId))) {

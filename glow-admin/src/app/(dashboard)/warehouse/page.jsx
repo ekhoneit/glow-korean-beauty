@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import StockLocationsPage from "@/components/inventory/StockLocationsPage";
 
-// Unfinished template page (no real data). Kept as a redirect so old links still land somewhere useful.
 export default function Page() {
-    redirect("/dashboard");
+    return <StockLocationsPage type="WAREHOUSE" />;
 }

@@ -25,6 +25,7 @@ import OrderBumpSelector from "@/components/product/OrderBumpSelector";
 import ProductErrorModal from "@/components/modal/ProductModal/ProductErrorModal";
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Check } from 'lucide-react';
+import { useStockLocations, locationOptions } from "@/lib/stockLocations";
 
 
 const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
@@ -72,6 +73,8 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
     } = useForm({
         mode: 'onChange'
     });
+    const { locations: storeList } = useStockLocations("STORE");
+    const { locations: warehouseList } = useStockLocations("WAREHOUSE");
 
     const watchedMainCategory = watch('mainCategory');
     const watchedCategory = watch('category');
@@ -99,8 +102,8 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
             }
 
             reset({
-                store: product.store || '',
-                warehouse: product.warehouse || '',
+                store: product.store || 'Online',
+                warehouse: product.warehouse || 'Online',
                 sku: product.sku || '',
                 productName: product.productName || '',
                 slug: product.slug || '',
@@ -688,11 +691,11 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                     {...register('store', { required: 'Store is required' })}
                                     className={`w-full p-2 border rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary ${errors.store ? 'border-red-500' : 'border-gray-300'}`}
                                 >
-                                    <option value="">Select Store</option>
-                                    <option value="Main Store-1">Main Store-1</option>
-                                    <option value="Main Store-2">Main Store-2</option>
-                                    <option value="Main Store-3">Main Store-3</option>
+                                    {locationOptions(storeList, watch('store')).map((name) => (
+                                        <option key={name} value={name}>{name}</option>
+                                    ))}
                                 </select>
+                                <p className="mt-1 text-xs text-gray-400">Add more in Inventory → Stores</p>
                                 {errors.store && <p className="mt-1 text-sm text-red-500">{errors.store.message}</p>}
                             </div>
 
@@ -705,11 +708,11 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                     {...register('warehouse', { required: 'Warehouse is required' })}
                                     className={`w-full p-2 border rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary ${errors.warehouse ? 'border-red-500' : 'border-gray-300'}`}
                                 >
-                                    <option value="">Select Warehouse</option>
-                                    <option value="Central Warehouse">Central Warehouse</option>
-                                    <option value="East Warehouse">East Warehouse</option>
-                                    <option value="West Warehouse">West Warehouse</option>
+                                    {locationOptions(warehouseList, watch('warehouse')).map((name) => (
+                                        <option key={name} value={name}>{name}</option>
+                                    ))}
                                 </select>
+                                <p className="mt-1 text-xs text-gray-400">Add more in Inventory → Warehouses</p>
                                 {errors.warehouse && <p className="mt-1 text-sm text-red-500">{errors.warehouse.message}</p>}
                             </div>
 

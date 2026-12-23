@@ -21,6 +21,7 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { usePermission } from "@/context/PermissionProvider";
+import { useStockLocations } from "@/lib/stockLocations";
 
 const RECORDS_PER_PAGE = 20;
 
@@ -33,6 +34,17 @@ const ProductTable = () => {
     const [productTypeFilter, setProductTypeFilter] = useState("all");
     const [collectionFilter, setCollectionFilter] = useState("all");
     const [visibilityFilter, setVisibilityFilter] = useState("all");
+    const [storeFilter, setStoreFilter] = useState("all");
+    const [warehouseFilter, setWarehouseFilter] = useState("all");
+    const { locations: storeList } = useStockLocations("STORE");
+    const { locations: warehouseList } = useStockLocations("WAREHOUSE");
+
+    // /products?store=X or ?warehouse=Y (links from Inventory -> Stores / Warehouses)
+    useEffect(() => {
+        const sp = new URLSearchParams(window.location.search);
+        if (sp.get("store")) setStoreFilter(sp.get("store"));
+        if (sp.get("warehouse")) setWarehouseFilter(sp.get("warehouse"));
+    }, []);
     const [isTogglingVisibility, setIsTogglingVisibility] = useState(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -61,7 +73,9 @@ const ProductTable = () => {
         productType: productTypeFilter,
         collectionId: collectionFilter,
         visibility: visibilityFilter,
-    }), [mainCategoryFilter, categoryFilter, subCategoryFilter, brandFilter, productTypeFilter, collectionFilter, visibilityFilter]);
+        store: storeFilter,
+        warehouse: warehouseFilter,
+    }), [mainCategoryFilter, categoryFilter, subCategoryFilter, brandFilter, productTypeFilter, collectionFilter, visibilityFilter, storeFilter, warehouseFilter]);
 
     // Export: every product that matches the search and filters on screen (all pages)
     const exportQuery = () => {
@@ -116,7 +130,7 @@ const ProductTable = () => {
     // Reset to page 1 when filters change
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm, mainCategoryFilter, categoryFilter, subCategoryFilter, brandFilter, productTypeFilter, collectionFilter, visibilityFilter]);
+    }, [searchTerm, mainCategoryFilter, categoryFilter, subCategoryFilter, brandFilter, productTypeFilter, collectionFilter, visibilityFilter, storeFilter, warehouseFilter]);
 
     // Extract unique main categories for filter dropdown
     const mainCategories = useMemo(() => {
@@ -403,13 +417,16 @@ const ProductTable = () => {
         setProductTypeFilter("all");
         setCollectionFilter("all");
         setVisibilityFilter("all");
+        setStoreFilter("all");
+        setWarehouseFilter("all");
         setCurrentPage(1);
     };
 
     const hasActiveFilters = searchTerm || mainCategoryFilter !== "all" ||
         categoryFilter !== "all" || subCategoryFilter !== "all" ||
         brandFilter !== "all" || productTypeFilter !== "all" ||
-        collectionFilter !== "all" || visibilityFilter !== "all";
+        collectionFilter !== "all" || visibilityFilter !== "all" ||
+        storeFilter !== "all" || warehouseFilter !== "all";
 
     // Export to Excel
     const handleExportExcel = async () => {
@@ -806,6 +823,24 @@ const ProductTable = () => {
                             <option value="unpublish">Unpublished</option>
                         </select>
 
+                        {/* Store & Warehouse Filters */}
+                        <select
+                            value={storeFilter}
+                            onChange={e => setStoreFilter(e.target.value)}
+                            className="px-3 py-2 border border-gray-300 rounded bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-all text-sm cursor-pointer"
+                        >
+                            <option value="all">All Stores</option>
+                            {storeList.map(l => <option key={`s-${l.name}`} value={l.name}>{l.name}</option>)}
+                        </select>
+                        <select
+                            value={warehouseFilter}
+                            onChange={e => setWarehouseFilter(e.target.value)}
+                            className="px-3 py-2 border border-gray-300 rounded bg-white focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-all text-sm cursor-pointer"
+                        >
+                            <option value="all">All Warehouses</option>
+                            {warehouseList.map(l => <option key={`w-${l.name}`} value={l.name}>{l.name}</option>)}
+                        </select>
+
                         {/* Reset Filters Button */}
                         <button
                             onClick={resetFilters}
@@ -894,6 +929,28 @@ const ProductTable = () => {
                                 Brand: {brands.find(c => c.id === brandFilter)?.name || brandFilter}
                                 <button
                                     onClick={() => handleBrandFilter("all")}
+                                    className="hover:bg-slate-200 hover:text-slate-900 text-slate-400 rounded-full w-4 h-4 inline-flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                    ✕
+                                </button>
+                            </span>
+                        )}
+                        {storeFilter !== "all" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-50 text-slate-700 border border-slate-200">
+                                Store: {storeFilter}
+                                <button
+                                    onClick={() => setStoreFilter("all")}
+                                    className="hover:bg-slate-200 hover:text-slate-900 text-slate-400 rounded-full w-4 h-4 inline-flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                    ✕
+                                </button>
+                            </span>
+                        )}
+                        {warehouseFilter !== "all" && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-50 text-slate-700 border border-slate-200">
+                                Warehouse: {warehouseFilter}
+                                <button
+                                    onClick={() => setWarehouseFilter("all")}
                                     className="hover:bg-slate-200 hover:text-slate-900 text-slate-400 rounded-full w-4 h-4 inline-flex items-center justify-center transition-colors cursor-pointer"
                                 >
                                     ✕
