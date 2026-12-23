@@ -326,7 +326,7 @@ function SteadfastManagementContent() {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 p-4 md:p-8 font-sans">
+        <div className="font-sans">
             <div className="space-y-6">
                 {/* Header with Title and Live Balance */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

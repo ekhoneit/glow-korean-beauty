@@ -305,7 +305,7 @@ const Blogs = () => {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-gray-50">
+      <div>
         <div className="p-4">
           {/* Header */}
           <div className="gap-4 bg-white p-4 rounded-lg shadow mb-8 border border-stone-200">

@@ -240,6 +240,18 @@ body {
 .admin-main :where(table tbody tr:hover) { background-color: #f8fafc; }
 .admin-main :where(table td) { font-variant-numeric: tabular-nums; }
 
+/* dark theme: same header treatment on the dark surfaces */
+.dark .admin-main table thead,
+.dark .admin-main table thead tr,
+.dark .admin-main table thead th {
+  background-color: #1c2029 !important;
+}
+.dark .admin-main table thead th {
+  color: #9aa3b2 !important;
+  border-bottom-color: #2c323d;
+}
+.dark .admin-main table tbody tr:hover { background-color: #1c2029; }
+
 /* ---- Forms: consistent brand focus ring ---- */
 .admin-main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]), select, textarea):focus {
   outline: none;

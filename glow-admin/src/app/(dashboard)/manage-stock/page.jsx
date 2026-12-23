@@ -416,7 +416,7 @@ const ManageStock = () => {
 
     return (
         <ProtectedRoute>
-            <div className="min-h-screen bg-gray-50">
+            <div>
                 <InventoryNavTabs />
                 {/* Header */}
                 <div className="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
