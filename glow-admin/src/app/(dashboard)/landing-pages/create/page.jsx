@@ -537,7 +537,7 @@ export default function CreateLandingPage() {
             <button
               title="Reset Form"
               onClick={handleResetForm}
-              className="h-9 w-9 inline-flex items-center justify-center border border-gray-200 rounded-lg bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors cursor-pointer"
+              className="h-9 w-9 inline-flex items-center justify-center border border-gray-200 rounded bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors cursor-pointer"
               type="button"
             >
               <RotateCcw size={18} />
@@ -841,7 +841,7 @@ export default function CreateLandingPage() {
                   <button
                     type="button"
                     onClick={addTrustPoint}
-                    className="px-3 py-1.5 bg-secound/10 text-secound hover:bg-secound/20 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition cursor-pointer font-hind"
+                    className="px-3 py-1.5 bg-secound/10 text-secound hover:bg-secound/20 text-xs font-semibold rounded flex items-center gap-1.5 transition cursor-pointer font-hind"
                   >
                     <Plus size={14} />
                     <span>Add Point</span>

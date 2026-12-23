@@ -320,7 +320,7 @@ export default function ProductBarcodeDrawer({
                             {/* Close Button */}
                             <button
                                 onClick={onClose}
-                                className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer shrink-0"
+                                className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded transition-colors cursor-pointer shrink-0"
                                 title="Close Drawer"
                             >
                                 <X size={20} />
@@ -795,7 +795,7 @@ export default function ProductBarcodeDrawer({
                                 <button
                                     type="button"
                                     onClick={onClose}
-                                    className="px-3.5 py-2 text-xs font-semibold text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition cursor-pointer"
+                                    className="px-3.5 py-2 text-xs font-semibold text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded transition cursor-pointer"
                                 >
                                     Close
                                 </button>

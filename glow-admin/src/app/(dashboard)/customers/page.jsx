@@ -987,7 +987,7 @@ const Customers = () => {
                                                     {!hasActiveFilters && (
                                                         <button
                                                             onClick={addModal.open}
-                                                            className="mt-4 flex items-center gap-2 px-4 py-2 bg-secound hover:bg-primary-dark text-white rounded-lg font-medium transition-colors duration-200"
+                                                            className="mt-4 flex items-center gap-2 px-4 py-2 bg-secound hover:bg-primary-dark text-white rounded font-medium transition-colors duration-200"
                                                         >
                                                             <Plus size={16} /> Add First Customer
                                                         </button>

@@ -2169,7 +2169,7 @@ const Order = () => {
                                                                 <span className="text-xs text-gray-500 font-mono">{item.customer.phone}</span>
                                                                 <a
                                                                     href={`tel:${item.customer.phone}`}
-                                                                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-md text-xs transition-all border border-gray-200 shadow-2xs cursor-pointer"
+                                                                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded text-xs transition-all border border-gray-200 shadow-2xs cursor-pointer"
                                                                     title="Call Customer"
                                                                 >
                                                                     <Phone size={12} className="text-slate-500" />

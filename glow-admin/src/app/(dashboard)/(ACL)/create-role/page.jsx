@@ -163,7 +163,7 @@ const CreateRole = () => {
                                                     <td className="px-6 py-3">
                                                         <div className="flex gap-2">
                                                             <button
-                                                                className="flex gap-2 cursor-pointer p-2 text-gray-400 hover:text-sky-600 transition-colors duration-200 rounded-lg hover:bg-sky-50"
+                                                                className="flex gap-2 cursor-pointer p-2 text-gray-400 hover:text-sky-600 transition-colors duration-200 rounded hover:bg-sky-50"
                                                             >
                                                                 <View size={16} />
                                                                 Permission

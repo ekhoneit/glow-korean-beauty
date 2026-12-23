@@ -60,7 +60,7 @@ export default function AnalyticsDashboard() {
                 <p className="text-gray-500 text-sm mt-1 max-w-xl mx-auto">{error}</p>
                 <div className="mt-4 flex items-center justify-center gap-2">
                     {/not connected/i.test(String(error)) && (
-                        <a href="/tracking-settings" className="inline-flex items-center px-4 py-2 text-sm font-medium bg-secound text-white rounded-lg hover:bg-secound-hover transition-colors">
+                        <a href="/tracking-settings" className="inline-flex items-center px-4 py-2 text-sm font-medium bg-secound text-white rounded hover:bg-secound-hover transition-colors">
                             Connect Google Analytics
                         </a>
                     )}

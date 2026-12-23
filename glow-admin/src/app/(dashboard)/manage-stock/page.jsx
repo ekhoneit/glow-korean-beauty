@@ -563,7 +563,7 @@ const ManageStock = () => {
                             <div className="flex items-center gap-3">
                                 <button
                                     onClick={toggleStockSortOrder}
-                                    className={`flex items-center gap-2 px-4 py-2 border rounded-lg transition-colors cursor-pointer text-sm font-medium ${
+                                    className={`flex items-center gap-2 px-4 py-2 border rounded transition-colors cursor-pointer text-sm font-medium ${
                                         stockSortOrder === "desc"
                                             ? "bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100"
                                             : "bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100"

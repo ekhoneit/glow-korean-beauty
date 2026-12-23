@@ -345,7 +345,7 @@ function SteadfastManagementContent() {
                                         Live API Connected
                                     </span>
                                 ) : apiConnected === false ? (
-                                    <Link href="/courier-setup" title="Add the Steadfast API Key and Secret Key in Courier Setup" className="text-xs font-semibold px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-md flex items-center gap-1 hover:bg-amber-100">
+                                    <Link href="/courier-setup" title="Add the Steadfast API Key and Secret Key in Courier Setup" className="text-xs font-semibold px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded flex items-center gap-1 hover:bg-amber-100">
                                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                                         API Not Configured · Set up
                                     </Link>
@@ -388,7 +388,7 @@ function SteadfastManagementContent() {
                         <button
                             onClick={handleBulkSync}
                             disabled={bulkSyncing}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-4 rounded-xl text-xs flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-4 rounded text-xs flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
                         >
                             <RefreshCw className={`w-3.5 h-3.5 ${bulkSyncing ? "animate-spin" : ""}`} />
                             {bulkSyncing ? "Syncing..." : "Sync Active Shipments"}

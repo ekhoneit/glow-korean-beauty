@@ -371,7 +371,7 @@ const RolePermissionManager = () => {
                                                     </button>
                                                     <button
                                                         onClick={toggleAllPermissions}
-                                                        className="px-2.5 py-1 text-xs text-sky-600 hover:bg-sky-50 rounded-md transition cursor-pointer"
+                                                        className="px-2.5 py-1 text-xs text-sky-600 hover:bg-sky-50 rounded transition cursor-pointer"
                                                     >
                                                         {Object.values(groupedPermissions).flat().every(id => selectedPermissions.includes(id))
                                                             ? 'Deselect All'

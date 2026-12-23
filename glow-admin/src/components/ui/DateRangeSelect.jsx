@@ -64,7 +64,7 @@ export default function DateRangeSelect({ value, onChange, range, onRangeChange,
         <button
           type="button"
           onClick={openPicker}
-          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-primary/30 bg-primary-light text-primary text-[11px] font-semibold whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-primary/30 bg-primary-light text-primary text-[11px] font-semibold whitespace-nowrap"
           title="Change date range"
         >
           <CalendarRange className="w-3 h-3" />
@@ -108,7 +108,7 @@ export default function DateRangeSelect({ value, onChange, range, onRangeChange,
               type="button"
               onClick={apply}
               disabled={invalid || (!draft.start && !draft.end)}
-              className="px-3 h-8 rounded-md bg-secound text-white text-xs font-semibold hover:bg-secound-hover disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 h-8 rounded bg-secound text-white text-xs font-semibold hover:bg-secound-hover disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Apply
             </button>

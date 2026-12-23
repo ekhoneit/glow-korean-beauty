@@ -116,7 +116,7 @@ export function FraudBadge({ phone, summary, onClick }) {
             <button
                 type="button"
                 onClick={open}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-slate-500 text-[11px] font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-500 text-[11px] font-semibold cursor-pointer"
                 title="Checking this number with the couriers… Click to check now."
             >
                 <Loader2 size={12} className="animate-spin" /> Checking…
@@ -128,7 +128,7 @@ export function FraudBadge({ phone, summary, onClick }) {
             <button
                 type="button"
                 onClick={open}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-semibold cursor-pointer transition-colors"
                 title="Check this number's delivery history with all couriers"
             >
                 <ShieldQuestion size={12} /> Fraud Check
@@ -146,7 +146,7 @@ export function FraudBadge({ phone, summary, onClick }) {
         <button
             type="button"
             onClick={open}
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer hover:brightness-95 ${r.cls}`}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold cursor-pointer hover:brightness-95 ${r.cls}`}
             title={title}
         >
             <r.Icon size={12} />
@@ -383,7 +383,7 @@ export function FraudCheckDetails({ phone, orderId, onResult }) {
                         />
                         <div className="flex justify-end gap-2">
                             <button onClick={() => { setShowReport(false); setReason(""); }} className="px-3 py-1.5 rounded-lg border border-gray-300 font-semibold cursor-pointer">Cancel</button>
-                            <button onClick={submitReport} disabled={reporting} className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold cursor-pointer disabled:opacity-60 inline-flex items-center gap-1">
+                            <button onClick={submitReport} disabled={reporting} className="px-3 py-1.5 rounded bg-rose-600 text-white font-semibold cursor-pointer disabled:opacity-60 inline-flex items-center gap-1">
                                 {reporting && <Loader2 size={12} className="animate-spin" />} Report
                             </button>
                         </div>

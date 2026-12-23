@@ -28,7 +28,7 @@ export default function Error({ error, reset }) {
                 </button>
                 <Link
                     href="/landing-pages"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 transition"
                 >
                     <ArrowLeft size={14} />
                     <span>Back to List</span>

@@ -121,7 +121,7 @@ function ConfirmationsView() {
             {/* header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                 <div className="flex items-center gap-4 min-w-0">
-                    <Link href="/marketing/pnl" className="p-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 shrink-0" title="Back to Ads P&L"><ArrowLeft size={18} /></Link>
+                    <Link href="/marketing/pnl" className="p-2 rounded border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 shrink-0" title="Back to Ads P&L"><ArrowLeft size={18} /></Link>
                     <span className="w-14 h-14 rounded-xl border border-gray-200 bg-white overflow-hidden shrink-0 inline-flex items-center justify-center shadow-sm">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {d?.product?.image ? <img src={d.product.image} alt="" className="w-full h-full object-cover" /> : productId ? <Package size={20} className="text-gray-300" /> : <UserCheck size={22} className="text-secound" />}

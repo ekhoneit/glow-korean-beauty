@@ -226,16 +226,16 @@ function CourierCard({ c, onChange }) {
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {c.source === "admin" && (
-          <button type="button" onClick={remove} disabled={!!busy} className="px-3 py-2 rounded-md border border-slate-300 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer disabled:opacity-50">
+          <button type="button" onClick={remove} disabled={!!busy} className="px-3 py-2 rounded border border-slate-300 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer disabled:opacity-50">
             {busy === "remove" ? <Loader2 size={14} className="animate-spin" /> : "Remove"}
           </button>
         )}
         {c.configured && (
-          <button type="button" onClick={test} disabled={!!busy} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/5 cursor-pointer disabled:opacity-50">
+          <button type="button" onClick={test} disabled={!!busy} className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-primary/40 text-sm font-semibold text-primary hover:bg-primary/5 cursor-pointer disabled:opacity-50">
             {busy === "test" ? <Loader2 size={14} className="animate-spin" /> : <Plug size={14} />} Test connection
           </button>
         )}
-        <button type="submit" disabled={!!busy} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-secound text-white text-sm font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50">
+        <button type="submit" disabled={!!busy} className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-secound text-white text-sm font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50">
           {busy === "save" ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />} Save & test
         </button>
       </div>

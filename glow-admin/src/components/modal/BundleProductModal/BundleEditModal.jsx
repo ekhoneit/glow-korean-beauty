@@ -406,7 +406,7 @@ const BundleEditModal = ({ isOpen, onClose, bundle, onSuccess }) => {
                                 <button
                                     type="button"
                                     onClick={onClose}
-                                    className="p-2 hover:bg-gray-100 rounded-lg transition-all duration-200 cursor-pointer"
+                                    className="p-2 hover:bg-gray-100 rounded transition-all duration-200 cursor-pointer"
                                 >
                                     <X className="w-6 h-6" />
                                 </button>

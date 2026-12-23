@@ -612,7 +612,7 @@ const SubCategoryTable = () => {
                                             {subCategoryData.length === 0 && (
                                                 <button
                                                     onClick={addModal.open}
-                                                    className="mt-4 px-4 py-2 bg-secound hover:bg-secound-hover text-white rounded-lg transition-colors duration-200"
+                                                    className="mt-4 px-4 py-2 bg-secound hover:bg-secound-hover text-white rounded transition-colors duration-200"
                                                 >
                                                     Add First Sub Category
                                                 </button>

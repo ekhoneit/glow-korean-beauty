@@ -557,7 +557,7 @@ const CouponAddModal = ({ isOpen, onClose, onSuccess }) => {
                                 <button
                                     type="button"
                                     onClick={selectAllProducts}
-                                    className="text-xs px-3 py-1.5 bg-secound text-white rounded-lg hover:bg-secound-hover transition-colors"
+                                    className="text-xs px-3 py-1.5 bg-secound text-white rounded hover:bg-secound-hover transition-colors"
                                     disabled={loadingData}
                                 >
                                     Select All
@@ -661,7 +661,7 @@ const CouponAddModal = ({ isOpen, onClose, onSuccess }) => {
                                 <button
                                     type="button"
                                     onClick={selectAllCategories}
-                                    className="text-xs px-3 py-1.5 bg-secound text-white rounded-lg hover:bg-secound-hover transition-colors"
+                                    className="text-xs px-3 py-1.5 bg-secound text-white rounded hover:bg-secound-hover transition-colors"
                                     disabled={loadingData}
                                 >
                                     Select All

@@ -1488,7 +1488,7 @@ function DashboardContent() {
               <div className="flex items-center gap-2">
                 <Link
                   href="/steadfast"
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  className="px-3 py-1.5 text-xs font-semibold rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
                 >
                   <Truck className="w-3.5 h-3.5" />
                   <span>Steadfast Portal</span>
@@ -1496,7 +1496,7 @@ function DashboardContent() {
                 </Link>
                 <Link
                   href="/pathao"
-                  className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  className="px-3 py-1.5 text-xs font-semibold rounded bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>Pathao Portal</span>
@@ -1913,7 +1913,7 @@ function DashboardContent() {
                     <Link
                       key={statusKey}
                       href={`/online-order?status=${statusKey}`}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200/80 text-[11px] text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-colors shadow-2xs"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-50 border border-slate-200/80 text-[11px] text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-colors shadow-2xs"
                       title={`Filter ${cfg.label} orders`}
                     >
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cfg.chart }} />

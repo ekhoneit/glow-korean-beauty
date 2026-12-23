@@ -37,7 +37,7 @@ export function Hint({ text }) {
 
 export function IconButton({ onClick, title, children }) {
     return (
-        <button type="button" onClick={onClick} title={title} aria-label={title} className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-800 transition-colors cursor-pointer">
+        <button type="button" onClick={onClick} title={title} aria-label={title} className="inline-flex h-8 w-8 items-center justify-center rounded border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-800 transition-colors cursor-pointer">
             {children}
         </button>
     );

@@ -493,7 +493,7 @@ const Blogs = () => {
                               <button
                                 type="button"
                                 onClick={addSection}
-                                className="bg-secound text-white px-4 py-2 rounded-lg hover:bg-secound-hover cursor-pointer"
+                                className="bg-secound text-white px-4 py-2 rounded hover:bg-secound-hover cursor-pointer"
                               >
                                 {editingSectionIndex !== null ? "Update Section" : "Add Section"}
                               </button>

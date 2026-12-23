@@ -310,7 +310,7 @@ const PromoSection = () => {
                       <p className="text-sm opacity-90 mb-3">
                         {formData.description || "Your description will appear here. Make it engaging and compelling for customers."}
                       </p>
-                      <button className="bg-gray-800 text-white px-4 py-2 rounded-md text-sm font-semibold hover:bg-gray-700 transition-all duration-300">
+                      <button className="bg-gray-800 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-gray-700 transition-all duration-300">
                         Shop Now
                       </button>
                     </div>

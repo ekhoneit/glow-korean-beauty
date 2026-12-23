@@ -276,7 +276,7 @@ const CollectionTable = () => {
                 <button
                     onClick={handleReset}
                     title="Reset filters"
-                    className="flex items-center gap-2 px-3 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 text-gray-600 transition-colors"
+                    className="flex items-center gap-2 px-3 py-2 text-sm border border-gray-200 rounded hover:bg-gray-50 text-gray-600 transition-colors"
                 >
                     <RotateCcw size={16} /> Reset
                 </button>

@@ -170,7 +170,7 @@ export default function LandingPagesListPage() {
                         <button
                             title="Refresh"
                             onClick={fetchLandingPages}
-                            className="h-9 w-9 inline-flex items-center justify-center border border-gray-200 rounded-lg bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors cursor-pointer"
+                            className="h-9 w-9 inline-flex items-center justify-center border border-gray-200 rounded bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors cursor-pointer"
                             type="button"
                         >
                             <RotateCcw size={18} />
@@ -216,7 +216,7 @@ export default function LandingPagesListPage() {
                         <div className="pt-2">
                             <Link
                                 href="/landing-pages/create"
-                                className="px-4 py-2 bg-secound hover:bg-secound-hover text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                                className="px-4 py-2 bg-secound hover:bg-secound-hover text-white rounded text-xs font-semibold inline-flex items-center gap-1.5 transition"
                             >
                                 <Plus size={14} />
                                 <span>Create Landing Page</span>

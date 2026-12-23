@@ -191,17 +191,17 @@ export default function MetaAdsConnectionCard() {
         {data?.tokenSet && (
           <>
             <button type="button" onClick={disconnect} disabled={!!busy}
-              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-md border border-rose-200 text-rose-600 text-sm font-semibold hover:bg-rose-50 disabled:opacity-60 cursor-pointer">
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded border border-rose-200 text-rose-600 text-sm font-semibold hover:bg-rose-50 disabled:opacity-60 cursor-pointer">
               <Trash2 size={15} /> Disconnect
             </button>
             <button type="button" onClick={test} disabled={!!busy}
-              className="inline-flex items-center gap-1.5 px-4 h-9 rounded-md border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 disabled:opacity-60 cursor-pointer">
+              className="inline-flex items-center gap-1.5 px-4 h-9 rounded border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 disabled:opacity-60 cursor-pointer">
               <RefreshCw size={15} className={busy === "test" ? "animate-spin" : ""} /> {busy === "test" ? "Checking..." : "Test connection"}
             </button>
           </>
         )}
         <button type="submit" disabled={!!busy || isLoading}
-          className="inline-flex items-center gap-2 px-4 h-9 rounded-md bg-secound text-white text-sm font-semibold hover:bg-secound-hover disabled:opacity-60 cursor-pointer">
+          className="inline-flex items-center gap-2 px-4 h-9 rounded bg-secound text-white text-sm font-semibold hover:bg-secound-hover disabled:opacity-60 cursor-pointer">
           <Check size={16} /> {busy === "save" ? "Checking with Meta..." : "Save & connect"}
         </button>
       </div>

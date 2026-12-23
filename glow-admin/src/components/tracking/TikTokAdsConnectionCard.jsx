@@ -118,15 +118,15 @@ export default function TikTokAdsConnectionCard() {
       )}
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button type="submit" disabled={!!busy} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-secound hover:bg-secound-hover text-white text-sm font-semibold disabled:opacity-50 cursor-pointer">
+        <button type="submit" disabled={!!busy} className="inline-flex items-center gap-1.5 h-9 px-4 rounded bg-secound hover:bg-secound-hover text-white text-sm font-semibold disabled:opacity-50 cursor-pointer">
           {busy === "save" && <RefreshCw size={14} className="animate-spin" />}{data?.connected ? "Save changes" : "Connect"}
         </button>
         {data?.connected && (
           <>
-            <button type="button" onClick={test} disabled={!!busy} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 cursor-pointer">
+            <button type="button" onClick={test} disabled={!!busy} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 cursor-pointer">
               <RefreshCw size={14} className={busy === "test" ? "animate-spin" : ""} /> Test
             </button>
-            <button type="button" onClick={disconnect} disabled={!!busy} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-rose-200 text-rose-600 text-sm font-medium hover:bg-rose-50 disabled:opacity-50 cursor-pointer">
+            <button type="button" onClick={disconnect} disabled={!!busy} className="inline-flex items-center gap-1.5 h-9 px-3 rounded border border-rose-200 text-rose-600 text-sm font-medium hover:bg-rose-50 disabled:opacity-50 cursor-pointer">
               <Trash2 size={14} /> Disconnect
             </button>
           </>

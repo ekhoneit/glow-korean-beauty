@@ -93,7 +93,7 @@ export default function DuplicateOrderSettingsPage() {
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-gray-600 bg-white border border-gray-300 rounded hover:bg-gray-50 transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset Defaults
@@ -102,7 +102,7 @@ export default function DuplicateOrderSettingsPage() {
             type="button"
             onClick={handleSubmit}
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-secound rounded-lg hover:bg-[#e0450e] disabled:opacity-50 transition shadow-sm cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-secound rounded hover:bg-[#e0450e] disabled:opacity-50 transition shadow-sm cursor-pointer"
           >
             <Check className="w-4 h-4" />
             {saving ? "Saving..." : "Save Changes"}
@@ -289,7 +289,7 @@ export default function DuplicateOrderSettingsPage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-secound rounded-lg hover:bg-[#e0450e] disabled:opacity-50 transition shadow cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-secound rounded hover:bg-[#e0450e] disabled:opacity-50 transition shadow cursor-pointer"
           >
             <Check className="w-4 h-4" />
             {saving ? "Saving..." : "Save Settings"}

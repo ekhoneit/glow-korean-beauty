@@ -423,14 +423,14 @@ const CreateProduct = () => {
                         <button
                             title="Refresh"
                             onClick={handleRefresh}
-                            className="h-9 w-9 inline-flex items-center justify-center border border-gray-200 rounded-lg bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors cursor-pointer"
+                            className="h-9 w-9 inline-flex items-center justify-center border border-gray-200 rounded bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors cursor-pointer"
                             type="button"
                         >
                             <RotateCcw size={18} />
                         </button>
                         <Link
                             href="/products"
-                            className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-secound text-white hover:bg-secound-hover"
+                            className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded bg-secound text-white hover:bg-secound-hover"
                         >
                             <ArrowLeft size={18} /> Back to Products
                         </Link>

@@ -347,7 +347,7 @@ function PathaoManagementContent() {
                         <button
                             onClick={handleBulkSync}
                             disabled={bulkSyncing}
-                            className="bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2 px-4 rounded-xl text-xs flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
+                            className="bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2 px-4 rounded text-xs flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
                         >
                             <RefreshCw className={`w-3.5 h-3.5 ${bulkSyncing ? "animate-spin" : ""}`} />
                             {bulkSyncing ? "Syncing..." : "Sync Active Shipments"}

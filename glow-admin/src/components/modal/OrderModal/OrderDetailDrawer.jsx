@@ -1237,7 +1237,7 @@ export default function OrderDetailDrawer({
                                                 <button
                                                     onClick={handleBlockToggle}
                                                     disabled={isTogglingBlock}
-                                                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                                                    className={`px-3 py-1.5 rounded border text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
                                                         isCustomerBlocked
                                                             ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
                                                             : 'bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100'

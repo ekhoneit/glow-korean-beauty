@@ -776,7 +776,7 @@ export default function EditLandingPage() {
                                     <button
                                         type="button"
                                         onClick={addTrustPoint}
-                                        className="px-3 py-1.5 bg-secound/10 text-secound hover:bg-secound/20 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition cursor-pointer font-hind"
+                                        className="px-3 py-1.5 bg-secound/10 text-secound hover:bg-secound/20 text-xs font-semibold rounded flex items-center gap-1.5 transition cursor-pointer font-hind"
                                     >
                                         <Plus size={14} />
                                         <span>Add Point</span>

@@ -185,7 +185,7 @@ export default function PopupBannerPage() {
               <button
                 type="submit"
                 disabled={submitting || !formData.image}
-                className="w-full py-2 px-4 bg-gradient-to-r from-[#D48B80] to-[#FF6B35] text-white font-bold text-sm rounded-xl hover:opacity-95 disabled:opacity-50 transition-all cursor-pointer shadow-md active:scale-95"
+                className="w-full py-2 px-4 bg-gradient-to-r from-[#D48B80] to-[#FF6B35] text-white font-bold text-sm rounded hover:opacity-95 disabled:opacity-50 transition-all cursor-pointer shadow-md active:scale-95"
               >
                 {submitting ? "Saving Banner..." : "Save & Activate Popup Banner"}
               </button>

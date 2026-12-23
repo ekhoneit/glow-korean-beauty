@@ -468,7 +468,7 @@ const VariantAttributesAddModal = ({ isOpen, onClose, onSuccess }) => {
                         type="button"
                         onClick={handleClose}
                         disabled={loading}
-                        className="px-4 py-2 border border-gray-300 rounded-lg bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-4 py-2 border border-gray-300 rounded bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         Cancel
                     </button>
