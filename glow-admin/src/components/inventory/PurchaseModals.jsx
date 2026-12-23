@@ -93,7 +93,7 @@ export function PurchaseDetailModal({ purchaseId, onClose, onChanged, onPay, onR
             {!p ? (
                 <LoadingBlock />
             ) : (
-                <div className="p-6 space-y-6">
+                <div className="space-y-6">
                     <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
                         <StatusPill status={p.status} />
                         {p.receivedAt && <span>Received {fmtDateTime(p.receivedAt)}</span>}
@@ -257,7 +257,7 @@ export function PurchaseReturnModal({ purchase, onClose, onSaved }) {
             }
         >
             {!p ? <LoadingBlock /> : (
-                <div className="p-6 space-y-5">
+                <div className="space-y-5">
                     <div className="border border-gray-200 rounded-lg overflow-hidden">
                         <table className="w-full">
                             <thead className="bg-gray-50 border-b border-gray-100">

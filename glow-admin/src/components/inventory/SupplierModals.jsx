@@ -59,7 +59,7 @@ export function SupplierFormModal({ open, onClose, supplier, onSaved }) {
                 </>
             }
         >
-            <form id="supplier-form" onSubmit={submit} className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <form id="supplier-form" onSubmit={submit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
                     <label className={label}>Supplier Name <span className="text-rose-500">*</span></label>
                     <input value={form.name} onChange={set("name")} className={input} placeholder="e.g. Seoul Beauty Wholesale" autoFocus />
@@ -155,7 +155,7 @@ export function SupplierPaymentModal({ open, onClose, suppliers = [], supplierId
                 </>
             }
         >
-            <form id="payment-form" onSubmit={submit} className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <form id="payment-form" onSubmit={submit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
                     <label className={label}>Supplier <span className="text-rose-500">*</span></label>
                     <select value={form.supplierId} onChange={set("supplierId")} disabled={Boolean(supplierId)} className={`${input} cursor-pointer disabled:bg-gray-50`}>

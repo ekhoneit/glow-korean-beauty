@@ -20,7 +20,7 @@ function ChoosePurchaseModal({ open, onClose, onChoose, suppliers }) {
     const { purchases, isLoading } = usePurchases({ status: "RECEIVED", supplierId, limit: 50 });
     return (
         <Modal open={open} onClose={onClose} icon={Undo2} size="lg" title="New Purchase Return" subtitle="Choose the purchase the items came from">
-            <div className="p-6 space-y-4">
+            <div className="space-y-4">
                 <div>
                     <label className={label}>Supplier</label>
                     <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className={`${input} cursor-pointer`}>

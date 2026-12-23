@@ -79,7 +79,7 @@ function CreateAdjustmentModal({ open, onClose, onSaved, reasons }) {
                 </>
             }
         >
-            <div className="p-6 space-y-5">
+            <div className="space-y-5">
                 <ProductUnitPicker onSelect={add} placeholder="Search a product or variant to adjust…" autoFocus />
                 {lines.length === 0 ? (
                     <EmptyState icon={SlidersHorizontal} title="No products added" text="Add every product whose stock you need to correct." />

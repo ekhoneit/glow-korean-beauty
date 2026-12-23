@@ -198,7 +198,7 @@ export function DateRangePicker({ value, onChange, className = "" }) {
 export const initialRange = (preset = "last_30") => ({ preset, ...presetRange(preset) });
 
 // ------------------------------------------------------------ modal
-export function Modal({ open, onClose, title, subtitle, icon: Icon, children, footer, size = "lg" }) {
+export function Modal({ open, onClose, title, subtitle, icon: Icon, children, footer, size = "lg", bodyClass = "px-6 py-5" }) {
     useEffect(() => {
         if (!open) return;
         const onKey = (e) => e.key === "Escape" && onClose?.();
@@ -226,7 +226,7 @@ export function Modal({ open, onClose, title, subtitle, icon: Icon, children, fo
                         <X size={18} />
                     </button>
                 </div>
-                <div className="overflow-y-auto flex-1">{children}</div>
+                <div className={`overflow-y-auto flex-1 ${bodyClass}`}>{children}</div>
                 {footer && <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex items-center justify-end gap-2 shrink-0">{footer}</div>}
             </div>
         </div>

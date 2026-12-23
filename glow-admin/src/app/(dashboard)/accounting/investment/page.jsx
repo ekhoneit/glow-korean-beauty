@@ -107,7 +107,7 @@ function EntryModal({ type, open, onClose, onSaved }) {
                 </>
             }
         >
-            <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label className={label}>Amount (৳) <span className="text-rose-500">*</span></label>
                     <input type="number" min="0" step="any" value={f.amount} onChange={set("amount")} className={`${input} font-semibold`} placeholder="0" autoFocus />

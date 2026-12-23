@@ -415,7 +415,7 @@ const BundleEditModal = ({ isOpen, onClose, bundle, onSuccess }) => {
 
                 <form onSubmit={handleSubmit} className="flex flex-col h-[calc(95vh-100px)]">
                     {/* Content Area */}
-                    <div className="flex-1 overflow-y-auto p-8">
+                    <div className="flex-1 overflow-y-auto p-6">
                         <div className="grid lg:grid-cols-1 gap-8">
                             {/* Left Column - Products */}
                             <div className="space-y-6">
