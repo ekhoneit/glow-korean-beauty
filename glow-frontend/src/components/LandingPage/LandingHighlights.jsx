@@ -1,9 +1,14 @@
+"use client";
+
 import Image from "next/image";
 import { Sparkles, CheckCircle2 } from "lucide-react";
+import { EditableText, EditableImage, ImagePlaceholder, ItemControls, AddItemButton, useLandingEdit } from "./editor/LandingEdit";
 
 export default function LandingHighlights({ title, highlights }) {
+    const ed = useLandingEdit();
     const list = Array.isArray(highlights) && highlights.length > 0 ? highlights : [];
-    if (list.length === 0) return null;
+    // the editor keeps the section, so the first highlight can be added
+    if (list.length === 0 && !ed) return null;
 
     return (
         <section className="py-12 sm:py-16 bg-white border-b border-slate-100 font-hind">
@@ -14,9 +19,7 @@ export default function LandingHighlights({ title, highlights }) {
                         <Sparkles size={13} className="fill-primary" />
                         <span>PRODUCT GALLERY & FEATURES</span>
                     </div>
-                    <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-secound tracking-tight">
-                        {title || "পণ্যটির আকর্ষণীয় ব্যবহার ও বৈশিষ্ট্য"}
-                    </h2>
+                    <EditableText as="h2" path="highlightsTitle" value={ed ? title : title || "পণ্যটির আকর্ষণীয় ব্যবহার ও বৈশিষ্ট্য"} className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-secound tracking-tight" />
                     <div className="w-16 h-1 bg-primary rounded-full mx-auto mt-3" />
                 </div>
 
@@ -33,10 +36,11 @@ export default function LandingHighlights({ title, highlights }) {
                         return (
                             <div
                                 key={idx}
-                                className="bg-slate-50/70 border border-slate-200/80 rounded-lg p-6 sm:p-8 lg:p-10 shadow-xs hover:shadow-md transition-shadow"
+                                className="relative bg-slate-50/70 border border-slate-200/80 rounded-lg p-6 sm:p-8 lg:p-10 shadow-xs hover:shadow-md transition-shadow"
                             >
+                                <ItemControls path="highlights" index={idx} count={list.length} />
                                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-                                    
+
                                     {/* Picture Column */}
                                     <div
                                         className={`lg:col-span-6 ${
@@ -44,6 +48,7 @@ export default function LandingHighlights({ title, highlights }) {
                                         }`}
                                     >
                                         {item.image ? (
+                                            <EditableImage path={`highlights.${idx}.image`}>
                                             <div className="min-h-[300px] sm:min-h-[360px] lg:min-h-[400px] w-full rounded-lg overflow-hidden bg-white/80 border border-slate-200/90 shadow-sm flex items-center justify-center p-4 group">
                                                 <Image
                                                     src={item.image}
@@ -55,6 +60,9 @@ export default function LandingHighlights({ title, highlights }) {
                                                     unoptimized={item.image.startsWith("http")}
                                                 />
                                             </div>
+                                            </EditableImage>
+                                        ) : ed ? (
+                                            <ImagePlaceholder path={`highlights.${idx}.image`} className="min-h-[300px]" />
                                         ) : (
                                             <div className="min-h-[260px] w-full rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center text-slate-400">
                                                 <span className="text-xs font-medium">ছবির কোনো ফাইল যুক্ত করা হয়নি</span>
@@ -68,7 +76,7 @@ export default function LandingHighlights({ title, highlights }) {
                                             isEven ? "lg:order-2" : "lg:order-1"
                                         }`}
                                     >
-                                        {item.title && (
+                                        {(item.title || ed) && (
                                             <div className="space-y-1.5">
                                                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">
                                                     <span className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center text-[11px]">
@@ -76,14 +84,21 @@ export default function LandingHighlights({ title, highlights }) {
                                                     </span>
                                                     <span>বৈশিষ্ট্য ও বিবরণ</span>
                                                 </div>
-                                                <h3 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-900 leading-snug">
-                                                    {item.title}
-                                                </h3>
+                                                <EditableText as="h3" path={`highlights.${idx}.title`} value={item.title} className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-900 leading-snug" />
                                             </div>
                                         )}
 
                                         {/* Description Content (Preserves multiline textarea breaks and renders cleanly) */}
-                                        {item.desc && (
+                                        {ed ? (
+                                            <EditableText
+                                                as="div"
+                                                path={`highlights.${idx}.desc`}
+                                                value={item.desc}
+                                                html={Boolean(item.desc && item.desc.includes("<") && item.desc.includes(">"))}
+                                                multiline
+                                                className="text-sm sm:text-base text-slate-600 leading-relaxed font-hind"
+                                            />
+                                        ) : item.desc && (
                                             item.desc.includes("<") && item.desc.includes(">") ? (
                                                 <div
                                                     className="prose prose-sm sm:prose-base max-w-none text-slate-700 leading-relaxed font-hind
@@ -104,6 +119,7 @@ export default function LandingHighlights({ title, highlights }) {
                             </div>
                         );
                     })}
+                    <AddItemButton path="highlights" item={{ title: "নতুন হাইলাইট", desc: "বিস্তারিত লিখুন", image: "" }} label="হাইলাইট যোগ করুন" className="w-full" />
                 </div>
             </div>
         </section>

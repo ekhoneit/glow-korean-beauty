@@ -1384,6 +1384,8 @@ model LandingPage {
   fakeOrderCounter      Int?      @default(120) // Display count e.g. "১২০ জন ইতিমধ্যে অর্ডার করেছেন"
   themeColor            String?   @default("#F45116")
   template              String?   @default("default")
+  // Product made only for this landing page (not on the website): hidden from the shop, edited from the landing page
+  customProduct         Boolean   @default(false)
   isPublished           Boolean   @default(true)
   viewsCount            Int       @default(0)
   createdAt             DateTime  @default(now())

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -31,6 +31,9 @@ import { toast } from "react-hot-toast";
 import { apiClient } from "@/lib/apiClient";
 import { useProducts } from "@/lib/dataFetch";
 import { useCloudinaryUpload } from "@/hooks/useCloudinaryUpload";
+import LandingVisualEditor from "@/components/LandingPage/LandingVisualEditor";
+import { CustomProductToggle, CustomProductFields, EditWithPreviewButton } from "@/components/LandingPage/CustomProductFields";
+import { makeLandingEditHandlers, editorProduct } from "@/lib/landingEditor";
 
 export default function CreateLandingPage() {
   const router = useRouter();
@@ -106,6 +109,12 @@ export default function CreateLandingPage() {
   // Form states
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [productSearch, setProductSearch] = useState("");
+  // a product that is not on the website (the server makes a hidden product for it)
+  const [customMode, setCustomMode] = useState(false);
+  const [customProduct, setCustomProduct] = useState({ name: "", price: "", regularPrice: "" });
+  // extra images shown after the product's own images
+  const [bannerImages, setBannerImages] = useState([]);
+  const [showEditor, setShowEditor] = useState(false);
   const [pageTitle, setPageTitle] = useState("");
   const [subTitle, setSubTitle] = useState("");
   const [badgeText, setBadgeText] = useState("১০০% জেনুইন ও অফিশিয়াল গ্যাজেট");
@@ -268,11 +277,45 @@ export default function CreateLandingPage() {
       shouldDirty: true,
     });
     setPageTitle(product.productName || "");
-    setSubTitle(
-      product.description?.replace(/<[^>]+>/g, "").slice(0, 160) || "",
-    );
+    // plain text of the description (tags removed, &amp; etc. turned back into characters)
+    const plain = new DOMParser().parseFromString(product.description || "", "text/html").body.textContent || "";
+    setSubTitle(plain.replace(/\s+/g, " ").trim().slice(0, 160));
     setOfferPrice(product.salePrice || product.price || "");
   };
+
+  const toSlugText = (v) =>
+    (v || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "");
+
+  const changeCustomProduct = (next) => {
+    const prevName = customProduct.name;
+    setCustomProduct(next);
+    if (next.name !== prevName) {
+      if (!pageTitle.trim() || pageTitle === prevName) setPageTitle(next.name);
+      if (!watchedSlug || watchedSlug === toSlugText(prevName))
+        setValue("slug", toSlugText(next.name), { shouldValidate: true, shouldDirty: true });
+    }
+    if (next.price !== customProduct.price && (!offerPrice || String(offerPrice) === String(customProduct.price)))
+      setOfferPrice(next.price);
+  };
+
+  const switchCustomMode = (on) => {
+    setCustomMode(on);
+    setVariantDiscounts({});
+    if (on && selectedProduct) {
+      // the texts filled from the shop product are cleared for the new product
+      setSelectedProduct(null);
+      setPageTitle(customProduct.name);
+      setSubTitle("");
+      setOfferPrice(customProduct.price);
+      setValue("slug", toSlugText(customProduct.name), { shouldValidate: true, shouldDirty: true });
+    }
+  };
+
+  const hasProduct = customMode ? customProduct.name.trim().length >= 2 : !!selectedProduct;
 
   // Features handlers
   const addFeature = () => {
@@ -348,7 +391,16 @@ export default function CreateLandingPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedProduct) {
+    if (customMode) {
+      if (customProduct.name.trim().length < 2) {
+        toast.error("Please type the product name");
+        return;
+      }
+      if (!(parseFloat(customProduct.price) > 0)) {
+        toast.error("Please type the product price");
+        return;
+      }
+    } else if (!selectedProduct) {
       toast.error("Please select a product");
       return;
     }
@@ -378,15 +430,20 @@ export default function CreateLandingPage() {
         .toLowerCase()
         .replace(/[^a-z0-9-_]/g, "-");
       const payload = {
-        productId: selectedProduct.id,
+        productId: customMode ? null : selectedProduct.id,
+        customProduct: customMode
+          ? {
+              name: customProduct.name.trim(),
+              price: parseFloat(customProduct.price),
+              regularPrice: parseFloat(customProduct.regularPrice) || null,
+            }
+          : undefined,
         slug: cleanSlug,
         pageTitle: pageTitle.trim(),
         subTitle: subTitle.trim(),
         badgeText: badgeText.trim(),
         videoUrl: videoUrl.trim(),
-        bannerImages: Array.isArray(selectedProduct.images)
-          ? selectedProduct.images
-          : [],
+        bannerImages,
         whyChooseUsTitle: whyChooseUsTitle.trim(),
         trustPoints,
         features,
@@ -446,8 +503,69 @@ export default function CreateLandingPage() {
       p.sku?.toLowerCase().includes(productSearch.toLowerCase()),
   );
 
+  // what the "Edit with Preview" page shows: the landing page as the shop reads it
+  const editorDoc = useMemo(
+    () => ({
+      id: 0,
+      slug: watchedSlug,
+      pageTitle,
+      subTitle,
+      badgeText,
+      videoUrl,
+      bannerImages,
+      whyChooseUsTitle,
+      features,
+      trustPoints,
+      highlightsTitle,
+      highlights,
+      reviews,
+      insideDhakaDelivery: parseFloat(insideDhakaDelivery) || 0,
+      outsideDhakaDelivery: parseFloat(outsideDhakaDelivery) || 0,
+      offerPrice: offerPrice ? parseFloat(offerPrice) : null,
+      urgencyText,
+      fakeOrderCounter: parseInt(fakeOrderCounter) || 0,
+      template: selectedTemplate,
+      variantDiscounts: customMode ? {} : variantDiscounts,
+      customProduct: customMode,
+      product: editorProduct({ product: selectedProduct, custom: customMode ? customProduct : null }),
+      orderBumpProduct: enableOrderBump ? orderBumpProduct : null,
+      orderBumpTitle: enableOrderBump ? orderBumpTitle : null,
+      orderBumpSubtitle: enableOrderBump ? orderBumpSubtitle : null,
+      orderBumpDiscount: enableOrderBump ? parseFloat(orderBumpDiscount) || 0 : 0,
+      orderBumpPrice: enableOrderBump && orderBumpPrice ? parseFloat(orderBumpPrice) : null,
+      relatedProducts: enableRelatedProducts ? selectedRelatedProducts : [],
+    }),
+    [watchedSlug, pageTitle, subTitle, badgeText, videoUrl, bannerImages, whyChooseUsTitle, features,
+      trustPoints, highlightsTitle, highlights, reviews, insideDhakaDelivery, outsideDhakaDelivery,
+      offerPrice, urgencyText, fakeOrderCounter, selectedTemplate, variantDiscounts, customMode,
+      customProduct, selectedProduct, enableOrderBump, orderBumpProduct, orderBumpTitle,
+      orderBumpSubtitle, orderBumpDiscount, orderBumpPrice, enableRelatedProducts, selectedRelatedProducts],
+  );
+
+  const editHandlers = useMemo(
+    () =>
+      makeLandingEditHandlers({
+        pageTitle: setPageTitle,
+        subTitle: setSubTitle,
+        badgeText: setBadgeText,
+        videoUrl: setVideoUrl,
+        urgencyText: setUrgencyText,
+        bannerImages: setBannerImages,
+        whyChooseUsTitle: setWhyChooseUsTitle,
+        features: setFeatures,
+        trustPoints: setTrustPoints,
+        highlightsTitle: setHighlightsTitle,
+        highlights: setHighlights,
+        reviews: setReviews,
+      }),
+    [],
+  );
+
   const handleResetForm = () => {
     setSelectedProduct(null);
+    setCustomMode(false);
+    setCustomProduct({ name: "", price: "", regularPrice: "" });
+    setBannerImages([]);
     setValue("slug", "");
     setPageTitle("");
     setSubTitle("");
@@ -568,14 +686,18 @@ export default function CreateLandingPage() {
                   </p>
                 </div>
               </div>
-              {selectedProduct && (
+              {hasProduct && (
                 <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded border border-emerald-200 flex items-center gap-1.5">
-                  <Check size={14} /> Product Linked
+                  <Check size={14} /> {customMode ? "Custom Product" : "Product Linked"}
                 </span>
               )}
             </div>
 
-            {!selectedProduct ? (
+            <CustomProductToggle checked={customMode} onChange={switchCustomMode} />
+
+            {customMode ? (
+              <CustomProductFields value={customProduct} onChange={changeCustomProduct} />
+            ) : !selectedProduct ? (
               <div className="space-y-3">
                 <div className="relative">
                   <Search
@@ -672,6 +794,13 @@ export default function CreateLandingPage() {
               </div>
             )}
           </div>
+
+          {hasProduct && (
+            <EditWithPreviewButton
+              onClick={() => setShowEditor(true)}
+              hint={customMode ? "See the real landing page. Click the \"Image replacement here\" boxes to add your product photos." : undefined}
+            />
+          )}
 
           {/* Step 2: URL Slug & Basic Bengali Headlines */}
           <div className="bg-white p-6 rounded-xl shadow-xs border border-gray-200 space-y-4">
@@ -1619,7 +1748,7 @@ export default function CreateLandingPage() {
             </Link>
             <button
               type="submit"
-              disabled={submitting || !selectedProduct}
+              disabled={submitting || !hasProduct}
               className="px-4 py-2 rounded bg-secound hover:bg-secound-hover text-white font-medium text-sm transition shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {submitting ? (
@@ -1637,6 +1766,14 @@ export default function CreateLandingPage() {
           </div>
         </form>
       </div>
+      {showEditor && hasProduct && (
+        <LandingVisualEditor
+          doc={editorDoc}
+          onSet={editHandlers.set}
+          onList={editHandlers.list}
+          onClose={() => setShowEditor(false)}
+        />
+      )}
     </ProtectedRoute>
   );
 }

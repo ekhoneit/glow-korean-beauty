@@ -12,10 +12,13 @@ import LandingCheckoutSection from "@/components/LandingPage/LandingCheckoutSect
 import LandingMinimalFooter from "@/components/LandingPage/LandingMinimalFooter";
 import LandingFloatingBottomBar from "@/components/LandingPage/LandingFloatingBottomBar";
 import { trackViewItem } from "@/utils/dataLayer";
+import { LandingEditProvider, EDITOR_PLACEHOLDER } from "@/components/LandingPage/editor/LandingEdit";
 
+// editor: set only inside the admin "Edit with Preview" ({ set, list, pickImage }); the live page never passes it
 export default function DynamicLandingClient({
   landingPage,
   contactData = null,
+  editor = null,
 }) {
   const product = landingPage?.product || {};
   const supportPhone = contactData?.phone_number || "01969968555";
@@ -23,6 +26,7 @@ export default function DynamicLandingClient({
 
   // Track ViewContent / view_item when landing page loads
   useEffect(() => {
+    if (editor) return; // editing in the admin panel is not a visit
     if (product?.id && !hasTrackedViewContent.current) {
       hasTrackedViewContent.current = true;
       trackViewItem({
@@ -34,7 +38,7 @@ export default function DynamicLandingClient({
         sku: product.sku || `LP-${landingPage?.id}`,
       });
     }
-  }, [product, landingPage]);
+  }, [product, landingPage, editor]);
   const variants = useMemo(() => {
     return Array.isArray(product?.productVariants)
       ? product.productVariants
@@ -98,8 +102,9 @@ export default function DynamicLandingClient({
     });
 
     const list = Array.from(imageSet);
-    return list.length > 0 ? list : ["/placeholder.png"];
-  }, [landingPage, product, variants]);
+    // the editor shows a "replace this image" box instead of a blank picture
+    return list.length > 0 ? list : [editor ? EDITOR_PLACEHOLDER : "/placeholder.png"];
+  }, [landingPage, product, variants, editor]);
 
   // Default variant
   const defaultVariant = useMemo(() => {
@@ -150,7 +155,8 @@ export default function DynamicLandingClient({
         setSelectedImg(defaultVariant.image);
       }
     } else if (allImages[0]) {
-      setSelectedImg(allImages[0]);
+      // keep the picture the visitor / editor is looking at while it still exists
+      setSelectedImg((prev) => (allImages.includes(prev) ? prev : allImages[0]));
     }
   }, [defaultVariant, allImages]);
 
@@ -201,6 +207,7 @@ export default function DynamicLandingClient({
     useState(initialBasePrice);
 
   return (
+    <LandingEditProvider value={editor}>
     <div className="w-full min-h-screen bg-white font-hind text-slate-800 flex flex-col antialiased">
       {/* 1. Dedicated Minimal Landing Header */}
       <LandingMinimalHeader
@@ -255,7 +262,14 @@ export default function DynamicLandingClient({
         />
       )}
 
-      {/* 6. 1-Page Direct COD Checkout Section synchronized with variant */}
+      {/* 6. 1-Page Direct COD Checkout Section synchronized with variant.
+          In the editor it is shown but cannot be used (no test orders, no abandoned-checkout records). */}
+      <div className="relative" inert={editor ? true : undefined}>
+      {editor && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-40 rounded-full bg-slate-900/85 text-white text-xs font-bold px-4 py-1.5 shadow">
+          অর্ডার ফর্ম (প্রিভিউ) — এখান থেকে অর্ডার হবে না
+        </div>
+      )}
       <LandingCheckoutSection
         landingPage={landingPage}
         selectedVariant={selectedVariant}
@@ -268,6 +282,7 @@ export default function DynamicLandingClient({
         onUpdateRelatedItemQty={handleUpdateRelatedItemQty}
         onRemoveRelatedItem={handleRemoveRelatedItem}
       />
+      </div>
 
       {/* 7. Dedicated Minimal Landing Footer */}
       <LandingMinimalFooter phone={supportPhone} />
@@ -278,5 +293,6 @@ export default function DynamicLandingClient({
         onOrderClick={scrollToCheckout}
       />
     </div>
+    </LandingEditProvider>
   );
 }

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { Star, CheckCircle2, ShoppingBag, ThumbsUp, Quote, Sparkles, User, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { EditableText, ItemControls, AddItemButton, useLandingEdit } from "./editor/LandingEdit";
 
 // Curated authentic real customer female avatar portraits (distinct realistic diverse female faces)
 const AVATAR_IMAGES = [
@@ -17,14 +18,13 @@ const AVATAR_IMAGES = [
 ];
 
 export default function LandingReviews({ reviews, productName = "" }) {
+    const ed = useLandingEdit();
     const list = Array.isArray(reviews) && reviews.length > 0 ? reviews : [];
-    if (list.length === 0) return null;
-
-    const isDesktopCarousel = list.length > 3;
-    const isMobileTabletCarousel = list.length > 1;
     const [currentIndex, setCurrentIndex] = useState(0);
     const scrollContainerRef = useRef(null);
     const [failedImages, setFailedImages] = useState({});
+    const isDesktopCarousel = list.length > 3;
+    const isMobileTabletCarousel = list.length > 1;
 
     // Bengali location and timing mock for social proof authenticity
     const locations = [
@@ -83,23 +83,25 @@ export default function LandingReviews({ reviews, productName = "" }) {
     };
 
     const renderReviewCard = (rev, idx, isCarouselCard = false) => {
+        // the editor shows one copy of each card (no hidden duplicates to edit)
         const locationText = locations[idx % locations.length];
         const isTopReview = idx === 1;
         const starCount = rev.rating || 5;
 
         return (
-            <div 
+            <div
                 key={idx}
                 className={`review-card relative bg-white rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-300 ${
                     isCarouselCard
                         ? "snap-start shrink-0 w-[82vw] sm:w-[340px] md:w-[360px]"
                         : "w-full"
                 } ${
-                    isTopReview 
-                        ? "border-2 border-primary shadow-lg ring-2 ring-primary/10" 
+                    isTopReview
+                        ? "border-2 border-primary shadow-lg ring-2 ring-primary/10"
                         : "border border-rose-100 shadow-sm hover:shadow-md hover:border-primary/40"
                 }`}
             >
+                <ItemControls path="reviews" index={idx} count={list.length} className={isTopReview ? "!right-auto left-2" : ""} />
                 {/* Top Review Pill on Middle Card */}
                 {isTopReview && (
                     <div className="absolute -top-3.5 right-6 z-10 bg-gradient-to-r from-rose-500 to-primary text-white text-[11px] font-bold px-3 py-0.5 rounded-full shadow-md flex items-center gap-1">
@@ -138,9 +140,7 @@ export default function LandingReviews({ reviews, productName = "" }) {
 
                             <div>
                                 <div className="flex items-center gap-1.5">
-                                    <h3 className="text-sm font-bold text-slate-900 leading-tight">
-                                        {rev.name}
-                                    </h3>
+                                    <EditableText as="h3" path={`reviews.${idx}.name`} value={rev.name} className="text-sm font-bold text-slate-900 leading-tight" />
                                     <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
                                 </div>
                                 <span className="text-[11px] text-slate-400 block leading-tight mt-0.5">
@@ -155,9 +155,15 @@ export default function LandingReviews({ reviews, productName = "" }) {
                     {/* Star Rating & Score */}
                     <div className="flex items-center gap-2">
                         <div className="flex items-center text-amber-400 gap-0.5">
-                            {[...Array(starCount)].map((_, i) => (
-                                <Star key={i} size={15} fill="currentColor" />
-                            ))}
+                            {ed
+                                ? [1, 2, 3, 4, 5].map((n) => (
+                                    <button key={n} type="button" title={`${n} star`} onClick={() => ed.set(`reviews.${idx}.rating`, n)} className="cursor-pointer">
+                                        <Star size={15} fill={n <= starCount ? "currentColor" : "none"} />
+                                    </button>
+                                ))
+                                : [...Array(starCount)].map((_, i) => (
+                                    <Star key={i} size={15} fill="currentColor" />
+                                ))}
                         </div>
                         <span className="text-xs font-bold text-slate-700 font-hind">
                             {toBengaliNumber(starCount)}.০/৫.০
@@ -173,9 +179,13 @@ export default function LandingReviews({ reviews, productName = "" }) {
                     </div>
 
                     {/* Review Comment */}
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed min-h-[44px]">
-                        &ldquo;{rev.comment}&rdquo;
-                    </p>
+                    {ed ? (
+                        <EditableText as="p" path={`reviews.${idx}.comment`} value={rev.comment} multiline className="text-xs sm:text-sm text-slate-600 leading-relaxed min-h-[44px]" />
+                    ) : (
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed min-h-[44px]">
+                            &ldquo;{rev.comment}&rdquo;
+                        </p>
+                    )}
                 </div>
 
                 {/* Bottom Badge Row */}
@@ -192,10 +202,27 @@ export default function LandingReviews({ reviews, productName = "" }) {
         );
     };
 
+    if (list.length === 0 && !ed) return null;
+
+    // Editor: every review once, in a simple grid, plus "add review"
+    if (ed) {
+        return (
+            <section className="py-12 sm:py-16 bg-white border-b border-slate-100 font-hind">
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <h2 className="text-center text-2xl sm:text-3xl font-extrabold text-secound tracking-tight mb-8">রিভিউ</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-3">
+                        {list.map((rev, idx) => renderReviewCard(rev, idx, false))}
+                        <AddItemButton path="reviews" item={{ name: "নতুন কাস্টমার", rating: 5, comment: "রিভিউ লিখুন" }} label="রিভিউ যোগ করুন" className="min-h-[200px]" />
+                    </div>
+                </div>
+            </section>
+        );
+    }
+
     return (
         <section className="py-12 sm:py-16 bg-white border-b border-slate-100 font-hind">
             <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-                
+
                 {/* 1. Pill Badge & Section Header */}
                 <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
                     <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-primary-light text-primary text-xs font-bold mb-3 border border-primary/20 shadow-2xs">
@@ -215,7 +242,7 @@ export default function LandingReviews({ reviews, productName = "" }) {
                 {/* 2. Navy Dark Metric Banner */}
                 <div className="bg-[#102D50] text-white rounded-lg p-5 sm:p-7 shadow-lg mb-8 sm:mb-10">
                     <div className="flex flex-col md:flex-row items-center justify-between gap-6 md:gap-4">
-                        
+
                         {/* Left: Overall rating score & 5 stars */}
                         <div className="flex items-center gap-4 flex-wrap justify-center sm:justify-start">
                             <span className="text-4xl sm:text-5xl font-black text-white tracking-tight">

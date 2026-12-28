@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -32,6 +32,9 @@ import { toast } from "react-hot-toast";
 import { apiClient } from "@/lib/apiClient";
 import { useProducts } from "@/lib/dataFetch";
 import { useCloudinaryUpload } from "@/hooks/useCloudinaryUpload";
+import LandingVisualEditor from "@/components/LandingPage/LandingVisualEditor";
+import { CustomProductFields, EditWithPreviewButton } from "@/components/LandingPage/CustomProductFields";
+import { makeLandingEditHandlers, editorProduct, extraImages, productImageList } from "@/lib/landingEditor";
 
 export default function EditLandingPage() {
     const params = useParams();
@@ -68,6 +71,12 @@ export default function EditLandingPage() {
     // Form states
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [productSearch, setProductSearch] = useState("");
+    // a page for a product that is not on the website (it has its own hidden product)
+    const [customMode, setCustomMode] = useState(false);
+    const [customProduct, setCustomProduct] = useState({ name: "", price: "", regularPrice: "" });
+    // extra images shown after the product's own images
+    const [bannerImages, setBannerImages] = useState([]);
+    const [showEditor, setShowEditor] = useState(false);
     const [pageTitle, setPageTitle] = useState("");
     const [subTitle, setSubTitle] = useState("");
     const [badgeText, setBadgeText] = useState("১০০% প্রিমিয়াম ও খাঁটি কোয়ালিটি");
@@ -96,7 +105,10 @@ export default function EditLandingPage() {
     const [selectedRelatedProducts, setSelectedRelatedProducts] = useState([]);
     const [relatedProductSearch, setRelatedProductSearch] = useState("");
 
+    // related products are saved only after they are changed here (so an unloaded list never wipes them)
+    const [relatedTouched, setRelatedTouched] = useState(false);
     const toggleRelatedProduct = (prod) => {
+        setRelatedTouched(true);
         setSelectedRelatedProducts((prev) => {
             const exists = prev.some((p) => p.id === prod.id);
             if (exists) {
@@ -162,7 +174,20 @@ export default function EditLandingPage() {
             const res = await apiClient(`/api/landing-page/${pageId}`);
             if (res.success && res.data) {
                 const lp = res.data;
-                setSelectedProduct(lp.product || null);
+                if (lp.customProduct) {
+                    setCustomMode(true);
+                    setSelectedProduct(null);
+                    setCustomProduct({
+                        name: lp.product?.productName || "",
+                        price: lp.product?.price != null ? String(lp.product.price) : "",
+                        regularPrice: lp.product?.regularPrice != null ? String(lp.product.regularPrice) : "",
+                    });
+                    setBannerImages(productImageList({ images: lp.bannerImages }));
+                } else {
+                    setCustomMode(false);
+                    setSelectedProduct(lp.product || null);
+                    setBannerImages(extraImages(lp.bannerImages, lp.product));
+                }
                 setValue("slug", lp.slug || "", { shouldValidate: true });
                 setOriginalSlug(lp.slug || "");
                 setPageTitle(lp.pageTitle || "");
@@ -340,9 +365,20 @@ export default function EditLandingPage() {
         setSelectedProduct(product);
     };
 
+    const hasProduct = customMode ? customProduct.name.trim().length >= 2 : !!selectedProduct;
+
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!selectedProduct) {
+        if (customMode) {
+            if (customProduct.name.trim().length < 2) {
+                toast.error("Please type the product name");
+                return;
+            }
+            if (!(parseFloat(customProduct.price) > 0)) {
+                toast.error("Please type the product price");
+                return;
+            }
+        } else if (!selectedProduct) {
             toast.error("Please select a product");
             return;
         }
@@ -366,13 +402,20 @@ export default function EditLandingPage() {
         try {
             const cleanSlug = watchedSlug.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-').replace(/-+/g, '-');
             const payload = {
-                productId: selectedProduct.id,
+                productId: customMode ? undefined : selectedProduct.id,
+                customProduct: customMode
+                    ? {
+                        name: customProduct.name.trim(),
+                        price: parseFloat(customProduct.price),
+                        regularPrice: parseFloat(customProduct.regularPrice) || null,
+                    }
+                    : undefined,
                 slug: cleanSlug,
                 pageTitle: pageTitle.trim(),
                 subTitle: subTitle.trim(),
                 badgeText: badgeText.trim(),
                 videoUrl: videoUrl.trim(),
-                bannerImages: Array.isArray(selectedProduct.images) ? selectedProduct.images : [],
+                bannerImages,
                 whyChooseUsTitle: whyChooseUsTitle.trim(),
                 trustPoints,
                 features,
@@ -392,6 +435,7 @@ export default function EditLandingPage() {
                 orderBumpPrice: (enableOrderBump && orderBumpProduct && orderBumpPrice) ? parseFloat(orderBumpPrice) : null,
                 isPublished,
                 variantDiscounts,
+                ...(relatedTouched && { relatedProductIds: enableRelatedProducts ? selectedRelatedProducts.map((p) => p.id) : [] }),
             };
 
             const res = await apiClient(`/api/landing-page/${pageId}`, {
@@ -412,6 +456,64 @@ export default function EditLandingPage() {
             setSubmitting(false);
         }
     };
+
+    // what the "Edit with Preview" page shows: the landing page as the shop reads it
+    const editorDoc = useMemo(
+        () => ({
+            id: Number(pageId) || 0,
+            slug: watchedSlug,
+            pageTitle,
+            subTitle,
+            badgeText,
+            videoUrl,
+            bannerImages,
+            whyChooseUsTitle,
+            features,
+            trustPoints,
+            highlightsTitle,
+            highlights,
+            reviews,
+            insideDhakaDelivery: parseFloat(insideDhakaDelivery) || 0,
+            outsideDhakaDelivery: parseFloat(outsideDhakaDelivery) || 0,
+            offerPrice: offerPrice ? parseFloat(offerPrice) : null,
+            urgencyText,
+            fakeOrderCounter: parseInt(fakeOrderCounter) || 0,
+            template: selectedTemplate,
+            variantDiscounts: customMode ? {} : variantDiscounts,
+            customProduct: customMode,
+            product: editorProduct({ product: selectedProduct, custom: customMode ? customProduct : null }),
+            orderBumpProduct: enableOrderBump ? orderBumpProduct : null,
+            orderBumpTitle: enableOrderBump ? orderBumpTitle : null,
+            orderBumpSubtitle: enableOrderBump ? orderBumpSubtitle : null,
+            orderBumpDiscount: enableOrderBump ? parseFloat(orderBumpDiscount) || 0 : 0,
+            orderBumpPrice: enableOrderBump && orderBumpPrice ? parseFloat(orderBumpPrice) : null,
+            relatedProducts: enableRelatedProducts ? selectedRelatedProducts : [],
+        }),
+        [pageId, watchedSlug, pageTitle, subTitle, badgeText, videoUrl, bannerImages, whyChooseUsTitle, features,
+            trustPoints, highlightsTitle, highlights, reviews, insideDhakaDelivery, outsideDhakaDelivery,
+            offerPrice, urgencyText, fakeOrderCounter, selectedTemplate, variantDiscounts, customMode,
+            customProduct, selectedProduct, enableOrderBump, orderBumpProduct, orderBumpTitle,
+            orderBumpSubtitle, orderBumpDiscount, orderBumpPrice, enableRelatedProducts, selectedRelatedProducts],
+    );
+
+    const editHandlers = useMemo(
+        () =>
+            makeLandingEditHandlers({
+                pageTitle: setPageTitle,
+                subTitle: setSubTitle,
+                badgeText: setBadgeText,
+                videoUrl: setVideoUrl,
+                urgencyText: setUrgencyText,
+                bannerImages: setBannerImages,
+                whyChooseUsTitle: setWhyChooseUsTitle,
+                features: setFeatures,
+                trustPoints: setTrustPoints,
+                highlightsTitle: setHighlightsTitle,
+                highlights: setHighlights,
+                reviews: setReviews,
+            }),
+        [],
+    );
 
     const getProductImage = (product) => {
         if (!product) return null;
@@ -526,14 +628,16 @@ export default function EditLandingPage() {
                                     <p className="text-xs text-gray-500">Target product being promoted in this landing page</p>
                                 </div>
                             </div>
-                            {selectedProduct && (
+                            {hasProduct && (
                                 <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded border border-emerald-200 flex items-center gap-1.5">
-                                    <Check size={14} /> Product Linked
+                                    <Check size={14} /> {customMode ? "Custom Product (not on the website)" : "Product Linked"}
                                 </span>
                             )}
                         </div>
 
-                        {!selectedProduct ? (
+                        {customMode ? (
+                            <CustomProductFields value={customProduct} onChange={setCustomProduct} />
+                        ) : !selectedProduct ? (
                             <div className="space-y-3">
                                 <div className="relative">
                                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
@@ -608,6 +712,13 @@ export default function EditLandingPage() {
                             </div>
                         )}
                     </div>
+
+                    {hasProduct && (
+                        <EditWithPreviewButton
+                            onClick={() => setShowEditor(true)}
+                            hint={customMode ? "See the real landing page. Click the \"Image replacement here\" boxes to add your product photos." : undefined}
+                        />
+                    )}
 
                     {/* Step 2: URL Slug & Basic Bengali Headlines */}
                     <div className="bg-white p-6 rounded-xl shadow-xs border border-gray-200 space-y-4">
@@ -1118,7 +1229,7 @@ export default function EditLandingPage() {
                                 <input
                                     type="checkbox"
                                     checked={enableRelatedProducts}
-                                    onChange={(e) => setEnableRelatedProducts(e.target.checked)}
+                                    onChange={(e) => { setRelatedTouched(true); setEnableRelatedProducts(e.target.checked); }}
                                     className="rounded text-secound focus:ring-secound w-4 h-4 cursor-pointer"
                                 />
                                 <span>Enable Related Products</span>
@@ -1441,7 +1552,7 @@ export default function EditLandingPage() {
                     </Link>
                     <button
                         type="submit"
-                        disabled={submitting || !selectedProduct}
+                        disabled={submitting || !hasProduct}
                         className="px-4 py-2 rounded bg-secound hover:bg-secound-hover text-white font-medium text-sm transition shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                         {submitting ? (
@@ -1459,6 +1570,14 @@ export default function EditLandingPage() {
                 </div>
             </form>
         </div>
+        {showEditor && hasProduct && (
+            <LandingVisualEditor
+                doc={editorDoc}
+                onSet={editHandlers.set}
+                onList={editHandlers.list}
+                onClose={() => setShowEditor(false)}
+            />
+        )}
     </ProtectedRoute>
     );
 }

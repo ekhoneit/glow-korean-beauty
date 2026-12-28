@@ -1,5 +1,18 @@
 const prisma = require('../utils/db.js');
 
+// "Product not on website": name + price typed on the landing page; images are the landing page images
+const readCustomProduct = (raw) => {
+    if (!raw || typeof raw !== 'object') return null;
+    const name = String(raw.name || '').trim();
+    const price = Number(raw.price);
+    const regular = raw.regularPrice === '' || raw.regularPrice == null ? null : Number(raw.regularPrice);
+    if (name.length < 2) throw Object.assign(new Error('Enter the product name'), { status: 400 });
+    if (!(price > 0)) throw Object.assign(new Error('Enter the product price'), { status: 400 });
+    if (regular !== null && !(regular >= 0)) throw Object.assign(new Error('Regular price is not valid'), { status: 400 });
+    return { name, price, regularPrice: regular && regular > price ? regular : null };
+};
+const cleanImages = (list) => (Array.isArray(list) ? list.filter((u) => typeof u === 'string' && /^https?:\/\//.test(u.trim())).map((u) => u.trim()) : []);
+
 // GET all landing pages for admin
 exports.getAllLandingPages = async (req, res) => {
     try {
@@ -189,7 +202,11 @@ exports.createLandingPage = async (req, res) => {
             isPublished
         } = req.body;
 
-        if (!productId || !slug || !pageTitle) {
+        let custom = null;
+        if (!productId) {
+            try { custom = readCustomProduct(req.body.customProduct); } catch (e) { return res.status(e.status || 400).json({ success: false, message: e.message }); }
+        }
+        if ((!productId && !custom) || !slug || !pageTitle) {
             return res.status(400).json({
                 success: false,
                 message: 'Product, slug, and page title are required'
@@ -209,9 +226,35 @@ exports.createLandingPage = async (req, res) => {
             });
         }
 
-        const newLandingPage = await prisma.landingPage.create({
+        const newLandingPage = await prisma.$transaction(async (tx) => {
+          let pid = productId ? parseInt(productId) : null;
+          if (custom) {
+            // hidden product (unpublished): orders, stock and couriers work as for any product, but the shop never lists it
+            const stamp = Date.now().toString(36);
+            const made = await tx.product.create({
+                data: {
+                    productName: custom.name,
+                    slug: `lp-${cleanSlug}-${stamp}`.slice(0, 180),
+                    sku: `LP-${stamp.toUpperCase()}`,
+                    price: custom.price,
+                    regularPrice: custom.regularPrice,
+                    images: cleanImages(bannerImages),
+                    visibility: 'unpublish',
+                    productType: 'single',
+                    sellingType: 'retail',
+                    stockStatus: 'IN_STOCK',
+                    trackQuantity: false,
+                    quantity: 0,
+                    store: 'Online',
+                    warehouse: 'Online',
+                },
+            });
+            pid = made.id;
+          }
+          return tx.landingPage.create({
             data: {
-                productId: parseInt(productId),
+                productId: pid,
+                customProduct: Boolean(custom),
                 orderBumpProductId: orderBumpProductId ? parseInt(orderBumpProductId) : null,
                 orderBumpTitle: orderBumpTitle ? orderBumpTitle.trim() : null,
                 orderBumpSubtitle: orderBumpSubtitle ? orderBumpSubtitle.trim() : null,
@@ -244,6 +287,7 @@ exports.createLandingPage = async (req, res) => {
                 product: true,
                 orderBumpProduct: true
             }
+          });
         });
 
         res.status(201).json({
@@ -266,6 +310,7 @@ exports.updateLandingPage = async (req, res) => {
     try {
         const { id } = req.params;
         const {
+            productId,
             orderBumpProductId,
             orderBumpTitle,
             orderBumpSubtitle,
@@ -312,9 +357,27 @@ exports.updateLandingPage = async (req, res) => {
             }
         }
 
+        const current = await prisma.landingPage.findUnique({ where: { id: parseInt(id) }, select: { id: true, productId: true, customProduct: true } });
+        if (!current) return res.status(404).json({ success: false, message: 'Landing page not found' });
+        if (current.customProduct && req.body.customProduct) {
+            let custom;
+            try { custom = readCustomProduct(req.body.customProduct); } catch (e) { return res.status(e.status || 400).json({ success: false, message: e.message }); }
+            await prisma.product.update({
+                where: { id: current.productId },
+                data: {
+                    productName: custom.name,
+                    price: custom.price,
+                    regularPrice: custom.regularPrice,
+                    ...(bannerImages !== undefined && { images: cleanImages(bannerImages) }),
+                },
+            });
+        }
+
         const updated = await prisma.landingPage.update({
             where: { id: parseInt(id) },
             data: {
+                // a custom page keeps its own hidden product
+                ...(!current.customProduct && productId && parseInt(productId) !== current.productId && { product: { connect: { id: parseInt(productId) } } }),
                 ...(orderBumpProductId !== undefined && {
                     orderBumpProduct: orderBumpProductId
                         ? { connect: { id: parseInt(orderBumpProductId) } }
@@ -373,9 +436,13 @@ exports.deleteLandingPage = async (req, res) => {
     try {
         const { id } = req.params;
 
-        await prisma.landingPage.delete({
+        const removed = await prisma.landingPage.delete({
             where: { id: parseInt(id) }
         });
+        // its hidden product goes to the archive (kept, since past orders point to it)
+        if (removed.customProduct) {
+            await prisma.product.update({ where: { id: removed.productId }, data: { isArchived: true } }).catch(() => {});
+        }
 
         res.status(200).json({
             success: true,

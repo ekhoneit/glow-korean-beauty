@@ -241,6 +241,8 @@ const sendToTikTok = (payload) => {
  */
 export const pushToDataLayer = (payload, isEcommerce = false) => {
   if (typeof window === 'undefined') return;
+  // the admin's landing page editor is not a real visit: send nothing to GA / Meta / TikTok
+  if (window.location.pathname.startsWith('/landing-editor')) return;
 
   try {
     window.dataLayer = window.dataLayer || [];

@@ -2,33 +2,39 @@
 
 import { useState, useMemo, useEffect } from "react";
 import Image from "next/image";
-import { 
-    ShoppingBag, 
-    Star, 
-    Check, 
-    Flame, 
-    Sparkles, 
-    ArrowDown, 
-    CheckCircle2, 
-    Play, 
-    Video, 
-    Timer, 
-    Clock 
+import {
+    ShoppingBag,
+    Star,
+    Check,
+    Flame,
+    Sparkles,
+    ArrowDown,
+    CheckCircle2,
+    Play,
+    Video,
+    Timer,
+    Clock
 } from "lucide-react";
 import { getVariantColorInfo, getVariantDisplayLabel } from "@/lib/variantHelpers";
+import { EditableText, EditableImage, ImagePlaceholder, ItemControls, AddItemButton, useLandingEdit, EDITOR_PLACEHOLDER } from "./editor/LandingEdit";
+import { X, ImagePlus } from "lucide-react";
 
-export default function LandingHero({ 
-    landingPage, 
-    allImages = [], 
-    selectedImg, 
-    onSelectImage, 
-    selectedVariant, 
-    onSelectVariant, 
-    variants = [], 
+export default function LandingHero({
+    landingPage,
+    allImages = [],
+    selectedImg,
+    onSelectImage,
+    selectedVariant,
+    onSelectVariant,
+    variants = [],
     variantDiscounts = {},
-    onOrderClick 
+    onOrderClick
 }) {
     const product = landingPage?.product || {};
+    const ed = useLandingEdit();
+    // landing page's own images (the editor can replace / remove these; product photos come from the product)
+    const bannerImages = Array.isArray(landingPage?.bannerImages) ? landingPage.bannerImages : [];
+    const bannerIndex = (img) => bannerImages.indexOf(img);
 
     // Per-variant discount amount (৳) set by admin; falls back to 0
     const variantDiscountAmt = selectedVariant
@@ -56,10 +62,10 @@ export default function LandingHero({
             : baseSellingPrice
     );
     const displayRegularPrice = baseRegularPrice > activePrice ? baseRegularPrice : null;
-    
+
     const hasDiscount = displayRegularPrice && displayRegularPrice > activePrice;
-    const discountPercent = hasDiscount 
-        ? Math.round(((displayRegularPrice - activePrice) / displayRegularPrice) * 100) 
+    const discountPercent = hasDiscount
+        ? Math.round(((displayRegularPrice - activePrice) / displayRegularPrice) * 100)
         : 0;
 
     // Helper to format attribute label
@@ -131,7 +137,7 @@ export default function LandingHero({
 
     // Video existence check
     const hasVideo = Boolean(landingPage.videoUrl && (landingPage.videoUrl.includes("youtube") || landingPage.videoUrl.includes("youtu.be")));
-    
+
     // Media display mode: 'video' | 'image' (if video exists, starts as 'video' by default)
     const [activeMediaType, setActiveMediaType] = useState(() => (hasVideo ? "video" : "image"));
 
@@ -179,6 +185,14 @@ export default function LandingHero({
                                     />
                                 </div>
                             ) : (
+                                ed && (!selectedImg || selectedImg === EDITOR_PLACEHOLDER) ? (
+                                    <ImagePlaceholder path="bannerImages.+" />
+                                ) : (
+                                <EditableImage
+                                    path={bannerIndex(selectedImg) >= 0 ? `bannerImages.${bannerIndex(selectedImg)}` : "bannerImages.+"}
+                                    label={bannerIndex(selectedImg) >= 0 ? "ছবি পরিবর্তন" : "নতুন ছবি যোগ"}
+                                    className="w-full h-full"
+                                >
                                 <div className="w-full h-full flex items-center justify-center overflow-hidden">
                                     <Image
                                         src={selectedImg || "/placeholder.png"}
@@ -191,13 +205,15 @@ export default function LandingHero({
                                         unoptimized={typeof selectedImg === 'string' && selectedImg.startsWith("http")}
                                     />
                                 </div>
+                                </EditableImage>
+                                )
                             )}
                         </div>
 
                         {/* Thumbnails Row: Video Button First (if video exists), followed by product images */}
                         {(hasVideo || allImages.length > 0) && (
                             <div className="flex items-center gap-2.5 overflow-x-auto py-1 scrollbar-thin px-1">
-                                
+
                                 {/* 1. Video Player Option Button (Shown First if video given) */}
                                 {hasVideo && (
                                     <button
@@ -225,9 +241,21 @@ export default function LandingHero({
                                 )}
 
                                 {/* 2. All Product Images */}
-                                {allImages.map((img, i) => {
+                                {allImages.filter((img) => !(ed && img === EDITOR_PLACEHOLDER)).map((img, i) => {
                                     const isSelected = activeMediaType === "image" && selectedImg === img;
+                                    const bi = bannerIndex(img);
                                     return (
+                                        <div key={i} className="relative shrink-0">
+                                        {ed && bi >= 0 && (
+                                            <button
+                                                type="button"
+                                                title="Remove this image"
+                                                onClick={() => ed.list("bannerImages", "remove", bi)}
+                                                className="absolute -top-1.5 -right-1.5 z-10 w-5 h-5 rounded-full bg-red-500 text-white flex items-center justify-center shadow cursor-pointer"
+                                            >
+                                                <X size={11} />
+                                            </button>
+                                        )}
                                         <button
                                             key={i}
                                             type="button"
@@ -236,18 +264,18 @@ export default function LandingHero({
                                                 onSelectImage(img);
                                             }}
                                             className={`w-14 h-14 sm:w-16 sm:h-16 rounded-lg border-2 overflow-hidden bg-white p-1 transition-all cursor-pointer shrink-0 relative ${
-                                                isSelected 
-                                                    ? "border-primary ring-2 ring-primary/30 shadow-xs scale-105" 
+                                                isSelected
+                                                    ? "border-primary ring-2 ring-primary/30 shadow-xs scale-105"
                                                     : "border-slate-200 hover:border-slate-400 opacity-80 hover:opacity-100"
                                             }`}
                                         >
                                             <div className="relative w-full h-full rounded-lg overflow-hidden">
-                                                <Image 
-                                                    src={img} 
-                                                    alt={`Thumbnail ${i + 1}`} 
-                                                    fill 
-                                                    className="object-contain rounded-lg" 
-                                                    unoptimized={typeof img === 'string' && img.startsWith("http")} 
+                                                <Image
+                                                    src={img}
+                                                    alt={`Thumbnail ${i + 1}`}
+                                                    fill
+                                                    className="object-contain rounded-lg"
+                                                    unoptimized={typeof img === 'string' && img.startsWith("http")}
                                                 />
                                             </div>
                                             {isSelected && (
@@ -256,8 +284,27 @@ export default function LandingHero({
                                                 </div>
                                             )}
                                         </button>
+                                        </div>
                                     );
                                 })}
+                                {ed && (
+                                    <button
+                                        type="button"
+                                        title="Add image"
+                                        onClick={() => ed.pickImage("bannerImages.+")}
+                                        className="w-14 h-14 sm:w-16 sm:h-16 rounded-lg border-2 border-dashed border-primary/60 text-primary flex flex-col items-center justify-center shrink-0 hover:bg-rose-50 cursor-pointer"
+                                    >
+                                        <ImagePlus size={18} />
+                                        <span className="text-[9px] font-bold mt-0.5">ছবি যোগ</span>
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                        {ed && (
+                            <div className="text-xs text-slate-600 flex items-center gap-2 flex-wrap">
+                                <Video size={14} className="text-primary" />
+                                <span className="font-bold">YouTube ভিডিও লিংক:</span>
+                                <EditableText path="videoUrl" value={landingPage.videoUrl || ""} placeholder="লিংক পেস্ট করুন (না দিলে ভিডিও দেখাবে না)" className="px-1 break-all" />
                             </div>
                         )}
                     </div>
@@ -277,15 +324,11 @@ export default function LandingHero({
                         </div>
 
                         {/* Main Product Title */}
-                        <h1 className="text-xl sm:text-3xl font-extrabold text-secound tracking-tight leading-snug sm:leading-snug">
-                            {landingPage.pageTitle}
-                        </h1>
+                        <EditableText as="h1" path="pageTitle" value={landingPage.pageTitle} placeholder="হেডলাইন লিখুন" className="text-xl sm:text-3xl font-extrabold text-secound tracking-tight leading-snug sm:leading-snug" />
 
                         {/* Subtitle / Description */}
-                        {landingPage.subTitle && (
-                            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                                {landingPage.subTitle}
-                            </p>
+                        {(landingPage.subTitle || ed) && (
+                            <EditableText as="p" path="subTitle" value={landingPage.subTitle} multiline placeholder="সাব-টাইটেল / ছোট বর্ণনা লিখুন" className="text-xs sm:text-sm text-slate-600 leading-relaxed" />
                         )}
 
                         {/* Offer Price Box with Rose Border and Savings Badge */}
@@ -323,9 +366,7 @@ export default function LandingHero({
                                         <Timer size={16} className="animate-spin text-primary" style={{ animationDuration: '6s' }} />
                                     </div>
                                     <div>
-                                        <h4 className="text-xs font-bold text-slate-900 leading-tight">
-                                            {landingPage.urgencyText || "অফারটি সীমিত সময়ের জন্য! এখনই অর্ডার করুন"}
-                                        </h4>
+                                        <EditableText as="h4" path="urgencyText" value={ed ? landingPage.urgencyText : landingPage.urgencyText || "অফারটি সীমিত সময়ের জন্য! এখনই অর্ডার করুন"} className="text-xs font-bold text-slate-900 leading-tight" />
                                         <p className="text-[10px] text-slate-500 mt-0.5">
                                             বিশেষ ডিসকাউন্ট শেষ হতে বাকি:
                                         </p>
@@ -466,13 +507,27 @@ export default function LandingHero({
                                 { title: "হাতে পেয়ে চেক করে পেমেন্ট", desc: "ডেলিভারি ম্যানের সামনে অনবক্স ও চেক করার সুবিধা" },
                                 { title: "সারা বাংলাদেশে দ্রুত ক্যাশ অন ডেলিভারি", desc: "কোন অগ্রিম টাকা ছাড়াই নিশ্চিন্তে ঘরে বসে অর্ডার করুন" }
                             ];
-                            const trustList = Array.isArray(landingPage?.trustPoints) && landingPage.trustPoints.length > 0
+                            const trustList = ed
+                                ? (Array.isArray(landingPage?.trustPoints) ? landingPage.trustPoints : [])
+                                : Array.isArray(landingPage?.trustPoints) && landingPage.trustPoints.length > 0
                                 ? landingPage.trustPoints
                                 : defaultTrustPoints;
 
                             return (
                                 <div className="space-y-2 text-xs sm:text-sm text-slate-700">
-                                    {trustList.map((pt, idx) => (
+                                    {trustList.map((pt, idx) => ed ? (
+                                        <div key={idx} className="relative flex items-center gap-2.5 pr-24">
+                                            <ItemControls path="trustPoints" index={idx} count={trustList.length} className="!top-0" />
+                                            <div className="w-5 h-5 rounded-full bg-rose-100 text-primary flex items-center justify-center shrink-0">
+                                                <Check size={13} className="stroke-[2.5]" />
+                                            </div>
+                                            <span>
+                                                <EditableText as="strong" path={`trustPoints.${idx}.title`} value={pt.title} placeholder="শিরোনাম" className="text-slate-800" />
+                                                <span>: </span>
+                                                <EditableText path={`trustPoints.${idx}.desc`} value={pt.desc} placeholder="বিবরণ" />
+                                            </span>
+                                        </div>
+                                    ) : (
                                         <div key={idx} className="flex items-center gap-2.5">
                                             <div className="w-5 h-5 rounded-full bg-rose-100 text-primary flex items-center justify-center shrink-0">
                                                 <Check size={13} className="stroke-[2.5]" />
@@ -483,6 +538,7 @@ export default function LandingHero({
                                             </span>
                                         </div>
                                     ))}
+                                    <AddItemButton path="trustPoints" item={{ title: "নতুন পয়েন্ট", desc: "বিবরণ" }} label="পয়েন্ট যোগ করুন" className="!py-1.5 !text-xs" />
                                 </div>
                             );
                         })()}
