@@ -382,6 +382,8 @@ export function useFollowUps() {
       dueSoonCount: 0,
     },
     bucketCounts: data?.bucketCounts || EMPTY_OBJECT,
+    // days after delivery before an order shows in the Follow Up tab
+    cycleDays: data?.cycleDays ?? 30,
     isLoading: isLoading && !data,
     error,
     mutate,

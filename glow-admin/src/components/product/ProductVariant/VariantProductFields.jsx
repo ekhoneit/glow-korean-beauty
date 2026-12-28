@@ -4,6 +4,12 @@ import CloudinaryImageInput from "@/components/ui/CloudinaryImageInput";
 import { Trash2, Plus, X, Pipette } from "lucide-react";
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { toast } from "react-hot-toast";
+import { createPortal } from "react-dom";
+import { mutate } from "swr";
+import VariantAttributesAddModal from "@/components/modal/VariantModal/VariantAttributesAddModal";
+import { usePermission } from "@/context/PermissionProvider";
+
+const CREATE_ATTRIBUTE = "__create_attribute__";
 
 /**
  * Enhanced VariantProductFields Component with Combination-Based Model
@@ -19,6 +25,10 @@ const VariantProductFields = ({ variants, setVariants, variantData, register, er
     const [currentAttribute, setCurrentAttribute] = useState("");
     const [attributeValues, setAttributeValues] = useState({});
     const [generatedVariants, setGeneratedVariants] = useState([]);
+    // "+ Create attribute" popup; the attribute made there is added to the builder with all its values ticked
+    const [creatingAttr, setCreatingAttr] = useState(false);
+    const [justCreated, setJustCreated] = useState(null);
+    const { hasPermission } = usePermission();
 
     // ─────────────────────────────────────────────────────────────
     // Helper functions for color detection and display
@@ -64,6 +74,18 @@ const VariantProductFields = ({ variants, setVariants, variantData, register, er
         const attr = variantData.find(v => v.variant === attribute);
         return attr?.values || attr?.options || [];
     }, [variantData]);
+
+    // A just-created attribute joins the builder (all its values ticked) once the list has it
+    useEffect(() => {
+        if (!justCreated || !attributeTypes.includes(justCreated.variant)) return;
+        const name = justCreated.variant;
+        if (!selectedAttributes.includes(name)) {
+            setSelectedAttributes(prev => [...prev, name]);
+            setAttributeValues(prev => ({ ...prev, [name]: [...(justCreated.values || [])] }));
+        }
+        setCurrentAttribute("");
+        setJustCreated(null);
+    }, [justCreated, attributeTypes, selectedAttributes]);
 
     // ─────────────────────────────────────────────────────────────
     // Check if an attribute is a color attribute
@@ -343,7 +365,10 @@ const VariantProductFields = ({ variants, setVariants, variantData, register, er
                         </label>
                         <select
                             value={currentAttribute}
-                            onChange={(e) => setCurrentAttribute(e.target.value)}
+                            onChange={(e) => {
+                                if (e.target.value === CREATE_ATTRIBUTE) { setCreatingAttr(true); return; }
+                                setCurrentAttribute(e.target.value);
+                            }}
                             className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition"
                         >
                             <option value="">Choose Attribute</option>
@@ -352,7 +377,20 @@ const VariantProductFields = ({ variants, setVariants, variantData, register, er
                                     {attr} {isColorAttribute(attr) && '🎨'}
                                 </option>
                             ))}
+                            {hasPermission('variant_attribute.create') && <option value={CREATE_ATTRIBUTE}>+ Create attribute</option>}
                         </select>
+                        {creatingAttr && typeof document !== "undefined" && createPortal(
+                            <VariantAttributesAddModal
+                                isOpen
+                                onClose={() => setCreatingAttr(false)}
+                                onSuccess={async (created) => {
+                                    setCreatingAttr(false);
+                                    await mutate(`${process.env.NEXT_PUBLIC_API_URL}/api/variant-attributes`);
+                                    if (created?.variant) setJustCreated(created);
+                                }}
+                            />,
+                            document.body
+                        )}
                     </div>
                     <button
                         type="button"

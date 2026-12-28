@@ -8,7 +8,8 @@ import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useFollowUps } from "@/hooks/useFollowUps";
 import { usePermission } from "@/context/PermissionProvider";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
-import { FOLLOW_UP_BUCKETS } from "@/lib/followUp";
+import { FOLLOW_UP_BUCKETS, followUpTabLabel } from "@/lib/followUp";
+import FollowUpCycleModal from "@/components/followUp/FollowUpCycleModal";
 import { AdvancePaymentFields, AdvanceBadge } from "@/components/shared/AdvancePayment";
 import { advanceSummary, emptyAdvance, round2 } from "@/lib/advance";
 import Link from "next/link";
@@ -36,7 +37,7 @@ import {
 import { confirmAction } from "@/lib/confirm";
 import OrderCustomerCard from "@/components/modal/OrderModal/OrderCustomerCard";
 
-const BUCKETS = FOLLOW_UP_BUCKETS;
+// REPEAT_REFILL's tab name carries the cycle days (see BUCKETS inside the page)
 
 const EXCEL_BUCKET_COLORS = {
   FAILED_ORDER: { fill: "FFFFEDD5", font: "FF9A3412", label: "Failed Order" },
@@ -44,7 +45,7 @@ const EXCEL_BUCKET_COLORS = {
   CONFIRMED: { fill: "FFD1FAE5", font: "FF065F46", label: "Confirmed" },
   CANCELLED: { fill: "FFFEE2E2", font: "FF991B1B", label: "Cancelled" },
   FAKE: { fill: "FFE5E7EB", font: "FF374151", label: "Fake" },
-  REPEAT_REFILL: { fill: "FFE0E7FF", font: "FF3730A3", label: "Repeat Purchase (30d+)" },
+  REPEAT_REFILL: { fill: "FFE0E7FF", font: "FF3730A3", label: "Follow Up (Repeat)" },
   VIP_HIGH_VALUE: { fill: "FFF3E8FF", font: "FF6B21A8", label: "VIP / High-Value" },
 };
 
@@ -107,6 +108,7 @@ function FollowUpContent() {
     allTasks,
     kpis,
     bucketCounts,
+    cycleDays,
     isLoading: loading,
     claimTask,
     logCall,
@@ -118,6 +120,12 @@ function FollowUpContent() {
   } = useFollowUps();
 
   const [syncing, setSyncing] = useState(false);
+  const [cycleOpen, setCycleOpen] = useState(false);
+  const canSetCycle = hasPermission("follow_up.manage");
+  const BUCKETS = useMemo(
+    () => FOLLOW_UP_BUCKETS.map((b) => (b.id === "REPEAT_REFILL" ? { ...b, label: followUpTabLabel(cycleDays) } : b)),
+    [cycleDays]
+  );
   const [exportingExcel, setExportingExcel] = useState(false);
 
   // Filters (tab persisted in URL ?tab=... so browser reload keeps the active tab)
@@ -590,6 +598,16 @@ function FollowUpContent() {
               <BarChart3 className="w-3.5 h-3.5 text-primary" />
               <span>Agent Performance</span>
             </Link>
+          )}
+          {canSetCycle && (
+            <button
+              onClick={() => setCycleOpen(true)}
+              title="How many days after delivery an order comes to the Follow Up tab"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold shadow-2xs cursor-pointer transition"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-primary" />
+              <span>Follow Up Cycle: {cycleDays} days</span>
+            </button>
           )}
           {canExport && (
             <button
@@ -1356,6 +1374,13 @@ function FollowUpContent() {
         onClose={() => setFraudTask(null)}
         onResult={setFraudSummary}
       />
+      {cycleOpen && (
+        <FollowUpCycleModal
+          days={cycleDays}
+          onClose={() => setCycleOpen(false)}
+          onSaved={() => { setCycleOpen(false); mutateFollowUps(); }}
+        />
+      )}
     </div>
   );
 }

@@ -1425,6 +1425,8 @@ model StoreSetting {
 
   // Agent Performance: which admin users (authId) count as agents; empty = everyone with follow-up access
   performanceAgents           Json?
+  // Follow Up tab: a Delivered order shows there this many days after delivery (set by the client)
+  followUpCycleDays           Int       @default(30)
 
   // Google Tag Manager (GTM)
   gtmId                       String?  @default("")

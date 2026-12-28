@@ -29,6 +29,7 @@ import { useStockLocations, locationOptions } from "@/lib/stockLocations";
 import QuickCreateModal, { CREATE_OPTION, CREATE_LABELS } from "@/components/product/QuickCreateModal";
 import { usePermission } from "@/context/PermissionProvider";
 import { toSlug } from "@/lib/slug";
+import ProductImagesManager, { MAX_PRODUCT_IMAGES } from "@/components/product/ProductImagesManager";
 
 
 const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
@@ -161,7 +162,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
             });
 
             if (Array.isArray(product.images)) {
-                setImages(product.images.slice(0, 5));
+                setImages(product.images.filter(Boolean).slice(0, MAX_PRODUCT_IMAGES));
             } else {
                 setImages([]);
             }
@@ -355,7 +356,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                 }
                 newImages[index] = url;
             }
-            return newImages.slice(0, 5);
+            return newImages.slice(0, MAX_PRODUCT_IMAGES);
         });
         clearErrors('images');
     }, [clearErrors]);
@@ -1098,71 +1099,9 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                         </div>
                     </div>
 
-                    {/* Images - Only for single products */}
-                    {productType === 'single' && (
-                        <div className="bg-white p-6 rounded shadow border border-gray-200">
-                            <div className="flex items-center justify-between pb-4 border-b border-gray-200">
-                                <h3 className="text-lg font-medium flex items-center gap-2">
-                                    <span className="text-yellow-500"><Images /></span>
-                                    Images
-                                </h3>
-                                <button type="button" className="text-gray-500 hover:text-gray-700">
-                                    <IoIosArrowDown />
-                                </button>
-                            </div>
-
-                            <div className="mt-4">
-                                <label className="block text-sm font-medium text-gray-700 mb-3">
-                                    Product Images <span className="text-red-500">*</span>
-                                </label>
-
-                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
-                                    {[0, 1, 2, 3, 4].map((index) => (
-                                        <div key={index} className="border border-gray-300 rounded p-3 text-center">
-                                            <div className="flex flex-col items-center justify-center h-32">
-                                                {images[index] ? (
-                                                    <div className="relative w-full h-full">
-                                                        <img src={images[index]} alt={`Product ${index + 1}`} className="w-full h-full object-cover rounded" />
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleImageRemove(index)}
-                                                            className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs hover:bg-red-600"
-                                                        >
-                                                            ×
-                                                        </button>
-                                                    </div>
-                                                ) : (
-                                                    <>
-                                                        <Images size={32} className="text-gray-400 mb-2" />
-                                                        <p className="text-sm text-gray-600 mb-1">{index === 0 ? 'Main Image' : `Image ${index + 1}`}</p>
-                                                        <CloudinaryImageInput
-                                                            label="Upload"
-                                                            onUpload={(url) => handleImageUpload(url, index)}
-                                                            required={index === 0}
-                                                        />
-                                                    </>
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                {errors.images && <p className="mt-2 text-sm text-red-500">{errors.images.message}</p>}
-
-                                <div className="mt-4 p-3 bg-purple-50 rounded border border-purple-200">
-                                    <p className="text-sm font-semibold text-purple-800 mb-2">
-                                        Image Upload Guidelines
-                                    </p>
-
-                                    <ul className="text-xs text-purple-700 space-y-1">
-                                        <li>• Main image is required and will be used as the product thumbnail.</li>
-                                        <li>• <strong>Recommended:</strong> Use <strong>WebP</strong> images for better performance and faster page loading.</li>
-                                        <li>• Supported formats: JPG, PNG, WebP ( Recommended : file size: 2MB per image).</li>
-                                        <li>• You can upload up to 5 images in total.</li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
+                    {/* Images: single products need a main image; variant products may add gallery images */}
+                    {(productType === 'single' || productType === 'variable') && (
+                        <ProductImagesManager images={images} setImages={setImages} forVariant={productType === 'variable'} error={errors.images?.message} />
                     )}
 
                     {/* Delivery Charge */}

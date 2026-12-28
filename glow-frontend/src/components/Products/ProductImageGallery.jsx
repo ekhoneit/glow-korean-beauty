@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import { loaderFor } from "@/lib/imageLoader";
-import { FaSearchPlus } from "react-icons/fa";
+import { FaSearchPlus, FaChevronUp, FaChevronDown } from "react-icons/fa";
 import MobileImageLightbox from "@/components/Modal/MobileImageLightbox";
 
 export default function ProductImageGallery({ images = [], productName = "" }) {
@@ -16,6 +16,32 @@ export default function ProductImageGallery({ images = [], productName = "" }) {
   useEffect(() => {
     setSelectedImage(0);
   }, [images]);
+
+  // Thumbnail column (desktop): scrolls when the images are taller than the main image; the up / down buttons show only then
+  const stripRef = useRef(null);
+  const [canUp, setCanUp] = useState(false);
+  const [canDown, setCanDown] = useState(false);
+  const checkStrip = useCallback(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    setCanUp(el.scrollTop > 2);
+    setCanDown(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+  }, []);
+  useEffect(() => {
+    checkStrip();
+    window.addEventListener("resize", checkStrip);
+    return () => window.removeEventListener("resize", checkStrip);
+  }, [checkStrip, validImages.length]);
+  const scrollStrip = (dir) => {
+    const el = stripRef.current;
+    if (!el) return;
+    el.scrollBy({ top: dir * el.clientHeight * 0.7, left: dir * el.clientWidth * 0.7, behavior: "smooth" });
+  };
+  // keep the chosen thumbnail in view
+  useEffect(() => {
+    const el = stripRef.current?.children?.[selectedImage];
+    el?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }, [selectedImage]);
 
   const handleMouseMove = (e) => {
     const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
@@ -34,10 +60,16 @@ export default function ProductImageGallery({ images = [], productName = "" }) {
   const currentImage = validImages[selectedImage] || validImages[0];
 
   return (
-    <div className="flex flex-col-reverse md:flex-row gap-3 md:gap-4 items-start w-full">
-      {/* Thumbnail Images on Left */}
+    <div className="flex flex-col-reverse md:flex-row gap-3 md:gap-4 items-start md:items-stretch w-full">
+      {/* Thumbnail Images on Left: as tall as the main image, scrolls with the buttons below when there are more */}
       {validImages.length >= 1 && (
-        <div className="flex md:flex-col gap-2.5 md:gap-3 overflow-x-auto md:overflow-y-auto md:max-h-[550px] hide-scrollbar shrink-0 w-full md:w-auto">
+        <div className="relative shrink-0 w-full md:w-[86px]">
+          <div className="md:absolute md:inset-0 flex md:flex-col">
+        <div
+          ref={stripRef}
+          onScroll={checkStrip}
+          className="flex md:flex-col gap-2.5 md:gap-3 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto md:flex-1 md:min-h-0 md:p-[3px] hide-scrollbar w-full"
+        >
           {validImages.map((image, index) => (
             <button
               key={index}
@@ -59,6 +91,30 @@ export default function ProductImageGallery({ images = [], productName = "" }) {
               />
             </button>
           ))}
+        </div>
+        {(canUp || canDown) && (
+          <div className="hidden md:flex items-center justify-center gap-1.5 pt-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => scrollStrip(-1)}
+              disabled={!canUp}
+              aria-label="Previous images"
+              className="w-8 h-8 rounded-full border border-gray-200 bg-white flex items-center justify-center text-gray-700 shadow-sm hover:border-[#D48B80] hover:text-[#D48B80] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+            >
+              <FaChevronUp className="text-xs" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollStrip(1)}
+              disabled={!canDown}
+              aria-label="More images"
+              className="w-8 h-8 rounded-full border border-gray-200 bg-white flex items-center justify-center text-gray-700 shadow-sm hover:border-[#D48B80] hover:text-[#D48B80] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+            >
+              <FaChevronDown className="text-xs" />
+            </button>
+          </div>
+        )}
+          </div>
         </div>
       )}
 

@@ -282,6 +282,7 @@ exports.getFollowUps = async (req, res) => {
         dueSoonCount,
       },
       bucketCounts,
+      cycleDays: await getCycleDays(),
     });
   } catch (error) {
     console.error("getFollowUps error:", error);
@@ -289,12 +290,26 @@ exports.getFollowUps = async (req, res) => {
   }
 };
 
+// Follow Up cycle: days after delivery before a Delivered order shows in the Follow Up tab (client sets it)
+const CYCLE_MIN = 1, CYCLE_MAX = 365;
+const getCycleDays = async () => {
+    const row = await prisma.storeSetting.findUnique({ where: { id: 1 }, select: { followUpCycleDays: true } });
+    const n = Number(row?.followUpCycleDays);
+    return Number.isInteger(n) && n >= CYCLE_MIN && n <= CYCLE_MAX ? n : 30;
+};
+// When the order counts as delivered (courier delivery time, else the order's last change)
+const deliveredAt = (ord) => new Date(
+    (ord.shipment?.status === "Delivered" && ord.shipment.updatedAt) || ord.updatedAt || ord.orderDate || ord.createdAt
+);
+
 // POST /api/follow-ups/sync — Auto-Sync Rules from Orders Table
 const performFollowUpSync = async () => {
     let createdCount = 0;
     let movedCount = 0;
     const now = new Date();
-    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const cycleDays = await getCycleDays();
+    // name kept from the old fixed 30 days: it is now "cycleDays ago"
+    const thirtyDaysAgo = new Date(now.getTime() - cycleDays * 24 * 60 * 60 * 1000);
     const orderInclude = {
       customer: true,
       shippingAddress: true,
@@ -365,13 +380,7 @@ const performFollowUpSync = async () => {
           data: { status: "Archived" },
         });
         continue;
-      } else if (
-        ord.status === "Delivered" &&
-        new Date(
-          (ord.shipment?.status === "Delivered" && ord.shipment.updatedAt) ||
-          ord.updatedAt || ord.orderDate || ord.createdAt
-        ) <= thirtyDaysAgo
-      ) {
+      } else if (ord.status === "Delivered" && deliveredAt(ord) <= thirtyDaysAgo) {
         bucket = "REPEAT_REFILL";
         followUpType = "Repeat Sales";
       } else if (Number(ord.grandTotal || 0) >= 20000) {
@@ -1438,3 +1447,54 @@ const updateFollowUpCustomer = async (req, res) => {
   }
 };
 module.exports.updateFollowUpCustomer = updateFollowUpCustomer;
+
+
+// GET /api/follow-up/cycle -> { days }
+module.exports.getFollowUpCycle = async (req, res) => {
+  try {
+    return res.json({ success: true, days: await getCycleDays() });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// PUT /api/follow-up/cycle { days }
+// Saves the cycle, takes back untouched Follow Up tasks that are no longer old enough
+// (when the cycle grows), then syncs so orders that are now old enough come in (when it shrinks).
+module.exports.saveFollowUpCycle = async (req, res) => {
+  try {
+    const days = Number(req.body?.days);
+    if (!Number.isInteger(days) || days < CYCLE_MIN || days > CYCLE_MAX) {
+      return res.status(400).json({ success: false, message: `Days must be a whole number from ${CYCLE_MIN} to ${CYCLE_MAX}` });
+    }
+    await prisma.storeSetting.upsert({ where: { id: 1 }, update: { followUpCycleDays: days }, create: { id: 1, followUpCycleDays: days } });
+
+    const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const waiting = await prisma.followUpTask.findMany({
+      where: { bucket: "REPEAT_REFILL", status: "Pending", attemptCount: 0, orderId: { not: null } },
+      select: { id: true, orderId: true },
+    });
+    let movedBack = 0;
+    if (waiting.length) {
+      const orders = await prisma.onlineOrder.findMany({
+        where: { id: { in: waiting.map((t) => t.orderId) } },
+        select: { id: true, grandTotal: true, updatedAt: true, orderDate: true, createdAt: true, shipment: { select: { status: true, updatedAt: true } } },
+      });
+      const tooNew = new Map(orders.filter((o) => deliveredAt(o) > cutoff).map((o) => [o.id, o]));
+      for (const t of waiting) {
+        const o = tooNew.get(t.orderId);
+        if (!o) continue;
+        // back to where a delivered order sits before its follow-up is due
+        await prisma.followUpTask.update({
+          where: { id: t.id },
+          data: { bucket: "CONFIRMED", followUpType: "Confirmed Order", status: "Converted", recoveredRevenue: Number(o.grandTotal || 0) },
+        });
+        movedBack++;
+      }
+    }
+    const sync = await performFollowUpSync();
+    return res.json({ success: true, days, movedBack, added: sync?.createdCount ?? 0, moved: sync?.movedCount ?? 0 });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};

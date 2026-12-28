@@ -20,6 +20,8 @@ const {
 const { requirePanelPermission } = require("../middlewares/permissionMiddleware");
 
 router.get("/", authMiddleware, getFollowUps);
+router.get("/cycle", authMiddleware, require("../controllers/followUpController").getFollowUpCycle);
+router.put("/cycle", authMiddleware, requirePanelPermission("follow_up.manage"), require("../controllers/followUpController").saveFollowUpCycle);
 router.get("/performance", authMiddleware, getAgentPerformance);
 router.get("/performance/agents", authMiddleware, getPerformanceAgents);
 router.put("/performance/agents", authMiddleware, savePerformanceAgents);

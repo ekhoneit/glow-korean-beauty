@@ -205,7 +205,8 @@ const VariantAttributesAddModal = ({ isOpen, onClose, onSuccess }) => {
             toast.success("Variant attribute created successfully!");
             reset();
             setValues([""]);
-            onSuccess();
+            // the product form uses this to pick the new attribute at once
+            onSuccess(formattedData);
         } catch (error) {
             console.error("Error creating variant attribute:", error);
             toast.error(error.message || "Failed to create variant attribute");

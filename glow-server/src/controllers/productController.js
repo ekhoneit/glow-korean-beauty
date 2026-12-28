@@ -205,6 +205,8 @@ const createProduct = async (req, res) => {
             });
 
             if (productType === "variant" && variants && variants.length > 0) {
+                // the variant marked "Default" in the form opens first on the product page (else the first one)
+                const defaultIndex = Math.max(0, variants.findIndex((v) => v.isDefault === true || v.isDefault === "true"));
                 const variantData = variants.map((variant, index) => ({
                     productId: product.id,
                     sku: variant.sku,
@@ -214,7 +216,7 @@ const createProduct = async (req, res) => {
                     quantity: parseInt(variant.quantity) || 0,
                     attributes: variant.attributes,
                     image: variant.image || null,
-                    isDefault: index === 0,
+                    isDefault: index === defaultIndex,
                 }));
 
                 await tx.productVariant.createMany({
