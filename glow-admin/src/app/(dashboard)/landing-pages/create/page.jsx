@@ -316,6 +316,8 @@ export default function CreateLandingPage() {
   };
 
   const hasProduct = customMode ? customProduct.name.trim().length >= 2 : !!selectedProduct;
+  // the editor opens as soon as a product is picked or "not on the website" is on (name can be typed later)
+  const canPreview = customMode || !!selectedProduct;
 
   // Features handlers
   const addFeature = () => {
@@ -795,7 +797,7 @@ export default function CreateLandingPage() {
             )}
           </div>
 
-          {hasProduct && (
+          {canPreview && (
             <EditWithPreviewButton
               onClick={() => setShowEditor(true)}
               hint={customMode ? "See the real landing page. Click the \"Image replacement here\" boxes to add your product photos." : undefined}
@@ -1766,7 +1768,7 @@ export default function CreateLandingPage() {
           </div>
         </form>
       </div>
-      {showEditor && hasProduct && (
+      {showEditor && canPreview && (
         <LandingVisualEditor
           doc={editorDoc}
           onSet={editHandlers.set}
