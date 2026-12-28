@@ -47,10 +47,6 @@ const CategoryAddModal = ({ isOpen, onClose, onSuccess }) => {
     };
 
     const onSubmit = async (data) => {
-        if (!imageUrl) {
-            toast.error("Please upload an image before submitting.");
-            return;
-        }
 
         try {
             setLoading(true);
@@ -58,7 +54,7 @@ const CategoryAddModal = ({ isOpen, onClose, onSuccess }) => {
             const payload = {
                 ...data,
                 priority: data.priority !== "" && data.priority !== undefined ? parseInt(data.priority) : 1,
-                image: imageUrl,
+                image: imageUrl || "",
                 mainCategoryId: parseInt(data.mainCategoryId),
             };
 
@@ -184,10 +180,9 @@ const CategoryAddModal = ({ isOpen, onClose, onSuccess }) => {
                 {/* Cloudinary Upload */}
                 <div>
                     <CloudinaryImageInput
-                        label="Image/Icon"
+                        label="Image/Icon (optional)"
                         onUpload={handleImageUpload}
                         onError={handleImageError}
-                        required
                     />
                     {!imageUrl && errors.image && (
                         <p className="text-sm text-red-600 mt-1">{errors.image.message}</p>
@@ -225,8 +220,8 @@ const CategoryAddModal = ({ isOpen, onClose, onSuccess }) => {
 
                     <button
                         type="submit"
-                        disabled={!isValid || loading || !imageUrl || !isDirty || mainCategoriesLoading || mainCategoriesData.length === 0}
-                        className={`px-4 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || !imageUrl || !isDirty || mainCategoriesLoading || mainCategoriesData.length === 0
+                        disabled={!isValid || loading || !isDirty || mainCategoriesLoading || mainCategoriesData.length === 0}
+                        className={`px-4 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || !isDirty || mainCategoriesLoading || mainCategoriesData.length === 0
                             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                             : "bg-secound hover:bg-secound-hover text-white cursor-pointer"
                             }`}

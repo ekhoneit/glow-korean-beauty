@@ -163,7 +163,7 @@ model Product {
   sku                        String?
   productName                String
   sellingType                String?
-  subCategoryId              Int
+  subCategoryId              Int?
   brandId                    Int?
   unitId                     Int?
   store                      String?
@@ -215,7 +215,7 @@ model Product {
   discountProducts  DiscountProduct[]
   orderItems        OrderItem[]
   brand             Brand?              @relation(fields: [brandId], references: [id])
-  subCategory       SubCategory         @relation(fields: [subCategoryId], references: [id], onDelete: Cascade)
+  subCategory       SubCategory?        @relation(fields: [subCategoryId], references: [id], onDelete: Cascade)
   unit              Unit?               @relation(fields: [unitId], references: [id])
   VariantAttributes VariantAttributes?  @relation(fields: [variantAttributesId], references: [id])
   warranty          Warranty?           @relation(fields: [warrantyId], references: [id])

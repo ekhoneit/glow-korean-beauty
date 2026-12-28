@@ -26,6 +26,9 @@ import ProductErrorModal from "@/components/modal/ProductModal/ProductErrorModal
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Check } from 'lucide-react';
 import { useStockLocations, locationOptions } from "@/lib/stockLocations";
+import QuickCreateModal, { CREATE_OPTION, CREATE_LABELS } from "@/components/product/QuickCreateModal";
+import { usePermission } from "@/context/PermissionProvider";
+import { toSlug } from "@/lib/slug";
 
 
 const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
@@ -70,9 +73,32 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
         setError,
         watch,
         setValue,
+        getValues,
     } = useForm({
         mode: 'onChange'
     });
+    const { hasPermission } = usePermission();
+    // Quick-create popup from a dropdown: { kind, field, parent }; pendingPick selects the new item once it is listed
+    const [quickCreate, setQuickCreate] = useState(null);
+    const [pendingPick, setPendingPick] = useState(null);
+
+    // register() for a dropdown that ends with "+ Create ..."; changing a parent clears its children
+    const creatable = (field, kind, parent) => {
+        const reg = register(field);
+        return {
+            ...reg,
+            onChange: (e) => {
+                if (e.target.value === CREATE_OPTION) {
+                    e.target.value = getValues(field) || "";
+                    setQuickCreate({ kind, field, parent });
+                    return;
+                }
+                if (field === 'mainCategory') { setValue('category', ''); setValue('subCategoryId', ''); }
+                if (field === 'category') setValue('subCategoryId', '');
+                return reg.onChange(e);
+            },
+        };
+    };
     const { locations: storeList } = useStockLocations("STORE");
     const { locations: warehouseList } = useStockLocations("WAREHOUSE");
 
@@ -258,18 +284,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
         };
     }, [isOpen, onClose]);
 
-    useEffect(() => {
-        if (!isSlugEdited && watchedProductName) {
-            const autoSlug = watchedProductName
-                .toString()
-                .toLowerCase()
-                .trim()
-                .replace(/[^a-z0-9\s-]/g, '')
-                .replace(/\s+/g, '-')
-                .replace(/-+/g, '-');
-            setValue('slug', autoSlug, { shouldValidate: true });
-        }
-    }, [watchedProductName, isSlugEdited, setValue]);
+    // The slug is NOT remade when the name changes: the product keeps its link. It changes only when typed here.
 
     const mainCategories = useMemo(() => {
         return categoryData
@@ -309,6 +324,18 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
     const warrantyFilter = useMemo(() => {
         return warrantyData.filter((w) => w.status === true);
     }, [warrantyData]);
+
+    // Select the item just made in a quick-create popup as soon as its option is in the dropdown
+    useEffect(() => {
+        if (!pendingPick) return;
+        const lists = { mainCategory: mainCategories, category: availableCategories, subCategoryId: availableSubCategories, brandId: brandData, unitId: unitData };
+        if ((lists[pendingPick.field] || []).some((x) => String(x.id) === pendingPick.id)) {
+            if (pendingPick.field === 'mainCategory') { setValue('category', ''); setValue('subCategoryId', ''); }
+            if (pendingPick.field === 'category') setValue('subCategoryId', '');
+            setValue(pendingPick.field, pendingPick.id, { shouldValidate: true, shouldDirty: true });
+            setPendingPick(null);
+        }
+    }, [pendingPick, mainCategories, availableCategories, availableSubCategories, brandData, unitData, setValue]);
 
     const handleProductTypeChange = (type) => {
         if (type !== productType) {
@@ -418,6 +445,11 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
     };
 
     const onSubmit = async (data) => {
+        // Category is optional, but once a main category is picked the product is saved under a subcategory
+        if (data.mainCategory && !data.subCategoryId) {
+            toast.error(data.category ? 'Select a subcategory, or set Main Category to "No category"' : 'Select a category and subcategory, or set Main Category to "No category"');
+            return;
+        }
         if (!validateImagesBeforeSubmit()) return;
 
         if (productType === 'variable' && !validateVariantsBeforeSubmit(data)) {
@@ -444,9 +476,9 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                     slug: data.slug,
                     sellingType: data.sellingType,
                     visibility: data.visibility || 'public',
-                    subCategoryId: data.subCategoryId ? parseInt(data.subCategoryId) : undefined,
-                    brandId: data.brandId ? parseInt(data.brandId) : undefined,
-                    unitId: data.unitId ? parseInt(data.unitId) : undefined,
+                    subCategoryId: data.subCategoryId ? parseInt(data.subCategoryId) : null,
+                    brandId: data.brandId ? parseInt(data.brandId) : null,
+                    unitId: data.unitId ? parseInt(data.unitId) : null,
                     description: data.description,
                     taxType: data.taxType,
                     tax: data.tax ? parseFloat(data.tax) : undefined,
@@ -495,9 +527,9 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                 }
                 payload = {
                     ...data,
-                    subCategoryId: data.subCategoryId ? parseInt(data.subCategoryId) : undefined,
-                    brandId: data.brandId ? parseInt(data.brandId) : undefined,
-                    unitId: data.unitId ? parseInt(data.unitId) : undefined,
+                    subCategoryId: data.subCategoryId ? parseInt(data.subCategoryId) : null,
+                    brandId: data.brandId ? parseInt(data.brandId) : null,
+                    unitId: data.unitId ? parseInt(data.unitId) : null,
                     warrantyId: warrantyEnabled && data.warrantyId ? parseInt(data.warrantyId) : undefined,
                     price: sellingPrice,
                     regularPrice: regularPrice > 0 ? regularPrice : null,
@@ -530,9 +562,9 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
             } else {
                 payload = {
                     ...data,
-                    subCategoryId: data.subCategoryId ? parseInt(data.subCategoryId) : undefined,
-                    brandId: data.brandId ? parseInt(data.brandId) : undefined,
-                    unitId: data.unitId ? parseInt(data.unitId) : undefined,
+                    subCategoryId: data.subCategoryId ? parseInt(data.subCategoryId) : null,
+                    brandId: data.brandId ? parseInt(data.brandId) : null,
+                    unitId: data.unitId ? parseInt(data.unitId) : null,
                     warrantyId: warrantyEnabled && data.warrantyId ? parseInt(data.warrantyId) : undefined,
                     price: sellingPrice,
                     regularPrice: regularPrice > 0 ? regularPrice : null,
@@ -767,9 +799,11 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                     placeholder="Auto-generated from product name"
                                     className={`w-full p-2 border rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary ${errors.slug ? 'border-red-500' : 'border-gray-300'}`}
                                     onChange={(e) => {
+                                        // Typed or pasted text (even a full product name) becomes a slug
                                         setIsSlugEdited(true);
-                                        setValue('slug', e.target.value, { shouldValidate: true });
+                                        setValue('slug', toSlug(e.target.value, { typing: true }), { shouldValidate: true });
                                     }}
+                                    onBlur={(e) => setValue('slug', toSlug(e.target.value), { shouldValidate: true })}
                                 />
                                 {errors.slug && <p className="mt-1 text-sm text-red-500">{errors.slug.message}</p>}
                             </div>
@@ -806,7 +840,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                             {/* Main Category */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Main Category <span className="text-red-500">*</span>
+                                    Main Category
                                 </label>
                                 {isLoadingCategories ? (
                                     <div className="w-full p-2 border border-gray-300 rounded bg-gray-50 flex items-center justify-center gap-2">
@@ -815,13 +849,14 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                     </div>
                                 ) : (
                                     <select
-                                        {...register('mainCategory', { required: 'Main category is required' })}
-                                        className={`w-full p-2 border rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary ${errors.mainCategory ? 'border-red-500' : 'border-gray-300'}`}
+                                        {...creatable('mainCategory', 'mainCategory')}
+                                        className="w-full p-2 border rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary border-gray-300"
                                     >
-                                        <option value="">Select Main Category</option>
+                                        <option value="">No category</option>
                                         {mainCategories.map((item) => (
                                             <option key={item.id} value={item.id}>{item.name}</option>
                                         ))}
+                                        {hasPermission('main_category.create') && <option value={CREATE_OPTION}>{CREATE_LABELS.mainCategory}</option>}
                                     </select>
                                 )}
                                 {errors.mainCategory && <p className="mt-1 text-sm text-red-500">{errors.mainCategory.message}</p>}
@@ -830,7 +865,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                             {/* Category */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Category <span className="text-red-500">*</span>
+                                    Category {watchedMainCategory && <span className="text-red-500">*</span>}
                                 </label>
                                 {isLoadingCategories ? (
                                     <div className="w-full p-2 border border-gray-300 rounded bg-gray-50 flex items-center justify-center gap-2">
@@ -839,7 +874,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                     </div>
                                 ) : (
                                     <select
-                                        {...register('category', { required: 'Category is required' })}
+                                        {...creatable('category', 'category', { id: Number(watchedMainCategory), name: mainCategories.find((m) => String(m.id) === String(watchedMainCategory))?.name })}
                                         className={`w-full p-2 border rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary ${errors.category ? 'border-red-500' : 'border-gray-300'} ${!watchedMainCategory ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                                         disabled={!watchedMainCategory}
                                     >
@@ -847,6 +882,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                         {availableCategories.map((item) => (
                                             <option key={item.id} value={item.id}>{item.name}</option>
                                         ))}
+                                        {watchedMainCategory && hasPermission('category.create') && <option value={CREATE_OPTION}>{CREATE_LABELS.category}</option>}
                                     </select>
                                 )}
                                 {errors.category && <p className="mt-1 text-sm text-red-500">{errors.category.message}</p>}
@@ -856,7 +892,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                             {/* Subcategory */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Subcategory <span className="text-red-500">*</span>
+                                    Subcategory {watchedMainCategory && <span className="text-red-500">*</span>}
                                 </label>
                                 {isLoadingCategories ? (
                                     <div className="w-full p-2 border border-gray-300 rounded bg-gray-50 flex items-center justify-center gap-2">
@@ -865,7 +901,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                     </div>
                                 ) : (
                                     <select
-                                        {...register('subCategoryId', { required: 'Subcategory is required' })}
+                                        {...creatable('subCategoryId', 'subCategory', { id: Number(watchedCategory), name: availableCategories.find((c) => String(c.id) === String(watchedCategory))?.name })}
                                         className={`w-full p-2 border rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary ${errors.subCategoryId ? 'border-red-500' : 'border-gray-300'} ${!watchedCategory ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                                         disabled={!watchedCategory}
                                     >
@@ -873,6 +909,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                         {availableSubCategories.map((item) => (
                                             <option key={item.id} value={item.id}>{item.name}</option>
                                         ))}
+                                        {watchedCategory && hasPermission('sub_category.create') && <option value={CREATE_OPTION}>{CREATE_LABELS.subCategory}</option>}
                                     </select>
                                 )}
                                 {errors.subCategoryId && <p className="mt-1 text-sm text-red-500">{errors.subCategoryId.message}</p>}
@@ -889,13 +926,14 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                     </div>
                                 ) : (
                                     <select
-                                        {...register('brandId')}
+                                        {...creatable('brandId', 'brand')}
                                         className="w-full p-2 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                                     >
                                         <option value="">Select Brand</option>
                                         {brandData?.map((item) => (
                                             <option key={item.id} value={item.id}>{item.name}</option>
                                         ))}
+                                        {hasPermission('brand.create') && <option value={CREATE_OPTION}>{CREATE_LABELS.brand}</option>}
                                     </select>
                                 )}
                             </div>
@@ -903,7 +941,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                             {/* Unit */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Unit <span className="text-red-500">*</span>
+                                    Unit
                                 </label>
                                 {isLoadingUnits ? (
                                     <div className="w-full p-2 border border-gray-300 rounded bg-gray-50 flex items-center justify-center gap-2">
@@ -912,13 +950,14 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                                     </div>
                                 ) : (
                                     <select
-                                        {...register('unitId', { required: 'Unit is required' })}
-                                        className={`w-full p-2 border rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary ${errors.unitId ? 'border-red-500' : 'border-gray-300'}`}
+                                        {...creatable('unitId', 'unit')}
+                                        className="w-full p-2 border rounded focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary border-gray-300"
                                     >
                                         <option value="">Select unit</option>
                                         {unitData?.map((item) => (
                                             <option key={item.id} value={item.id}>{item.name}</option>
                                         ))}
+                                        {hasPermission('unit.create') && <option value={CREATE_OPTION}>{CREATE_LABELS.unit}</option>}
                                     </select>
                                 )}
                                 {errors.unitId && <p className="mt-1 text-sm text-red-500">{errors.unitId.message}</p>}
@@ -981,7 +1020,7 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                         {/* Description */}
                         <div className="mt-6">
                             <label className="block text-sm font-medium text-gray-700 mb-1">
-                                Description <span className="text-red-500">*</span>
+                                Description
                             </label>
                             <TinyEditor
                                 value={watch('description')}
@@ -1330,6 +1369,18 @@ const ProductEditDrawer = ({ isOpen, onClose, product, onSuccess }) => {
                 </div>
             )}
         </AnimatePresence>
+
+        {quickCreate && (
+            <QuickCreateModal
+                kind={quickCreate.kind}
+                parent={quickCreate.parent}
+                onClose={() => setQuickCreate(null)}
+                onCreated={(item) => {
+                    if (item?.id) setPendingPick({ field: quickCreate.field, id: String(item.id) });
+                    setQuickCreate(null);
+                }}
+            />
+        )}
 
         {/* Duplicate SKU & Error Notification Modal */}
         <ProductErrorModal

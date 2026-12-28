@@ -75,7 +75,7 @@ const CategoryEditModal = ({ isOpen, onClose, category, onSuccess }) => {
             const payload = {
                 ...data,
                 priority: data.priority !== "" && data.priority !== undefined ? parseInt(data.priority) : 1,
-                image: imageUrl,
+                image: imageUrl || "",
                 mainCategoryId: parseInt(data.mainCategoryId)
             };
 
@@ -198,7 +198,7 @@ const CategoryEditModal = ({ isOpen, onClose, category, onSuccess }) => {
                 {/* Cloudinary Upload */}
                 <div>
                     <CloudinaryImageInput
-                        label="Image/Icon"
+                        label="Image/Icon (optional)"
                         initialImage={category?.image}
                         onUpload={handleImageUpload}
                         onError={handleImageError}
@@ -240,8 +240,8 @@ const CategoryEditModal = ({ isOpen, onClose, category, onSuccess }) => {
 
                     <button
                         type="submit"
-                        disabled={!isValid || loading || !imageUrl || !hasChanges || mainCategoriesLoading || mainCategoriesData.length === 0}
-                        className={`px-4 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || !imageUrl || !hasChanges || mainCategoriesLoading || mainCategoriesData.length === 0
+                        disabled={!isValid || loading || !hasChanges || mainCategoriesLoading || mainCategoriesData.length === 0}
+                        className={`px-4 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || !hasChanges || mainCategoriesLoading || mainCategoriesData.length === 0
                             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                             : "bg-secound hover:bg-secound-hover text-white cursor-pointer"
                             }`}

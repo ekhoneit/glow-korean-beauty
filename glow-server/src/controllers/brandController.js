@@ -5,7 +5,9 @@ const { errorResponse, successResponse } = require("../utils/responseHandler.js"
 
 const createBrand = async (req, res) => {
     try {
-        const { name, image } = req.body;
+        const name = String(req.body.name || '').trim();
+        const image = String(req.body.image || '').trim(); // brand image is optional
+        if (!name) return errorResponse(res, 'Brand name is required', 400);
 
         const newbrand = await prisma.brand.create({
             data: { name, image },

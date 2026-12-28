@@ -36,17 +36,13 @@ const BrandAddModal = ({ isOpen, onClose, onSuccess }) => {
     }, [setError]);
 
     const onSubmit = async (data) => {
-        if (!imageUrl) {
-            toast.error("Please upload an image before submitting.");
-            return;
-        }
 
         try {
             setLoading(true);
 
             const payload = {
                 ...data,
-                image: imageUrl
+                image: imageUrl || ""
             };
 
             await apiClient("/api/brands", {
@@ -105,10 +101,9 @@ const BrandAddModal = ({ isOpen, onClose, onSuccess }) => {
                 {/* Cloudinary Upload */}
                 <div>
                     <CloudinaryImageInput
-                        label="Brand Image"
+                        label="Brand Image (optional)"
                         onUpload={handleImageUpload}
                         onError={handleImageError}
-                        required
                     />
                     {!imageUrl && errors.image && (
                         <p className="text-sm text-red-600 mt-1">{errors.image.message}</p>
@@ -134,8 +129,8 @@ const BrandAddModal = ({ isOpen, onClose, onSuccess }) => {
 
                     <button
                         type="submit"
-                        disabled={!isValid || loading || !imageUrl || !isDirty}
-                        className={`px-4 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || !imageUrl || !isDirty
+                        disabled={!isValid || loading || !isDirty}
+                        className={`px-4 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || !isDirty
                             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                             : "bg-secound hover:bg-secound-hover text-white cursor-pointer"
                             }`}

@@ -1,3 +1,4 @@
+const { categoryVisible } = require("../utils/categoryVisible");
 // src/controllers/collectionController.js
 const prisma = require("../utils/db.js");
 const { errorResponse, successResponse } = require("../utils/responseHandler.js");
@@ -164,15 +165,7 @@ const getCollectionBySlug = async (req, res) => {
                             status: true,
                             isArchived: false,
                             visibility: { not: "unpublish" },
-                            subCategory: {
-                                status: true,
-                                category: {
-                                    status: true,
-                                    mainCategory: {
-                                        status: true,
-                                    },
-                                },
-                            },
+                            AND: [categoryVisible()],
                         }
                     },
                     include: {

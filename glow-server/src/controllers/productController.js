@@ -1,3 +1,4 @@
+const { categoryVisible } = require("../utils/categoryVisible");
 const prisma = require("../utils/db.js");
 const { errorResponse, successResponse } = require("../utils/responseHandler");
 const { setStockContext, actorOf } = require("../utils/stockContext");
@@ -157,6 +158,7 @@ const createProduct = async (req, res) => {
                 return errorResponse(res, 'Cannot create product under an inactive main category', 400);
             }
         }
+        else delete data.subCategoryId;
         if (data.brandId) data.brandId = parseInt(data.brandId);
         if (data.unitId) data.unitId = parseInt(data.unitId);
         if (data.warrantyId) data.warrantyId = parseInt(data.warrantyId);
@@ -400,7 +402,10 @@ const getAllProduct = async (req, res) => {
         if (mainCategoryId) subCategoryConditions.category.mainCategory.id = parseInt(mainCategoryId);
         if (mainCategoryName) subCategoryConditions.category.mainCategory.name = { equals: mainCategoryName, };
 
-        where.subCategory = subCategoryConditions;
+        // A category filter shows only that category's products; without one, products with no category are shown too
+        const hasCategoryFilter = subCategoryId || subCategoryName || categoryId || targetCategory || mainCategoryId || mainCategoryName;
+        if (hasCategoryFilter) where.subCategory = subCategoryConditions;
+        else where.AND = [...(where.AND || []), categoryVisible()];
 
         if (minPrice || maxPrice) {
             where.price = {};
@@ -529,15 +534,7 @@ const getProductBySlug = async (req, res) => {
                 status: true,
                 isArchived: false,
                 visibility: { not: "unpublish" },
-                subCategory: {
-                    status: true,
-                    category: {
-                        status: true,
-                        mainCategory: {
-                            status: true,
-                        },
-                    },
-                },
+                AND: [categoryVisible()],
             },
             include: productInclude,
         });
@@ -667,6 +664,8 @@ const updateProduct = async (req, res) => {
                 return errorResponse(res, 'Cannot assign product to an inactive main category', 400);
             }
         }
+        // Category left empty: the product has no category (it still shows in All Products / New Arrivals)
+        else if (data.subCategoryId !== undefined) data.subCategoryId = null;
         if (data.brandId !== undefined) data.brandId = data.brandId ? parseInt(data.brandId) : null;
         if (data.unitId !== undefined) data.unitId = data.unitId ? parseInt(data.unitId) : null;
         if (data.warrantyId !== undefined) data.warrantyId = data.warrantyId ? parseInt(data.warrantyId) : null;
@@ -934,15 +933,7 @@ const getProductsGroupedByCategory = async (req, res) => {
                 status: true,
                 isArchived: false,
                 visibility: { not: "unpublish" },
-                subCategory: {
-                    status: true,
-                    category: {
-                        status: true,
-                        mainCategory: {
-                            status: true,
-                        },
-                    },
-                },
+                AND: [categoryVisible()],
             },
             include: productInclude,
             orderBy: [
@@ -1256,15 +1247,7 @@ const getNewProducts = async (req, res) => {
             status: true,
             isArchived: false,
             visibility: { not: "unpublish" },
-            subCategory: {
-                status: true,
-                category: {
-                    status: true,
-                    mainCategory: {
-                        status: true,
-                    },
-                },
-            },
+            AND: [categoryVisible()],
         };
 
         if (filters.status !== undefined && filters.status !== "") {
@@ -1272,7 +1255,7 @@ const getNewProducts = async (req, res) => {
         }
 
         if (filters.brandId) where.brandId = parseInt(filters.brandId);
-        if (filters.subCategoryId) where.subCategory.id = parseInt(filters.subCategoryId);
+        if (filters.subCategoryId) where.subCategoryId = parseInt(filters.subCategoryId);
         if (filters.productType) where.productType = filters.productType;
         if (filters.sellingType) where.sellingType = filters.sellingType;
 
@@ -1370,15 +1353,7 @@ const getTopSellingProducts = async (req, res) => {
                 status: true,
                 isArchived: false,
                 visibility: { not: "unpublish" },
-                subCategory: {
-                    status: true,
-                    category: {
-                        status: true,
-                        mainCategory: {
-                            status: true,
-                        },
-                    },
-                },
+                AND: [categoryVisible()],
             },
             include: productInclude,
         });

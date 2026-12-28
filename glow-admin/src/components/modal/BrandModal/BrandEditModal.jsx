@@ -60,7 +60,7 @@ const BrandEditModal = ({ isOpen, onClose, brand, onSuccess }) => {
             setLoading(true);
             const payload = {
                 ...data,
-                image: imageUrl
+                image: imageUrl || ""
             };
 
             await apiClient(`/api/brands/${brand.id}`, {
@@ -114,7 +114,7 @@ const BrandEditModal = ({ isOpen, onClose, brand, onSuccess }) => {
                 {/* Cloudinary Upload */}
                 <div>
                     <CloudinaryImageInput
-                        label="Brand Image/Icon"
+                        label="Brand Image/Icon (optional)"
                         initialImage={brand?.image}
                         onUpload={handleImageUpload}
                         onError={handleImageError}
@@ -144,8 +144,8 @@ const BrandEditModal = ({ isOpen, onClose, brand, onSuccess }) => {
 
                     <button
                         type="submit"
-                        disabled={!isValid || loading || !imageUrl || !hasChanges}
-                        className={`px-4 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || !imageUrl || !hasChanges
+                        disabled={!isValid || loading || !hasChanges}
+                        className={`px-4 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || !hasChanges
                             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                             : "bg-secound hover:bg-secound-hover text-white cursor-pointer"
                             }`}

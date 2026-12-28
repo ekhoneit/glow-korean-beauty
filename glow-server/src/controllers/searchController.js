@@ -1,3 +1,4 @@
+const { categoryVisible } = require("../utils/categoryVisible");
 const prisma = require("../utils/db.js");
 const { successResponse, errorResponse } = require("../utils/responseHandler");
 
@@ -83,15 +84,7 @@ const searchProducts = async (req, res) => {
                 { visibility: { not: "unpublish" } },
                 { deletedAt: null }, // Only non-deleted products
                 {
-                    subCategory: {
-                        status: true,
-                        category: {
-                            status: true,
-                            mainCategory: {
-                                status: true
-                            }
-                        }
-                    }
+                    AND: [categoryVisible()]
                 }
             ]
         };
@@ -382,7 +375,8 @@ const searchProductsDetailed = async (req, res) => {
             subCategoryCondition.categoryId = parseInt(categoryId);
         }
 
-        where.AND.push({ subCategory: subCategoryCondition });
+        // With a category filter only that category; without one, products with no category are found too
+        where.AND.push(categoryId ? { subCategory: subCategoryCondition } : categoryVisible());
 
         // Build orderBy based on sort parameter
         let orderBy = [];

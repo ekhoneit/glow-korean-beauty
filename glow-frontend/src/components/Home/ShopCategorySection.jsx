@@ -98,8 +98,8 @@ export default function ShopCategorySection({ categories = [] }) {
                     style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
                 >
                     {activeCategories.map((category) => {
-                        const fallbackImg = "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=400&auto=format&fit=crop&q=80";
-                        const imageUrl = category.image || fallbackImg;
+                        // No image uploaded: the card shows only the name (cut with "..." when it is too long)
+                        const imageUrl = String(category.image || "").trim();
 
                         return (
                             <Link
@@ -107,20 +107,31 @@ export default function ShopCategorySection({ categories = [] }) {
                                 href={`/product?category=${encodeURIComponent(category.name)}`}
                                 className="group w-[125px] sm:w-[145px] md:w-[155px] shrink-0 bg-white hover:bg-[#FCF9F6] p-3.5 sm:p-4 rounded-2xl border border-[#EDE5DC] hover:border-primary/50 shadow-2xs hover:shadow-md transition-all duration-300 flex flex-col items-center text-center"
                             >
-                                {/* Circle Image with Warm Rose Accent */}
-                                <div className="relative w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden mb-2.5 bg-[#FAF7F2] p-1.5 border border-[#F2ECE4] group-hover:border-primary/30 flex items-center justify-center transition-all duration-300">
-                                    <Image
-                                        src={imageUrl}
-                                        alt={category.name}
-                                        fill
-                                        loader={loaderFor(imageUrl)}
-                                        sizes="100px"
-                                        className="object-cover group-hover:scale-110 transition-transform duration-300 rounded-full"
-                                    />
-                                </div>
-                                <h3 className="text-xs sm:text-[13px] font-bold text-slate-800 group-hover:text-primary transition-colors line-clamp-1 w-full">
-                                    {category.name}
-                                </h3>
+                                {imageUrl ? (
+                                    <>
+                                        {/* Circle Image with Warm Rose Accent */}
+                                        <div className="relative w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden mb-2.5 bg-[#FAF7F2] p-1.5 border border-[#F2ECE4] group-hover:border-primary/30 flex items-center justify-center transition-all duration-300">
+                                            <Image
+                                                src={imageUrl}
+                                                alt={category.name}
+                                                fill
+                                                loader={loaderFor(imageUrl)}
+                                                sizes="100px"
+                                                className="object-cover group-hover:scale-110 transition-transform duration-300 rounded-full"
+                                            />
+                                        </div>
+                                        <h3 className="text-xs sm:text-[13px] font-bold text-slate-800 group-hover:text-primary transition-colors truncate w-full">
+                                            {category.name}
+                                        </h3>
+                                    </>
+                                ) : (
+                                    /* Same height as an image card, so the row stays even */
+                                    <div className="w-full h-[calc(4.5rem+0.625rem+1rem)] sm:h-[calc(5rem+0.625rem+1.25rem)] flex items-center justify-center">
+                                        <h3 title={category.name} className="text-sm sm:text-[15px] font-bold text-slate-800 group-hover:text-primary transition-colors truncate w-full">
+                                            {category.name}
+                                        </h3>
+                                    </div>
+                                )}
                                 <span className="text-[10px] text-primary/80 font-medium mt-0.5 uppercase tracking-wide">
                                     Explore Step
                                 </span>

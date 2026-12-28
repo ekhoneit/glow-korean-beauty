@@ -19,6 +19,8 @@ import toast from "react-hot-toast";
 import { FaProductHunt } from "react-icons/fa";
 import { IoIosArrowDown } from "react-icons/io";
 import { useStockLocations, locationOptions } from "@/lib/stockLocations";
+import QuickCreateModal, { CREATE_OPTION, CREATE_LABELS } from "@/components/product/QuickCreateModal";
+import { toSlug } from "@/lib/slug";
 
 
 const CreateProduct = () => {
@@ -75,6 +77,26 @@ const CreateProduct = () => {
             warehouse: "Online"
         }
     });
+    // Quick-create popup from a dropdown: { kind, field, parent }
+    const [quickCreate, setQuickCreate] = useState(null);
+    // A newly created item is selected once its option is in the list
+    const [pendingPick, setPendingPick] = useState(null);
+
+    // register() for a dropdown that ends with "+ Create ...": choosing it opens the popup and keeps the old value
+    const creatable = (field, kind, parent) => {
+        const reg = register(field);
+        return {
+            ...reg,
+            onChange: (e) => {
+                if (e.target.value === CREATE_OPTION) {
+                    e.target.value = getValues(field) || "";
+                    setQuickCreate({ kind, field, parent });
+                    return;
+                }
+                return reg.onChange(e);
+            },
+        };
+    };
     const { locations: storeList } = useStockLocations("STORE");
     const { locations: warehouseList } = useStockLocations("WAREHOUSE");
 
@@ -155,6 +177,11 @@ const CreateProduct = () => {
 
     // ✅ SUBMIT HANDLER - Updated for variants
     const onSubmit = async (data) => {
+        // Category is optional, but once a main category is picked the product is saved under a subcategory
+        if (data.mainCategory && !data.subCategoryId) {
+            toast.error(data.category ? "Select a subcategory, or set Main Category to \"No category\"" : "Select a category and subcategory, or set Main Category to \"No category\"");
+            return;
+        }
 
         // if (images.length === 0 || !images[0]) {
         //     toast.error("Please upload at least one main image before submitting.");
@@ -384,18 +411,20 @@ const CreateProduct = () => {
         }
     }, [watchedCategory, setValue]);
 
-    // Auto-generate slug
-    useMemo(() => {
-        if (!isSlugEdited && watchedProductName) {
-            const autoSlug = watchedProductName
-                ?.toLowerCase()
-                ?.trim()
-                ?.replace(/[^a-z0-9\s-]/g, '')
-                ?.replace(/\s+/g, '-')
-                ?.replace(/-+/g, '-') || '';
-            setValue('slug', autoSlug);
-        }
+    // Slug follows the product name until it is typed by hand
+    useEffect(() => {
+        if (!isSlugEdited) setValue('slug', toSlug(watchedProductName), { shouldValidate: Boolean(watchedProductName) });
     }, [watchedProductName, isSlugEdited, setValue]);
+
+    // Select the item just made in a quick-create popup as soon as its option is in the dropdown
+    useEffect(() => {
+        if (!pendingPick) return;
+        const lists = { mainCategory: mainCategories, category: availableCategories, subCategoryId: availableSubCategories, brandId: brandData, unitId: unitData };
+        if ((lists[pendingPick.field] || []).some((x) => String(x.id) === pendingPick.id)) {
+            setValue(pendingPick.field, pendingPick.id, { shouldValidate: true, shouldDirty: true });
+            setPendingPick(null);
+        }
+    }, [pendingPick, mainCategories, availableCategories, availableSubCategories, brandData, unitData, setValue]);
 
     // Warranty data filter
     const warrantyFilter = useMemo(() => {
@@ -521,10 +550,13 @@ const CreateProduct = () => {
                                     placeholder="Auto-generated from product name"
                                     className={`w-full p-2 border rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition ${errors.slug ? 'border-red-500' : 'border-stone-300'}`}
                                     onChange={(e) => {
+                                        // Typed or pasted text (even a full product name) becomes a slug
                                         setIsSlugEdited(true);
-                                        register('slug').onChange(e);
+                                        setValue('slug', toSlug(e.target.value, { typing: true }), { shouldValidate: true });
                                     }}
+                                    onBlur={(e) => setValue('slug', toSlug(e.target.value), { shouldValidate: true })}
                                 />
+                                <p className="mt-1 text-xs text-gray-400">Made from the product name; edit it here if needed</p>
                                 {errors.slug && <p className="mt-1 text-sm text-red-500">{errors.slug.message}</p>}
                             </div>
                             {/* SKU - Editable but auto-generated */}
@@ -579,38 +611,41 @@ const CreateProduct = () => {
                             {/* Main Category */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Main Category <span className="text-red-500">*</span>
+                                    Main Category
                                 </label>
                                 <select
-                                    {...register('mainCategory', { required: 'Main category is required' })}
-                                    className={`w-full p-2 border rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition ${errors.mainCategory ? 'border-red-500' : 'border-stone-300'}`}
+                                    {...creatable('mainCategory', 'mainCategory')}
+                                    className="w-full p-2 border rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition border-stone-300"
                                 >
-                                    <option value="">Select Main Category</option>
+                                    <option value="">No category</option>
                                     {mainCategories.map((item) => (
                                         <option key={item.id} value={item.id}>
                                             {item.name}
                                         </option>
                                     ))}
+                                    {hasPermission('main_category.create') && <option value={CREATE_OPTION}>{CREATE_LABELS.mainCategory}</option>}
                                 </select>
+                                <p className="mt-1 text-xs text-gray-400">Optional: without a category the product still shows in All Products</p>
                                 {errors.mainCategory && <p className="mt-1 text-sm text-red-500">{errors.mainCategory.message}</p>}
                             </div>
 
                             {/* Category */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Category <span className="text-red-500">*</span>
+                                    Category {watchedMainCategory && <span className="text-red-500">*</span>}
                                 </label>
                                 <select
-                                    {...register('category', { required: 'Category is required' })}
-                                    className={`w-full p-2 border rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition ${errors.category ? 'border-red-500' : 'border-stone-300'}`}
+                                    {...creatable('category', 'category', { id: Number(watchedMainCategory), name: mainCategories.find((m) => String(m.id) === String(watchedMainCategory))?.name })}
+                                    className={`w-full p-2 border rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition ${errors.category ? 'border-red-500' : 'border-stone-300'} ${!watchedMainCategory ? 'bg-gray-50 cursor-not-allowed' : ''}`}
                                     disabled={!watchedMainCategory}
                                 >
-                                    <option value="">Select Category</option>
+                                    <option value="">{watchedMainCategory ? 'Select Category' : 'Select a main category first'}</option>
                                     {availableCategories.map((item) => (
                                         <option key={item.id} value={item.id}>
                                             {item.name}
                                         </option>
                                     ))}
+                                    {watchedMainCategory && hasPermission('category.create') && <option value={CREATE_OPTION}>{CREATE_LABELS.category}</option>}
                                 </select>
                                 {errors.category && <p className="mt-1 text-sm text-red-500">{errors.category.message}</p>}
                             </div>
@@ -618,19 +653,20 @@ const CreateProduct = () => {
                             {/* Subcategory */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Subcategory <span className="text-red-500">*</span>
+                                    Subcategory {watchedMainCategory && <span className="text-red-500">*</span>}
                                 </label>
                                 <select
-                                    {...register('subCategoryId', { required: 'Subcategory is required' })}
-                                    className={`w-full p-2 border rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition ${errors.subCategoryId ? 'border-red-500' : 'border-stone-300'}`}
+                                    {...creatable('subCategoryId', 'subCategory', { id: Number(watchedCategory), name: availableCategories.find((c) => String(c.id) === String(watchedCategory))?.name })}
+                                    className={`w-full p-2 border rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition ${errors.subCategoryId ? 'border-red-500' : 'border-stone-300'} ${!watchedCategory ? 'bg-gray-50 cursor-not-allowed' : ''}`}
                                     disabled={!watchedCategory}
                                 >
-                                    <option value="">Select Sub category</option>
+                                    <option value="">{watchedCategory ? 'Select Sub category' : 'Select a category first'}</option>
                                     {availableSubCategories.map((item) => (
                                         <option key={item.id} value={item.id}>
                                             {item.name}
                                         </option>
                                     ))}
+                                    {watchedCategory && hasPermission('sub_category.create') && <option value={CREATE_OPTION}>{CREATE_LABELS.subCategory}</option>}
                                 </select>
                                 {errors.subCategoryId && <p className="mt-1 text-sm text-red-500">{errors.subCategoryId.message}</p>}
                             </div>
@@ -638,27 +674,29 @@ const CreateProduct = () => {
                             {/* Brand */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Brand</label>
-                                <select {...register('brandId')} className="w-full p-2 border border-stone-300 rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition">
+                                <select {...creatable('brandId', 'brand')} className="w-full p-2 border border-stone-300 rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition">
                                     <option value="">Select Brand</option>
                                     {brandData?.map((item) => (
                                         <option key={item.id} value={item.id}>{item.name}</option>
                                     ))}
+                                    {hasPermission('brand.create') && <option value={CREATE_OPTION}>{CREATE_LABELS.brand}</option>}
                                 </select>
                             </div>
 
                             {/* Unit */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Unit <span className="text-red-500">*</span>
+                                    Unit
                                 </label>
                                 <select
-                                    {...register('unitId', { required: 'Unit is required' })}
-                                    className={`w-full p-2 border rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition ${errors.unitId ? 'border-red-500' : 'border-stone-300'}`}
+                                    {...creatable('unitId', 'unit')}
+                                    className="w-full p-2 border rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition border-stone-300"
                                 >
                                     <option value="">Select unit</option>
                                     {unitData?.map((item) => (
                                         <option key={item.id} value={item.id}>{item.name}</option>
                                     ))}
+                                    {hasPermission('unit.create') && <option value={CREATE_OPTION}>{CREATE_LABELS.unit}</option>}
                                 </select>
                                 {errors.unitId && <p className="mt-1 text-sm text-red-500">{errors.unitId.message}</p>}
                             </div>
@@ -716,7 +754,7 @@ const CreateProduct = () => {
                         {/* Description */}
                         <div className="mt-6">
                             <label className="block text-sm font-medium text-gray-700 mb-1">
-                                Description <span className="text-red-500">*</span>
+                                Description
                             </label>
                             <TinyEditor
                                 value={watch('description')}
@@ -1057,6 +1095,17 @@ const CreateProduct = () => {
                     details={errorModal.details}
                 />
             </div>
+            {quickCreate && (
+                <QuickCreateModal
+                    kind={quickCreate.kind}
+                    parent={quickCreate.parent}
+                    onClose={() => setQuickCreate(null)}
+                    onCreated={(item) => {
+                        if (item?.id) setPendingPick({ field: quickCreate.field, id: String(item.id) });
+                        setQuickCreate(null);
+                    }}
+                />
+            )}
         </ProtectedRoute>
     );
 };

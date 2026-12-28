@@ -66,6 +66,13 @@ const createMainCategory = async (req, res) => {
     try {
         let { code, name, image, description, status = true, priority = 1 } = req.body;
 
+        name = String(name || '').trim();
+        if (!name) return errorResponse(res, 'Name is required', 400);
+        image = String(image || '').trim(); // image is optional: the shop shows the name when there is none
+        if (await prisma.mainCategory.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } })) {
+            return errorResponse(res, 'A main category with this name already exists', 400);
+        }
+
         if (!code || typeof code !== 'string' || !code.trim()) {
             code = await generateCategoryCode('mainCategory', 'A');
         } else {

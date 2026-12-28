@@ -84,7 +84,7 @@ export default function CloudinaryImageInput({ label = "Upload Image", onUpload 
     return (
         <div className="flex flex-col gap-2">
             <label className="block text-xs font-medium text-gray-700">
-                {label} <span className="text-rose-500">* </span> <span className="text-[10px] font-normal text-gray-600"> (📁 Max 5MB • 🖼️ JPG/PNG/WebP only)</span>
+                {label} {!/optional/i.test(label) && <span className="text-rose-500">* </span>} <span className="text-[10px] font-normal text-gray-600"> (📁 Max 5MB • 🖼️ JPG/PNG/WebP only)</span>
             </label>
             <input
                 type="file"

@@ -10,7 +10,7 @@ const {
 const { authMiddleware } = require("../middlewares/authMiddleware");
 
 
-router.post('/', createSubCategory);
+router.post('/', authMiddleware, createSubCategory);
 router.get('/', getAllSubCategories);
 router.get('/:id', authMiddleware, getSubCategoryById);
 router.patch('/:id', authMiddleware,  updateSubCategory);

@@ -1,3 +1,4 @@
+const { categoryVisible } = require("../utils/categoryVisible");
 const prisma = require('../utils/db.js');
 const { errorResponse, successResponse } = require("../utils/responseHandler.js");
 
@@ -335,15 +336,7 @@ const getActiveCampaigns = async (req, res) => {
                             isArchived: false,
                             visibility: { not: "unpublish" },
                             deletedAt: null,
-                            subCategory: {
-                                status: true,
-                                category: {
-                                    status: true,
-                                    mainCategory: {
-                                        status: true,
-                                    },
-                                },
-                            },
+                            AND: [categoryVisible()],
                         }
                     },
                     include: {
@@ -907,15 +900,7 @@ const getDiscountProductBySlug = async (req, res) => {
                 isArchived: false,
                 visibility: { not: "unpublish" },
                 deletedAt: null,
-                subCategory: {
-                    status: true,
-                    category: {
-                        status: true,
-                        mainCategory: {
-                            status: true,
-                        },
-                    },
-                },
+                AND: [categoryVisible()],
             },
             include: {
                 brand: true,

@@ -7,6 +7,11 @@ const createCategory = async (req, res) => {
     try {
         let { code, name, image, mainCategoryId, status = true, priority = 1 } = req.body;
 
+        name = String(name || '').trim();
+        if (!name) return errorResponse(res, 'Name is required', 400);
+        image = String(image || '').trim(); // image is optional: the shop shows the name when there is none
+        if (!parseInt(mainCategoryId)) return errorResponse(res, 'Select a main category first', 400);
+
         if (!code || typeof code !== 'string' || !code.trim()) {
             code = await generateCategoryCode('category', 'B');
         } else {

@@ -4,7 +4,9 @@ const { errorResponse, successResponse } = require("../utils/responseHandler");
 
 const createUnit = async (req, res) => {
     try {
-        const { name, shortName } = req.body;
+        const name = String(req.body.name || '').trim();
+        const shortName = String(req.body.shortName || '').trim() || name; // short name falls back to the name
+        if (!name) return errorResponse(res, 'Unit name is required', 400);
 
         const newUnit = await prisma.unit.create({
             data: { name, shortName }

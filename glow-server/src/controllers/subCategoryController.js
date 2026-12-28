@@ -5,7 +5,10 @@ const { generateCategoryCode } = require('../utils/generateCategoryCode');
 // Create SubCategory
 const createSubCategory = async (req, res) => {
     try {
-        let { code, name, categoryId, status, priority = 1 } = req.body;
+        let { code, name, categoryId, status = true, priority = 1 } = req.body;
+        name = String(name || '').trim();
+        if (!name) return errorResponse(res, 'Name is required', 400);
+        if (!parseInt(categoryId)) return errorResponse(res, 'Select a category first', 400);
 
         if (!code || typeof code !== 'string' || !code.trim()) {
             code = await generateCategoryCode('subCategory', 'C');
