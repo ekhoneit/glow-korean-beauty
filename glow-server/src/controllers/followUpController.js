@@ -5,6 +5,7 @@ const { cachedSummaries, normalizePhone } = require('../services/courier/fraudCh
 const { readAdvanceInput, applyOrderAdvance } = require('../utils/orderAdvance');
 const { confirmStamp } = require('../utils/orderConfirm');
 const agentTime = require('../services/agentTime');
+const { taskFieldsForOrder } = require('../utils/followUpSync');
 
 // An order that is with the courier is controlled by Steadfast/Pathao only
 const isWithCourier = async (orderId) => {
@@ -225,6 +226,7 @@ exports.getFollowUps = async (req, res) => {
         (t) => t.bucket === "PENDING_CONFIRMATION"
       ).length,
       CONFIRMED: allTasks.filter((t) => t.bucket === "CONFIRMED").length,
+      HOLD: allTasks.filter((t) => t.bucket === "HOLD").length,
       CANCELLED: allTasks.filter((t) => t.bucket === "CANCELLED").length,
       FAKE: allTasks.filter((t) => t.bucket === "FAKE").length,
       REPEAT_REFILL: allTasks.filter((t) => t.bucket === "REPEAT_REFILL").length,
@@ -245,7 +247,7 @@ exports.getFollowUps = async (req, res) => {
     if (orderIds.length) {
       const rows = await prisma.onlineOrder.findMany({
         where: { id: { in: orderIds } },
-        select: { id: true, totalAmount: true, shippingCost: true, discount: true, grandTotal: true, paidAmount: true, dueAmount: true, paymentStatus: true, advanceAmount: true, advanceMethod: true, advanceReference: true, shippingAddress: { select: { recipientName: true, phoneNumber: true, address: true, upazila: true, district: true } } },
+        select: { id: true, totalAmount: true, shippingCost: true, discount: true, grandTotal: true, paidAmount: true, dueAmount: true, paymentStatus: true, advanceAmount: true, advanceMethod: true, advanceReference: true, status: true, shipment: { select: { status: true } }, shippingAddress: { select: { recipientName: true, phoneNumber: true, address: true, upazila: true, district: true } } },
       });
       for (const r of rows) {
         payments.set(r.id, {
@@ -261,6 +263,9 @@ exports.getFollowUps = async (req, res) => {
           advanceReference: r.advanceReference,
           // delivery name / mobile / address of the order (Customer Details box in Manage)
           address: r.shippingAddress || null,
+          // the order's own status (Update Status in Manage) and whether the courier controls it
+          orderStatus: r.status,
+          withCourier: Boolean(r.shipment && !["Cancelled", "Returned"].includes(r.shipment.status)),
         });
       }
     }
@@ -380,6 +385,11 @@ const performFollowUpSync = async () => {
           data: { status: "Archived" },
         });
         continue;
+      } else if (ord.status === "Hold" && !(ord.shipment && !["Cancelled", "Returned"].includes(ord.shipment.status))) {
+        // the customer will take it later: kept aside, called again on the chosen day
+        bucket = "HOLD";
+        followUpType = "On Hold";
+        taskStatus = "On Hold";
       } else if (ord.status === "Delivered" && deliveredAt(ord) <= thirtyDaysAgo) {
         bucket = "REPEAT_REFILL";
         followUpType = "Repeat Sales";
@@ -390,9 +400,10 @@ const performFollowUpSync = async () => {
 
       // Order went ahead (e.g. dispatched straight from Pending): a call agent
       // must not keep a "confirm this order" task for a parcel already moving.
-      if (["Processing", "ReadyToShip", "InCourier", "Shipped", "Hold", "ShipLater"].includes(ord.status)) {
+      const courierHold = ord.status === "Hold" && ord.shipment && !["Cancelled", "Returned"].includes(ord.shipment.status);
+      if (["Processing", "ReadyToShip", "InCourier", "Shipped", "ShipLater"].includes(ord.status) || courierHold) {
         const stale = await prisma.followUpTask.findFirst({
-          where: { orderId: ord.id, bucket: "PENDING_CONFIRMATION" },
+          where: { orderId: ord.id, bucket: { in: ["PENDING_CONFIRMATION", "HOLD"] } },
           select: { id: true },
         });
         if (stale) {
@@ -463,9 +474,9 @@ const performFollowUpSync = async () => {
             followUpType,
             status: isRepeatCampaign
               ? "Pending"
-              : taskStatus === "Converted" || taskStatus === "Archived" ? taskStatus
-              // marked Fake by mistake and put back: it needs a call again
-              : exists.bucket === "FAKE" ? "Pending" : exists.status,
+              : ["Converted", "Archived", "On Hold"].includes(taskStatus) ? taskStatus
+              // marked Fake by mistake, or put back to Pending after a confirm / hold: it needs a call again
+              : exists.bucket === "FAKE" || ["Converted", "Archived", "On Hold"].includes(exists.status) ? "Pending" : exists.status,
             recoveredRevenue:
               recoveredRev > 0 ? recoveredRev : exists.recoveredRevenue,
             // A repeat campaign is a fresh call: the agent of the first order no longer
@@ -985,6 +996,75 @@ exports.markFollowUpFake = async (req, res) => {
   }
 };
 
+// POST /api/follow-ups/:id/move — put a task back to Pending, or on Hold (optional day to call again).
+// A task with an order follows the order: the order's status is changed first (Online Orders update,
+// which also handles stock), then this records it on the task with the agent's note.
+const MOVE_TO = { Pending: "Pending", Hold: "Hold" };
+exports.moveFollowUpTask = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { status, note = "" } = req.body || {};
+    const target = MOVE_TO[status];
+    if (!target) return res.status(400).json({ success: false, message: "Status must be Pending or Hold" });
+
+    let holdUntil;
+    if (target === "Hold") {
+      if (req.body.holdUntil) {
+        const d = new Date(req.body.holdUntil);
+        if (Number.isNaN(d.getTime())) return res.status(400).json({ success: false, message: "Invalid call-back date" });
+        holdUntil = d;
+      } else holdUntil = null; // no day chosen: stays on hold until someone opens it
+    }
+
+    const task = await prisma.followUpTask.findUnique({ where: { id } });
+    if (!task) return res.status(404).json({ success: false, message: "Follow-up task not found" });
+
+    let order = { status: target, grandTotal: task.totalAmount };
+    if (task.orderId) {
+      const ord = await prisma.onlineOrder.findUnique({ where: { id: task.orderId }, select: { id: true, status: true, grandTotal: true } });
+      if (ord) {
+        if (await isWithCourier(task.orderId)) {
+          return res.status(409).json({ success: false, message: "This order is already with the courier — its status comes from Steadfast / Pathao." });
+        }
+        if (ord.status !== target) {
+          return res.status(409).json({ success: false, message: `Change the order to ${target} first` });
+        }
+        order = ord;
+      }
+    }
+
+    const agentName = req.user?.name || req.user?.email || "Sales Agent";
+    const agentId = req.user?.id || null;
+    const data = taskFieldsForOrder(order, task, { withCourier: false, holdUntil });
+
+    await prisma.followUpLog.create({
+      data: {
+        followUpTaskId: id,
+        agentId,
+        agentName,
+        disposition: target === "Hold" ? "On Hold" : "Moved to Pending",
+        sourceBucket: task.bucket,
+        note: String(note || "").slice(0, 1000) || null,
+        nextFollowUpAt: target === "Hold" ? holdUntil : null,
+      },
+    });
+    const updated = await prisma.followUpTask.update({
+      where: { id },
+      data: {
+        ...data,
+        assignedAgentId: agentId || task.assignedAgentId,
+        assignedAgentName: agentId ? agentName : task.assignedAgentName || agentName,
+        lastContactedAt: new Date(),
+      },
+      include: { logs: { orderBy: { createdAt: "desc" } } },
+    });
+    return res.json({ success: true, message: target === "Hold" ? "Moved to Hold" : "Moved to Pending", task: updated });
+  } catch (error) {
+    console.error("moveFollowUpTask error:", error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // PATCH /api/follow-ups/:id/status
 exports.updateFollowUpStatus = async (req, res) => {
   try {
@@ -1008,7 +1088,7 @@ exports.updateFollowUpStatus = async (req, res) => {
 
 const PERF_ALL = "follow_up.performance_all";
 const PERF_OWN = "follow_up.performance_own";
-const OPEN_STATUSES = ["Pending", "No Answer", "Call Back Later"];
+const OPEN_STATUSES = ["Pending", "No Answer", "Call Back Later", "On Hold"];
 const NO_ANSWER = ["No Answer", "Phone Switched Off"];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 

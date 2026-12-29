@@ -10,6 +10,7 @@ import { usePermission } from "@/context/PermissionProvider";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import { FOLLOW_UP_BUCKETS, followUpTabLabel } from "@/lib/followUp";
 import FollowUpCycleModal from "@/components/followUp/FollowUpCycleModal";
+import UpdateStatusBar from "@/components/followUp/UpdateStatusBar";
 import { AdvancePaymentFields, AdvanceBadge } from "@/components/shared/AdvancePayment";
 import { advanceSummary, emptyAdvance, round2 } from "@/lib/advance";
 import Link from "next/link";
@@ -43,6 +44,7 @@ const EXCEL_BUCKET_COLORS = {
   FAILED_ORDER: { fill: "FFFFEDD5", font: "FF9A3412", label: "Failed Order" },
   PENDING_CONFIRMATION: { fill: "FFFEF3C7", font: "FF92400E", label: "Pending / Unconfirmed" },
   CONFIRMED: { fill: "FFD1FAE5", font: "FF065F46", label: "Confirmed" },
+  HOLD: { fill: "FFCFFAFE", font: "FF155E75", label: "On Hold" },
   CANCELLED: { fill: "FFFEE2E2", font: "FF991B1B", label: "Cancelled" },
   FAKE: { fill: "FFE5E7EB", font: "FF374151", label: "Fake" },
   REPEAT_REFILL: { fill: "FFE0E7FF", font: "FF3730A3", label: "Follow Up (Repeat)" },
@@ -54,6 +56,7 @@ const EXCEL_STATUS_COLORS = {
   "No Answer": { fill: "FFFFEDD5", font: "FF9A3412" },
   "Call Back Later": { fill: "FFE0F2FE", font: "FF075985" },
   Converted: { fill: "FFD1FAE5", font: "FF065F46" },
+  "On Hold": { fill: "FFCFFAFE", font: "FF155E75" },
   "Not Interested": { fill: "FFFEE2E2", font: "FF991B1B" },
   Archived: { fill: "FFF1F5F9", font: "FF475569" },
 };
@@ -74,6 +77,7 @@ const STATUS_BADGE = {
   "No Answer": "bg-orange-50 text-orange-800 border-orange-200",
   "Call Back Later": "bg-blue-50 text-blue-800 border-blue-200",
   Converted: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  "On Hold": "bg-cyan-50 text-cyan-800 border-cyan-200",
   "Not Interested": "bg-rose-50 text-rose-800 border-rose-200",
   Archived: "bg-gray-100 text-gray-600 border-gray-200",
 };
@@ -115,6 +119,7 @@ function FollowUpContent() {
     convertOrder,
     cancelOrder,
     markFake,
+    moveTask,
     syncFollowUps,
     mutate: mutateFollowUps,
   } = useFollowUps();
@@ -545,6 +550,46 @@ function FollowUpContent() {
     }
   };
 
+  // Update Status (top of Manage): Confirmed / Cancelled / Fake use their own actions,
+  // Pending and On Hold change the order and move the task
+  const [statusBusy, setStatusBusy] = useState(false);
+  const handleApplyStatus = async (status, { holdUntil }) => {
+    if (!selectedTask) return;
+    if (status === "Confirmed") return handleConvertOrder();
+    if (status === "Fake") return handleMarkFake();
+    if (status === "Cancelled") {
+      if (!(await confirmAction({ title: "Cancel this order?", text: `${selectedTask.customerName || "This customer"}'s order will be cancelled and its items go back to stock.`, confirmText: "Cancel Order" }))) return;
+      return handleCancelOrder();
+    }
+    const task = selectedTask;
+    setStatusBusy(true);
+    try {
+      const res = await moveTask(task, {
+        status,
+        holdUntil: status === "Hold" && holdUntil ? new Date(holdUntil).toISOString() : null,
+        note: callNote,
+      });
+      if (res?.task) {
+        setSelectedTask((cur) =>
+          cur?.id === task.id
+            ? {
+                ...res.task,
+                orderPayment: task.orderPayment ? { ...task.orderPayment, orderStatus: status } : task.orderPayment,
+                duplicateOrders: task.duplicateOrders,
+              }
+            : cur
+        );
+      }
+      setCallNote("");
+      toast.success(status === "Hold" ? "Moved to On Hold" : "Moved back to Pending");
+    } catch (err) {
+      toast.error(err.message || "Could not update the status");
+      mutateFollowUps();
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+
   const getWhatsAppUrl = (task) => {
     const cleanPhone = String(task.customerPhone || "").replace(/\D/g, "");
     const bdPhone = cleanPhone.startsWith("88")
@@ -773,6 +818,7 @@ function FollowUpContent() {
           <option value="No Answer">No Answer</option>
           <option value="Call Back Later">Call Back Later</option>
           <option value="Converted">Converted</option>
+          <option value="On Hold">On Hold</option>
           <option value="Not Interested">Not Interested</option>
           <option value="Archived">Archived</option>
         </select>
@@ -1018,7 +1064,7 @@ function FollowUpContent() {
       {/* Agent Workflow Side Drawer */}
       {selectedTask && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs">
-          <div className="w-full max-w-xl bg-white h-full overflow-y-auto shadow-2xl flex flex-col">
+          <div className="w-full max-w-xl lg:max-w-5xl bg-white h-full overflow-y-auto shadow-2xl flex flex-col">
             {/* Drawer Header */}
             <div className="p-5 border-b border-gray-200 flex items-center justify-between sticky top-0 bg-white z-10">
               <div>
@@ -1057,7 +1103,24 @@ function FollowUpContent() {
               </button>
             </div>
 
-            <div className="p-5 space-y-5 flex-1">
+            <div className="px-5 pt-5">
+              <UpdateStatusBar
+                task={selectedTask}
+                busy={statusBusy || converting || cancelling}
+                allowed={{
+                  Pending: canLog || canConvert || canSetCycle,
+                  Hold: canLog || canConvert || canSetCycle,
+                  Confirmed: canConvert,
+                  Cancelled: canCancel,
+                  Fake: canMarkFake,
+                }}
+                onApply={handleApplyStatus}
+              />
+            </div>
+
+            {/* two columns on a wide screen, so nothing needs scrolling */}
+            <div className="p-5 flex-1 grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+              <div className="space-y-5 min-w-0">
               {/* Customer name / mobile / address, editable */}
               <OrderCustomerCard
                 task={selectedTask}
@@ -1188,6 +1251,9 @@ function FollowUpContent() {
                 />
               )}
 
+              </div>
+
+              <div className="space-y-5 min-w-0">
               {/* 2. Call Log & Disposition */}
               {canLog && (
                 <form
@@ -1360,6 +1426,7 @@ function FollowUpContent() {
                 ) : (
                   <p className="text-xs text-gray-400">No call logs recorded yet.</p>
                 )}
+              </div>
               </div>
             </div>
           </div>

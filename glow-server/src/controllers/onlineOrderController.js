@@ -5,6 +5,7 @@ const { setStockContext, stockContextOp, actorOf } = require("../utils/stockCont
 const { readAdvanceInput, applyOrderAdvance, ADVANCE_METHODS } = require("../utils/orderAdvance");
 const { confirmStamp } = require("../utils/orderConfirm");
 const agentTime = require("../services/agentTime");
+const { syncTasksWithOrder } = require("../utils/followUpSync");
 const { isAdminRequest, priceStoreItems } = require("../services/orderPricing");
 const axios = require('axios');
 // Abandoned/failed orders are handled via FollowUpTask
@@ -1368,41 +1369,10 @@ const updateOrder = async (req, res) => {
             });
         });
 
-        // Live sync FollowUpTask bucket on order status change (Confirmed / Cancelled / Returned)
+        // Live sync: the order's follow-up task moves to the tab of its new status (Pending, Confirmed, Hold, Cancelled...)
         if (updatedOrder?.status) {
             try {
-                const st = updatedOrder.status;
-                if (st === "Confirmed") {
-                    await prisma.followUpTask.updateMany({
-                        where: { orderId: updatedOrder.id },
-                        data: {
-                            bucket: "CONFIRMED",
-                            followUpType: "Confirmed Order",
-                            status: "Converted",
-                            recoveredRevenue: Number(updatedOrder.grandTotal || 0),
-                        },
-                    });
-                } else if (["Cancelled", "Returned"].includes(st)) {
-                    await prisma.followUpTask.updateMany({
-                        where: { orderId: updatedOrder.id },
-                        data: {
-                            bucket: "CANCELLED",
-                            followUpType: "Cancelled Order",
-                            status: "Pending",
-                        },
-                    });
-                } else if (st === "Fake") {
-                    // nobody should call a fake order: park it in the Fake tab, out of the call list
-                    await prisma.followUpTask.updateMany({
-                        where: { orderId: updatedOrder.id },
-                        data: { bucket: "FAKE", followUpType: "Fake Order", status: "Archived" },
-                    });
-                } else if (st === "Trash") {
-                    await prisma.followUpTask.updateMany({
-                        where: { orderId: updatedOrder.id, status: { notIn: ["Converted", "Archived"] } },
-                        data: { status: "Archived" },
-                    });
-                }
+                await syncTasksWithOrder(updatedOrder);
             } catch (fuSyncErr) {
                 console.warn("Follow-up status sync warning:", fuSyncErr.message);
             }

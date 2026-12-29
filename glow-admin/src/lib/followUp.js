@@ -3,6 +3,7 @@ export const FOLLOW_UP_BUCKETS = [
   { id: "ALL", label: "All Orders", badgeClass: "bg-slate-100 text-slate-700 border border-slate-200" },
   { id: "PENDING_CONFIRMATION", label: "Pending / Unconfirmed", badgeClass: "bg-amber-100 text-amber-800 border border-amber-200" },
   { id: "CONFIRMED", label: "Confirmed", badgeClass: "bg-emerald-100 text-emerald-700 border border-emerald-200" },
+  { id: "HOLD", label: "On Hold", badgeClass: "bg-cyan-100 text-cyan-800 border border-cyan-200" },
   { id: "FAILED_ORDER", label: "Failed Order", badgeClass: "bg-orange-100 text-orange-700 border border-orange-200" },
   { id: "CANCELLED", label: "Cancelled", badgeClass: "bg-red-100 text-red-700 border border-red-200" },
   { id: "FAKE", label: "Fake", badgeClass: "bg-gray-200 text-gray-700 border border-gray-300" },

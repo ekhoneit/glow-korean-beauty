@@ -31,6 +31,7 @@ router.post("/:id/log", authMiddleware, logFollowUpCall);
 router.patch("/:id/assign", authMiddleware, assignFollowUpAgent);
 router.post("/:id/convert", authMiddleware, convertFollowUpToOrder);
 router.post("/:id/cancel", authMiddleware, cancelFollowUpOrder);
+router.post("/:id/move", authMiddleware, requirePanelPermission(["follow_up.log", "follow_up.manage", "follow_up.convert"]), require("../controllers/followUpController").moveFollowUpTask);
 router.post("/:id/fake", authMiddleware, hasAnyPermission("follow_up.mark_fake"), markFollowUpFake);
 router.patch("/:id/status", authMiddleware, updateFollowUpStatus);
 // fix the customer's name / mobile / address from the Manage drawer

@@ -59,6 +59,7 @@ function recomputeBucketsAndKpis(tasks, prevKpis = {}) {
       (t) => t.bucket === "PENDING_CONFIRMATION"
     ).length,
     CONFIRMED: tasks.filter((t) => t.bucket === "CONFIRMED").length,
+    HOLD: tasks.filter((t) => t.bucket === "HOLD").length,
     CANCELLED: tasks.filter((t) => t.bucket === "CANCELLED").length,
     FAKE: tasks.filter((t) => t.bucket === "FAKE").length,
     REPEAT_REFILL: tasks.filter((t) => t.bucket === "REPEAT_REFILL").length,
@@ -365,6 +366,31 @@ export function useFollowUps() {
     return res;
   };
 
+  // Pending or Hold (optional day to call again). The order changes first (Online Orders update:
+  // stock and confirmation are handled there), then the task is moved with the agent's note.
+  const moveTask = async (task, { status, holdUntil, note }) => {
+    const current = task.orderPayment?.orderStatus;
+    if (task.orderId && task.orderPayment && current !== status) {
+      await apiClient(`/api/online-order/${task.orderId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+    }
+    const res = await apiClient(`/api/follow-ups/${task.id}/move`, {
+      method: "POST",
+      body: JSON.stringify({ status, holdUntil: holdUntil || null, note }),
+    });
+    if (res.success && res.task) {
+      applyOptimisticTaskUpdate({
+        ...res.task,
+        ...(task.orderPayment ? { orderPayment: { ...task.orderPayment, orderStatus: status } } : {}),
+      });
+    }
+    mutate();
+    revalidateOrdersAndDashboard(task.orderId, status);
+    return res;
+  };
+
   const syncFollowUps = async () => {
     const res = await apiClient("/api/follow-ups/sync", { method: "POST" });
     await mutate();
@@ -392,6 +418,7 @@ export function useFollowUps() {
     convertOrder,
     cancelOrder,
     markFake,
+    moveTask,
     syncFollowUps,
   };
 }
