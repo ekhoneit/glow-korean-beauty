@@ -15,7 +15,7 @@ const PREFIXES = [
     '/api/product', '/api/discount-campaign', '/api/hero', '/api/hero-sliders', '/api/blog', '/api/our-store',
     '/api/policies', '/api/faqs', '/api/promos', '/api/top-picks', '/api/about-us', '/api/mission-vision',
     '/api/team-member', '/api/member-status', '/api/our-client', '/api/client-status', '/api/bento-gallery',
-    '/api/mid-banner', '/api/testimonials', '/api/popup-banner', '/api/store-settings', '/api/contact',
+    '/api/mid-banner', '/api/popup-banner', '/api/store-settings', '/api/contact',
 ];
 const matches = (url) => PREFIXES.some((p) => url === p || url.startsWith(`${p}/`) || url.startsWith(`${p}?`));
 
