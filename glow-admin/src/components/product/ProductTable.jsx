@@ -682,7 +682,7 @@ const ProductTable = () => {
             </div>
 
             {/* Product Performance Dashboard Widgets */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-5">
                 {/* Total Products Card */}
                 <div className="bg-white rounded-xl p-5 border border-slate-200/80 shadow-2xs flex items-center justify-between">
                     <div>
@@ -714,9 +714,9 @@ const ProductTable = () => {
                 {/* Filters Section (2 Rows) */}
                 <div className="flex flex-col gap-3 p-4 bg-gray-50 rounded-lg border border-gray-200/80">
                     {/* Row 1: Search & Categories */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 w-full">
                         {/* Search Input */}
-                        <div className="relative">
+                        <div className="relative col-span-2 lg:col-span-1">
                             <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
                             <input
                                 type="text"
@@ -771,7 +771,7 @@ const ProductTable = () => {
                     </div>
 
                     {/* Row 2: Attributes, Visibility & Reset */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 w-full">
+                    <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3 w-full">
                         {/* Brand Filter */}
                         <select
                             value={brandFilter}

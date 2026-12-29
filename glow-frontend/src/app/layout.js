@@ -7,6 +7,7 @@ import {
 import "./globals.css";
 import { cloudinaryLoader } from "@/lib/imageLoader";
 import { Toaster } from "react-hot-toast";
+import PwaRegister from "@/components/pwa/PwaRegister";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -138,8 +139,16 @@ export async function generateMetadata() {
       shortcut: cloudinaryLoader({ src: faviconUrl, width: 64 }),
       apple: cloudinaryLoader({ src: faviconUrl, width: 180 }),
     },
+    // installed as an app (PWA) on iPhone / Android
+    appleWebApp: { capable: true, statusBarStyle: "default" },
   };
 }
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#ffffff",
+};
 
 export default async function RootLayout({ children }) {
   // Tracking IDs come only from the admin panel (Pixel, GTM & GA page); nothing is hardcoded
@@ -294,6 +303,7 @@ ttq.load('${tiktokPixelId}');
           <ScrollToTop />
         </CartDrawerProvider>
         <Toaster position="top-right" />
+        <PwaRegister />
       </body>
     </html>
   );

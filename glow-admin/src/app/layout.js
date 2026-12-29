@@ -4,6 +4,7 @@ import { Toaster } from "react-hot-toast";
 import { PermissionProvider } from "@/context/PermissionProvider";
 import DemoBootstrap from "@/lib/DemoBootstrap";
 import SWRPersist from "@/lib/SWRPersist";
+import PwaRegister from "@/components/pwa/PwaRegister";
 import { handleDemoApi, isDemoMode } from "@/lib/demoApi";
 
 const inter = Inter({
@@ -54,8 +55,16 @@ export async function generateMetadata() {
       shortcut: faviconUrl,
       apple: faviconUrl,
     },
+    // installed as an app (PWA) on iPhone / Android
+    appleWebApp: { capable: true, statusBarStyle: "default", title: "Admin" },
   };
 }
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#ffffff",
+};
 
 export default function RootLayout({ children }) {
   return (
@@ -74,6 +83,7 @@ export default function RootLayout({ children }) {
         <PermissionProvider>
           <DemoBootstrap />
           <SWRPersist />
+          <PwaRegister />
           {children}
           <Toaster
             toastOptions={{

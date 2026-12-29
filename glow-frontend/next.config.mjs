@@ -5,6 +5,12 @@ const BUILD_ID = process.env.NEXT_DEPLOYMENT_ID || (process.env.NEXT_STANDALONE 
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // the service worker must never be cached, or a new version would not reach phones
+  async headers() {
+    return [
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+    ];
+  },
   ...(BUILD_ID && { deploymentId: BUILD_ID }),
   // Docker builds set NEXT_STANDALONE=1: a self-contained server (~50MB) instead of all node_modules.
   // Nixpacks builds are unaffected.

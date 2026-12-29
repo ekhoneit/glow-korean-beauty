@@ -4,6 +4,12 @@ const BUILD_ID = process.env.NEXT_DEPLOYMENT_ID || `b${Date.now().toString(36)}`
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // the service worker must never be cached, or a new version would not reach phones
+  async headers() {
+    return [
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+    ];
+  },
     output: "standalone",
     deploymentId: BUILD_ID,
     env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },

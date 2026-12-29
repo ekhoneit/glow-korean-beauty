@@ -721,7 +721,7 @@ function FollowUpContent() {
       )}
 
       {/* Top KPI Cards (matching admin dashboard/online-order clean card style) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <div className="bg-white rounded-lg border border-gray-200 p-4 shadow-2xs flex items-center justify-between">
           <div>
             <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
@@ -792,7 +792,7 @@ function FollowUpContent() {
       </div>
 
       {/* Bucket Tabs */}
-      <div className="flex flex-wrap gap-1.5 bg-white p-2 rounded-lg border border-gray-200 shadow-2xs">
+      <div className="flex sm:flex-wrap gap-1.5 bg-white p-2 rounded-lg border border-gray-200 shadow-2xs overflow-x-auto">
         {BUCKETS.map((b) => {
           const active = activeBucket === b.id;
           return (
@@ -817,8 +817,8 @@ function FollowUpContent() {
       </div>
 
       {/* Filters Bar (matching Online Orders inputs) */}
-      <div className={`bg-white p-3.5 rounded-lg border border-gray-200 shadow-2xs grid grid-cols-1 sm:grid-cols-2 ${assignMode ? "lg:grid-cols-7" : "lg:grid-cols-6"} gap-2.5`}>
-        <div className="lg:col-span-2 relative">
+      <div className={`bg-white p-3.5 rounded-lg border border-gray-200 shadow-2xs grid grid-cols-2 ${assignMode ? "lg:grid-cols-7" : "lg:grid-cols-6"} gap-2.5`}>
+        <div className="col-span-2 relative">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -1138,7 +1138,7 @@ function FollowUpContent() {
         <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs">
           <div className="w-full max-w-xl lg:max-w-5xl bg-white h-full overflow-y-auto shadow-2xl flex flex-col">
             {/* Drawer Header */}
-            <div className="px-5 py-4 border-b border-gray-200 flex items-start justify-between gap-3 sticky top-0 bg-white z-10">
+            <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-gray-200 flex flex-wrap-reverse sm:flex-nowrap items-start justify-between gap-2 sm:gap-3 sticky top-0 bg-white z-10">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-mono font-bold text-primary">
