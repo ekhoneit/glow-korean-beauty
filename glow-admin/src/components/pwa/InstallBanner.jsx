@@ -3,14 +3,17 @@
 import { useEffect, useState } from "react";
 import { Download, X, Share } from "lucide-react";
 
-const SEEN_KEY = "pwa_install_seen"; // once per visit (sessionStorage), so the next visit shows it again
+// Shown once, then not again in any tab for a while (a "visit"); installing clears it, so after an
+// uninstall the next visit shows it again.
+const SEEN_KEY = "pwa_install_seen_at";
+const VISIT_MS = 12 * 60 * 60 * 1000;
 
 const isStandalone = () =>
   window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
 
 /**
- * "Install the app" bar at the top, once per visit.
+ * "Install the app" bar at the top, once per visit (all tabs).
  * Android / Chrome: shown only when the browser says the app can be installed — so not when it is
  * already installed, and again after it is uninstalled. Never inside the installed app.
  * iPhone (no install event): a short "Share -> Add to Home Screen" hint.
@@ -23,9 +26,9 @@ export default function InstallBanner({ appName = "our app" }) {
   useEffect(() => {
     if (isStandalone()) return;
     let seen = false;
-    try { seen = sessionStorage.getItem(SEEN_KEY) === "1"; } catch {}
+    try { seen = Date.now() - Number(localStorage.getItem(SEEN_KEY) || 0) < VISIT_MS; } catch {}
     if (seen) return;
-    const markSeen = () => { try { sessionStorage.setItem(SEEN_KEY, "1"); } catch {} };
+    const markSeen = () => { try { localStorage.setItem(SEEN_KEY, String(Date.now())); } catch {} };
 
     const onPrompt = (e) => {
       e.preventDefault();
@@ -33,7 +36,11 @@ export default function InstallBanner({ appName = "our app" }) {
       setOpen(true);
       markSeen();
     };
-    const onInstalled = () => { setOpen(false); setPrompt(null); };
+    const onInstalled = () => {
+      setOpen(false);
+      setPrompt(null);
+      try { localStorage.removeItem(SEEN_KEY); } catch {}
+    };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
 
