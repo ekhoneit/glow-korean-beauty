@@ -371,7 +371,7 @@ export function useFollowUps() {
   const moveTask = async (task, { status, holdUntil, note }) => {
     const current = task.orderPayment?.orderStatus;
     if (task.orderId && task.orderPayment && current !== status) {
-      await apiClient(`/api/online-order/${task.orderId}`, {
+      await apiClient(`/api/order/${task.orderId}`, {
         method: "PATCH",
         body: JSON.stringify({ status }),
       });
