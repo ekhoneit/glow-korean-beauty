@@ -8,6 +8,7 @@ import "./globals.css";
 import { cloudinaryLoader } from "@/lib/imageLoader";
 import { Toaster } from "react-hot-toast";
 import PwaRegister from "@/components/pwa/PwaRegister";
+import InstallBanner from "@/components/pwa/InstallBanner";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -157,6 +158,7 @@ export default async function RootLayout({ children }) {
   let tiktokPixelId = "";
   let capiEnabled = false;
   let facebookDomainVerification = "";
+  let siteTitle = "";
   try {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
     const res = await fetch(`${apiUrl}/api/store-settings`, {
@@ -171,6 +173,7 @@ export default async function RootLayout({ children }) {
       const ttPixel = String(data?.data?.tiktokPixelId || "").trim().toUpperCase();
       if (/^[A-Z0-9]{10,40}$/.test(ttPixel)) tiktokPixelId = ttPixel;
       capiEnabled = data?.data?.capiEnabled === true;
+      siteTitle = String(data?.data?.siteTitle || "").trim();
       if (data?.data?.facebookDomainVerification?.trim()) {
         facebookDomainVerification = data.data.facebookDomainVerification.trim();
       }
@@ -304,6 +307,7 @@ ttq.load('${tiktokPixelId}');
         </CartDrawerProvider>
         <Toaster position="top-right" />
         <PwaRegister />
+        <InstallBanner appName={siteTitle || "our app"} />
       </body>
     </html>
   );

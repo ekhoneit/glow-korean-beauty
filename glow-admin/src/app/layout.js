@@ -5,6 +5,7 @@ import { PermissionProvider } from "@/context/PermissionProvider";
 import DemoBootstrap from "@/lib/DemoBootstrap";
 import SWRPersist from "@/lib/SWRPersist";
 import PwaRegister from "@/components/pwa/PwaRegister";
+import InstallBanner from "@/components/pwa/InstallBanner";
 import { handleDemoApi, isDemoMode } from "@/lib/demoApi";
 
 const inter = Inter({
@@ -84,6 +85,7 @@ export default function RootLayout({ children }) {
           <DemoBootstrap />
           <SWRPersist />
           <PwaRegister />
+          <InstallBanner appName="the Admin app" />
           {children}
           <Toaster
             toastOptions={{
