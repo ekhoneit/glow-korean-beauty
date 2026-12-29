@@ -106,10 +106,13 @@ require('./utils/defaultAccountHeads')
   .ensureAccountHeads(require('./utils/db'))
   .then((n) => { if (n) console.log(`[startup] Added ${n} missing account heads`); })
   .catch((e) => console.error('[startup] ensureAccountHeads failed:', e.message));
-require('./utils/ensurePermissions')
-  .ensurePermissions()
-  .then((n) => console.log(`[permissions] ensured ${n} permissions`))
-  .catch((e) => console.error('[permissions] sync failed:', e.message));
+// PERMISSION_SYNC=off: a local run against the live database leaves the permissions as they are
+if (process.env.PERMISSION_SYNC !== 'off') {
+  require('./utils/ensurePermissions')
+    .ensurePermissions()
+    .then((n) => console.log(`[permissions] ensured ${n} permissions`))
+    .catch((e) => console.error('[permissions] sync failed:', e.message));
+}
 
 // ---- Stock ledger trigger + opening balance (idempotent; no-op once installed) ----
 require('./utils/inventorySetup')

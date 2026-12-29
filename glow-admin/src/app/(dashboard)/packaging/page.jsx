@@ -474,7 +474,7 @@ function PackagingContent() {
                       ref={active ? activeTabRef : undefined}
                       type="button"
                       onClick={() => switchTab(t.value)}
-                      className={`flex items-center gap-1.5 px-2.5 h-8 rounded-md text-[13px] font-medium whitespace-nowrap border transition-colors ${active ? "border-primary bg-primary/5 text-primary" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}
+                      className={`flex items-center gap-1.5 px-2.5 h-7 rounded text-[12px] font-semibold whitespace-nowrap border transition-colors ${active ? "border-primary bg-primary/5 text-primary" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}
                     >
                       {t.auto && <Lock className="w-3 h-3 opacity-60" />}
                       {t.label}

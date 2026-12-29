@@ -552,7 +552,7 @@ const NavItem = ({
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <Icon className={`w-[18px] h-[18px] flex-shrink-0 ${hasActiveSubItem || isCurrent ? "text-primary" : "text-slate-400"}`} />
-            <span className="text-[13.5px] font-medium truncate">{item.name}</span>
+            <span className="text-[12.5px] font-medium truncate">{item.name}</span>
           </div>
 
           <ChevronDown
@@ -577,7 +577,7 @@ const NavItem = ({
           `}
         >
           <Icon className={`w-[18px] h-[18px] flex-shrink-0 ${isCurrent ? "text-primary" : "text-slate-400"}`} />
-          <span className="text-[13.5px] font-medium truncate">{item.name}</span>
+          <span className="text-[12.5px] font-medium truncate">{item.name}</span>
         </Link>
       )}
 
@@ -594,7 +594,7 @@ const NavItem = ({
                 onClick={handleLinkClick}
                 className={`
                   relative flex items-center gap-2.5 px-2.5 py-1.5 rounded-md
-                  transition-colors duration-150 text-[13px]
+                  transition-colors duration-150 text-[12px]
                   ${isSubActive
                     ? "bg-primary-light text-primary font-medium"
                     : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"

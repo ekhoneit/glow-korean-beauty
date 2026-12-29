@@ -799,7 +799,7 @@ function FollowUpContent() {
             <button
               key={b.id}
               onClick={() => handleSelectBucket(b.id)}
-              className={`px-3 py-1.5 rounded text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 h-7 rounded text-[12px] font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 active
                   ? "bg-secound text-white shadow-2xs"
                   : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
