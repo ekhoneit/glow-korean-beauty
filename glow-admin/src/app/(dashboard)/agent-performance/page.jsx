@@ -667,7 +667,7 @@ function AgentPerformance() {
 
 export default function AgentPerformancePage() {
   return (
-    <ProtectedRoute requiredPermission={["follow_up.performance_own", "follow_up.performance_all"]}>
+    <ProtectedRoute requiredPermission={["all_orders.performance_own", "all_orders.performance_all"]}>
       <AgentPerformance />
     </ProtectedRoute>
   );

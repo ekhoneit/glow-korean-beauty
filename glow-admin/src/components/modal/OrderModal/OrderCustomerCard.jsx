@@ -43,7 +43,7 @@ const fromOrder = (order) => {
 export default function OrderCustomerCard({ order, task, onSaved }) {
     const { hasPermission } = usePermission();
     const canEdit = task
-        ? hasPermission(["follow_up.manage", "follow_up.log", "follow_up.convert", "order.update"])
+        ? hasPermission(["all_orders.manage", "all_orders.log", "all_orders.convert", "order.update"])
         : hasPermission("order.update");
     const read = () => (task ? fromTask(task) : fromOrder(order));
     const [info, setInfo] = useState(read);

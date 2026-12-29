@@ -18,7 +18,7 @@ const INHERIT_FROM = {
     'purchase.manage': 'manage_stock.update',
     'stock_adjustment.update_stock': 'manage_stock.update',
     // agents see their own follow-up numbers; seeing every agent is granted by an admin
-    'follow_up.performance_own': 'follow_up.view',
+    'all_orders.performance_own': 'all_orders.view',
     // whoever sees the Ads P&L sees the ROI dashboard
     'roi.view': 'marketing.pnl_view',
     'roi.export': 'marketing.pnl_export',
@@ -35,7 +35,7 @@ const INHERIT_FROM = {
     'analytics.ga_connect': 'cms.update',
     'analytics.capi_manage': 'cms.update',
     // Mark as Fake used to come with the cancel permission
-    'follow_up.mark_fake': ['follow_up.cancel', 'follow_up.manage'],
+    'all_orders.mark_fake': ['all_orders.cancel', 'all_orders.manage'],
     // whoever manages roles sets the distribution (assigning orders is given by an admin)
     'general_settings.order_distribution': 'access_management.assign_role_permissions',
     // Inventory -> Stores / Warehouses for whoever already manages stock
@@ -52,8 +52,35 @@ const ROLE_PERMISSIONS = {
     marketer: ['marketing.ad_spend_create'],
 };
 
+// A permission renamed (old slug prefix -> new): its row is renamed, so every role keeps it
+const RENAMED_PREFIXES = { 'follow_up.': 'all_orders.' };
+
+async function renamePermissions(prefixes = RENAMED_PREFIXES) {
+    for (const [from, to] of Object.entries(prefixes)) {
+        const olds = await prisma.permission.findMany({ where: { slug: { startsWith: from } }, select: { id: true, slug: true } });
+        for (const old of olds) {
+            const slug = to + old.slug.slice(from.length);
+            const existing = await prisma.permission.findUnique({ where: { slug }, select: { id: true } });
+            if (!existing) {
+                await prisma.permission.update({ where: { id: old.id }, data: { slug } });
+                continue;
+            }
+            // both are there: the roles of the old one get the new one, then the old one goes
+            const holders = await prisma.rolePermission.findMany({ where: { permissionId: old.id }, select: { roleId: true } });
+            if (holders.length) {
+                await prisma.rolePermission.createMany({
+                    data: holders.map((h) => ({ roleId: h.roleId, permissionId: existing.id })),
+                    skipDuplicates: true,
+                });
+            }
+            await prisma.permission.delete({ where: { id: old.id } });
+        }
+    }
+}
+
 async function ensurePermissions() {
     await prisma.permission.deleteMany({ where: { module: { in: REMOVED_MODULES } } });
+    await renamePermissions();
     const before = await prisma.permission.findMany({
         where: { slug: { in: REQUIRED_PERMISSIONS.map((p) => p.slug) } },
         select: { slug: true },
@@ -104,4 +131,4 @@ async function ensurePermissions() {
     return perms.length;
 }
 
-module.exports = { ensurePermissions, REQUIRED_PERMISSIONS };
+module.exports = { ensurePermissions, renamePermissions, REQUIRED_PERMISSIONS };

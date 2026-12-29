@@ -1130,11 +1130,11 @@ exports.updateFollowUpStatus = async (req, res) => {
 
 // ---------------------------------------------------------------- agent performance
 // What each agent did in Follow-up: calls logged, orders confirmed (and from which tab),
-// cancellations, revenue. follow_up.performance_all sees every agent;
-// follow_up.performance_own sees only the signed-in agent.
+// cancellations, revenue. all_orders.performance_all sees every agent;
+// all_orders.performance_own sees only the signed-in agent.
 
-const PERF_ALL = "follow_up.performance_all";
-const PERF_OWN = "follow_up.performance_own";
+const PERF_ALL = "all_orders.performance_all";
+const PERF_OWN = "all_orders.performance_own";
 const OPEN_STATUSES = ["Pending", "No Answer", "Call Back Later", "On Hold"];
 const NO_ANSWER = ["No Answer", "Phone Switched Off"];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -1308,7 +1308,7 @@ exports.getAgentPerformance = async (req, res) => {
         ? prisma.adminUser.findMany({
             where: picked.length
               ? { authId: { in: picked } }
-              : { status: "Active", authId: { not: null }, role: { permissions: { some: { permission: { slug: "follow_up.view" } } } } },
+              : { status: "Active", authId: { not: null }, role: { permissions: { some: { permission: { slug: "all_orders.view" } } } } },
             select: { authId: true, name: true },
           })
         : Promise.resolve(admin?.authId ? [{ authId: admin.authId, name: admin.name }] : []),

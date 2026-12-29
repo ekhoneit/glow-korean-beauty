@@ -3,13 +3,13 @@
 //   ON_ASSIGN — a manager assigns orders to employees; an employee sees only the orders assigned to them.
 //   AUTO      — new orders are shared out to the employees automatically, `batchSize` at a time each,
 //               the least busy employee first; an employee sees only their own orders.
-// A user whose role holds follow_up.assign (and system_admin) always sees every order and can assign.
+// A user whose role holds all_orders.assign (and system_admin) always sees every order and can assign.
 const prisma = require('./db');
 
 const MODES = ['ON_CLICK', 'ON_ASSIGN', 'AUTO'];
-const ASSIGN_PERM = 'follow_up.assign';
+const ASSIGN_PERM = 'all_orders.assign';
 // what an employee needs to work their orders; given to a role when it is added to the distribution
-const AGENT_PERMS = ['follow_up.view', 'follow_up.log', 'follow_up.convert', 'follow_up.cancel', 'follow_up.performance_own'];
+const AGENT_PERMS = ['all_orders.view', 'all_orders.log', 'all_orders.convert', 'all_orders.cancel', 'all_orders.performance_own'];
 // done orders and tabs without a call are never handed out
 const CLOSED_STATUSES = ['Converted', 'Archived', 'Not Interested'];
 const NO_CALL_BUCKETS = ['CONFIRMED', 'FAKE'];
@@ -18,7 +18,7 @@ const BATCH_MIN = 1, BATCH_MAX = 100, BATCH_DEFAULT = 5;
 /** Roles that hold the follow-up view permission (system_admin left out: it manages, it is not an employee). */
 async function defaultRoleIds() {
     const roles = await prisma.adminRole.findMany({
-        where: { name: { not: 'system_admin' }, permissions: { some: { permission: { slug: 'follow_up.view' } } } },
+        where: { name: { not: 'system_admin' }, permissions: { some: { permission: { slug: 'all_orders.view' } } } },
         select: { id: true },
     });
     return roles.map((r) => r.id);

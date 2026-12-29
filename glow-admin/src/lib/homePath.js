@@ -4,7 +4,7 @@ import { NAVIGATION_ITEMS } from "@/components/shared/Sidebar";
 // otherwise their work page (Follow-up before Packaging), otherwise the first menu page they may open.
 const PREFERRED = [
     { href: "/dashboard", permission: "dashboard.view" },
-    { href: "/follow-up", permission: "follow_up.view" },
+    { href: "/follow-up", permission: "all_orders.view" },
     { href: "/packaging", permission: "packaging.view" },
 ];
 

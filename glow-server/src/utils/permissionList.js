@@ -3,7 +3,7 @@
 // ensurePermissions() on every server start (existing stores), so a permission added
 // here appears in Role Management everywhere without re-running the seed.
 // When code checks a new permission slug, add it here.
-// module is the group shown in Role Management (follow_up.* slugs are in "all_orders").
+// module is the group shown in Role Management (All Orders permissions are all_orders.*).
 
 const ALL_PERMISSIONS = [
     { module: "courier", action: "Steadfast", slug: "courier.steadfast" },
@@ -147,18 +147,18 @@ const ALL_PERMISSIONS = [
     { module: "collection", action: "update", slug: "collection.update" },
     { module: "collection", action: "delete", slug: "collection.delete" },
     { module: "collection", action: "status_update", slug: "collection.status_update" },
-    { module: "all_orders", action: "view", slug: "follow_up.view" },
-    { module: "all_orders", action: "create", slug: "follow_up.create" },
-    { module: "all_orders", action: "manage", slug: "follow_up.manage" },
-    { module: "all_orders", action: "log", slug: "follow_up.log" },
-    { module: "all_orders", action: "convert", slug: "follow_up.convert" },
-    { module: "all_orders", action: "cancel", slug: "follow_up.cancel" },
-    { module: "all_orders", action: "mark_fake", slug: "follow_up.mark_fake" },
-    { module: "all_orders", action: "export_excel", slug: "follow_up.export_excel" },
-    { module: "all_orders", action: "performance_own", slug: "follow_up.performance_own" },
-    { module: "all_orders", action: "performance_all", slug: "follow_up.performance_all" },
+    { module: "all_orders", action: "view", slug: "all_orders.view" },
+    { module: "all_orders", action: "create", slug: "all_orders.create" },
+    { module: "all_orders", action: "manage", slug: "all_orders.manage" },
+    { module: "all_orders", action: "log", slug: "all_orders.log" },
+    { module: "all_orders", action: "convert", slug: "all_orders.convert" },
+    { module: "all_orders", action: "cancel", slug: "all_orders.cancel" },
+    { module: "all_orders", action: "mark_fake", slug: "all_orders.mark_fake" },
+    { module: "all_orders", action: "export_excel", slug: "all_orders.export_excel" },
+    { module: "all_orders", action: "performance_own", slug: "all_orders.performance_own" },
+    { module: "all_orders", action: "performance_all", slug: "all_orders.performance_all" },
     // Order Distribution: assign orders to employees and see every order (On Assign / Auto)
-    { module: "all_orders", action: "assign_orders", slug: "follow_up.assign" },
+    { module: "all_orders", action: "assign_orders", slug: "all_orders.assign" },
     // General Settings (kept apart from All Orders)
     { module: "general_settings", action: "order_distribution", slug: "general_settings.order_distribution" },
     { module: "employee_sale", action: "view", slug: "employee_sale.view" },

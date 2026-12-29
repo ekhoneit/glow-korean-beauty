@@ -98,15 +98,15 @@ function FollowUpContent() {
   // store name for messages and exports (Branding settings)
   const { settings: storeSettings } = useStoreSetting();
   const storeName = storeSettings?.siteTitle || "our store";
-  const canLog = hasPermission("follow_up.log");
-  const canConvert = hasPermission("follow_up.convert");
+  const canLog = hasPermission("all_orders.log");
+  const canConvert = hasPermission("all_orders.convert");
   const canCancel =
-    hasPermission("follow_up.cancel") || hasPermission("follow_up.manage");
-  const canExport = hasPermission("follow_up.export_excel");
-  const canMarkFake = hasPermission("follow_up.mark_fake");
-  const canViewPerformance = hasPermission("follow_up.performance_own") || hasPermission("follow_up.performance_all");
+    hasPermission("all_orders.cancel") || hasPermission("all_orders.manage");
+  const canExport = hasPermission("all_orders.export_excel");
+  const canMarkFake = hasPermission("all_orders.mark_fake");
+  const canViewPerformance = hasPermission("all_orders.performance_own") || hasPermission("all_orders.performance_all");
   const canSync =
-    hasPermission("follow_up.create") || hasPermission("follow_up.manage");
+    hasPermission("all_orders.create") || hasPermission("all_orders.manage");
 
   const {
     allTasks,
@@ -143,7 +143,7 @@ function FollowUpContent() {
 
   const [syncing, setSyncing] = useState(false);
   const [cycleOpen, setCycleOpen] = useState(false);
-  const canSetCycle = hasPermission("follow_up.manage");
+  const canSetCycle = hasPermission("all_orders.manage");
   const BUCKETS = useMemo(
     () => FOLLOW_UP_BUCKETS.map((b) => (b.id === "REPEAT_REFILL" ? { ...b, label: followUpTabLabel(cycleDays) } : b)),
     [cycleDays]
@@ -1517,7 +1517,7 @@ function FollowUpContent() {
 
 export default function FollowUpPage() {
   return (
-    <ProtectedRoute requiredPermission="follow_up.view">
+    <ProtectedRoute requiredPermission="all_orders.view">
       <Suspense fallback={null}>
         <FollowUpContent />
       </Suspense>

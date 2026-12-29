@@ -12,7 +12,7 @@ exports.getDistribution = async (req, res) => {
                     id: true,
                     name: true,
                     _count: { select: { users: true } },
-                    permissions: { where: { permission: { slug: { in: ['follow_up.view', D.ASSIGN_PERM] } } }, select: { permission: { select: { slug: true } } } },
+                    permissions: { where: { permission: { slug: { in: ['all_orders.view', D.ASSIGN_PERM] } } }, select: { permission: { select: { slug: true } } } },
                 },
                 orderBy: { name: 'asc' },
             }),
@@ -29,7 +29,7 @@ exports.getDistribution = async (req, res) => {
                     id: r.id,
                     name: r.name,
                     users: r._count.users,
-                    hasFollowUp: slugs.includes('follow_up.view'),
+                    hasFollowUp: slugs.includes('all_orders.view'),
                     canAssign: slugs.includes(D.ASSIGN_PERM) || r.name === 'system_admin',
                     selected: roleIds.includes(r.id),
                 };
