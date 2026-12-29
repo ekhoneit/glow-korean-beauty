@@ -93,36 +93,6 @@
 //                             (gen_random_uuid(), 'invoice', 'view_details', 'invoice.view_details'),
 //                             (gen_random_uuid(), 'invoice', 'export_pdf', 'invoice.export_pdf'),
 
-//                             --Coupon
-//                                 (gen_random_uuid(), 'coupon', 'view', 'coupon.view'),
-//                             (gen_random_uuid(), 'coupon', 'create', 'coupon.create'),
-//                             (gen_random_uuid(), 'coupon', 'update', 'coupon.update'),
-//                             (gen_random_uuid(), 'coupon', 'delete', 'coupon.delete'),
-//                             (gen_random_uuid(), 'coupon', 'status_update', 'coupon.status_update'),
-
-//                             --Discount
-//                                 (gen_random_uuid(), 'discount', 'view', 'discount.view'),
-//                             (gen_random_uuid(), 'discount', 'create', 'discount.create'),
-//                             (gen_random_uuid(), 'discount', 'update', 'discount.update'),
-//                             (gen_random_uuid(), 'discount', 'delete', 'discount.delete'),
-//                             (gen_random_uuid(), 'discount', 'status_update', 'discount.status_update'),
-
-//                             --Bundle Product
-//                                 (gen_random_uuid(), 'bundle_product', 'view', 'bundle_product.view'),
-//                                 (gen_random_uuid(), 'bundle_product', 'create', 'bundle_product.create'),
-//                                 (gen_random_uuid(), 'bundle_product', 'update', 'bundle_product.update'),
-//                                 (gen_random_uuid(), 'bundle_product', 'delete', 'bundle_product.delete'),
-//                                 (gen_random_uuid(), 'bundle_product', 'status_update', 'bundle_product.status_update'),
-
-//                                 --Customer
-//                                     (gen_random_uuid(), 'customer', 'view', 'customer.view'),
-//                                 (gen_random_uuid(), 'customer', 'create', 'customer.create'),
-//                                 (gen_random_uuid(), 'customer', 'update', 'customer.update'),
-//                                 (gen_random_uuid(), 'customer', 'delete', 'customer.delete'),
-//                                 (gen_random_uuid(), 'customer', 'status_update', 'customer.status_update'),
-//                                 (gen_random_uuid(), 'customer', 'view_details', 'customer.view_details'),
-//                                 (gen_random_uuid(), 'customer', 'export_excel', 'customer.export_excel'),
-
 //                                 --Role Management
 //                                     (gen_random_uuid(), 'role_management', 'view', 'role_management.view'),
 //                                     (gen_random_uuid(), 'role_management', 'create', 'role_management.create'),

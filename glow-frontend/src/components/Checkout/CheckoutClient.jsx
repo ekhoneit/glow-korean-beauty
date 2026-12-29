@@ -70,9 +70,6 @@ export default function CheckoutClient({ initialContact = null }) {
   const { storeSettings } = useStoreSettings();
   const storeDeliveryCharges = getStoreDeliveryCharges(storeSettings);
 
-  // Coupon state
-  const [appliedCoupon, setAppliedCoupon] = useState(null);
-  const [couponDiscount, setCouponDiscount] = useState(0);
 
   // Order Bump state
   const [includeBump, setIncludeBump] = useState(false);
@@ -232,16 +229,6 @@ export default function CheckoutClient({ initialContact = null }) {
       return total + price * qty;
     }, 0);
   }, [checkoutItems]);
-
-  const handleCouponApplied = useCallback((coupon, discount) => {
-    setAppliedCoupon(coupon);
-    setCouponDiscount(discount);
-  }, []);
-
-  const handleCouponRemoved = useCallback(() => {
-    setAppliedCoupon(null);
-    setCouponDiscount(0);
-  }, []);
 
   // Handle removing item
   const handleRemoveItem = useCallback(
@@ -425,10 +412,7 @@ export default function CheckoutClient({ initialContact = null }) {
       }
 
       const subtotalAfterDiscount = subtotalBeforeDiscount - totalProductDiscount;
-      const couponDiscountAmount = couponDiscount || 0;
-
-      let grandTotal =
-        subtotalAfterDiscount + totalVAT + shippingCost - couponDiscountAmount;
+      let grandTotal = subtotalAfterDiscount + totalVAT + shippingCost;
       grandTotal = Math.max(0, grandTotal);
 
       // combo packs go to the order as bundles (the server adds their products itself)
@@ -562,7 +546,6 @@ export default function CheckoutClient({ initialContact = null }) {
           (watch("payment") || "cod") === "cod" ? "COD" : "OnlinePayment",
         totalAmount: Math.ceil(subtotalBeforeDiscount),
         discount: Math.ceil(totalProductDiscount),
-        voucher_promo: Math.ceil(couponDiscountAmount),
         tax: Math.ceil(totalVAT),
         shippingCost: Math.ceil(shippingCost),
         grandTotal: Math.ceil(grandTotal),
@@ -573,8 +556,6 @@ export default function CheckoutClient({ initialContact = null }) {
         items: apiItems,
         bundleItems: apiBundles,
         orderType: isBuyNow ? "buy_now" : "cart",
-        couponCode: appliedCoupon?.code || null,
-        couponDiscount: couponDiscountAmount || 0,
         customerEmail: data.email || null,
         userAgent: typeof window !== "undefined" ? window.navigator?.userAgent : null,
         // Meta Conversions API: lets the server send this Purchase (deduplicated with the Pixel)
@@ -830,10 +811,6 @@ export default function CheckoutClient({ initialContact = null }) {
             onCheckoutSubmit={onCheckoutSubmit}
             isBuyNow={isBuyNow}
             deliveryCharges={deliveryCharges}
-            onCouponApplied={handleCouponApplied}
-            onCouponRemoved={handleCouponRemoved}
-            appliedCoupon={appliedCoupon}
-            couponDiscount={couponDiscount}
             placeOrderRef={placeOrderRef}
             onRemoveItem={handleRemoveItem}
             onUpdateQuantity={handleUpdateQuantity}
@@ -877,10 +854,6 @@ export default function CheckoutClient({ initialContact = null }) {
                 onCheckoutSubmit={onCheckoutSubmit}
                 isBuyNow={isBuyNow}
                 deliveryCharges={deliveryCharges}
-                onCouponApplied={handleCouponApplied}
-                onCouponRemoved={handleCouponRemoved}
-                appliedCoupon={appliedCoupon}
-                couponDiscount={couponDiscount}
                 placeOrderRef={placeOrderRef}
                 onRemoveItem={handleRemoveItem}
                 onUpdateQuantity={handleUpdateQuantity}
@@ -911,10 +884,6 @@ export default function CheckoutClient({ initialContact = null }) {
               onCheckoutSubmit={onCheckoutSubmit}
               isBuyNow={isBuyNow}
               deliveryCharges={deliveryCharges}
-              onCouponApplied={handleCouponApplied}
-              onCouponRemoved={handleCouponRemoved}
-              appliedCoupon={appliedCoupon}
-              couponDiscount={couponDiscount}
               placeOrderRef={placeOrderRef}
               onRemoveItem={handleRemoveItem}
               onUpdateQuantity={handleUpdateQuantity}

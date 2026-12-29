@@ -107,7 +107,7 @@ export default async function Footer() {
     {
       icon: Gift,
       title: "Special Rewards",
-      desc: "Exclusive deals, coupons and rewards for our loyal customers",
+      desc: "Exclusive deals and rewards for our loyal customers",
     },
   ];
 

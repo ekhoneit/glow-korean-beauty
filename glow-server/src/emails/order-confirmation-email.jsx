@@ -329,7 +329,7 @@ const OrderConfirmationEmail = ({
                                 React.createElement(
                                     Text,
                                     { style: priceLabelStyle },
-                                    note?.includes('Coupon Code') ? 'Coupon Discount:' : 'Voucher Discount:'
+                                    'Voucher Discount:'
                                 )
                             ),
                             React.createElement(

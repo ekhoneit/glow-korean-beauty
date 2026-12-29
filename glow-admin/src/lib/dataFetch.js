@@ -324,20 +324,6 @@ export const useOrdersWithoutInvoices = (page = 1, limit = 20, search = '') => {
 };
 
 
-// ---------------------- COUPON --------------------------
-export const useCoupons = () => {
-    const { data, error, isLoading, isValidating, mutate } = useSWR(
-        `${API_URL}/api/coupon`, fetcher);
-
-    return {
-        data,
-        error,
-        isLoading,
-        isValidating,
-        mutate,
-        isEmpty: !isLoading && !error && data?.length === 0,
-    };
-};
 
 
 // ---------------------- DISCOUNT CAMPAIGN --------------------------

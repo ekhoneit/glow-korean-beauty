@@ -220,7 +220,6 @@ const RolePermissionManager = () => {
             warranty: { bg: "bg-rose-500", hover: "hover:bg-rose-50", border: "border-rose-200", text: "text-rose-600" },
             order: { bg: "bg-sky-500", hover: "hover:bg-sky-50", border: "border-sky-200", text: "text-sky-600" },
             invoice: { bg: "bg-red-500", hover: "hover:bg-red-50", border: "border-red-200", text: "text-red-600" },
-            coupon: { bg: "bg-fuchsia-500", hover: "hover:bg-fuchsia-50", border: "border-fuchsia-200", text: "text-fuchsia-600" },
             discount: { bg: "bg-purple-500", hover: "hover:bg-purple-50", border: "border-purple-200", text: "text-purple-600" },
             bundle_product: { bg: "bg-primary", hover: "hover:bg-teal-50", border: "border-teal-200", text: "text-teal-600" },
             customer: { bg: "bg-cyan-500", hover: "hover:bg-cyan-50", border: "border-cyan-200", text: "text-cyan-600" },

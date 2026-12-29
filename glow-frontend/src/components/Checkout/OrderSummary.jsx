@@ -6,8 +6,7 @@ import Link from "next/link";
 import React, { useState, useEffect, useCallback } from "react";
 import { FaBox, FaMinus, FaPlus } from "react-icons/fa";
 import { FiCheck } from "react-icons/fi";
-import { Trash2, ShoppingBag, Receipt, Truck, Tag, Percent, CreditCard } from "lucide-react";
-import toast from "react-hot-toast";
+import { Trash2, ShoppingBag, Receipt, Truck, Tag, CreditCard } from "lucide-react";
 import { calculateDeliveryCharges } from "@/lib/deliveryCharge";
 import { isHexColor, getColorName, getVariantColorInfo, getVariantDisplayLabel } from "@/lib/variantHelpers";
 
@@ -50,10 +49,6 @@ const OrderSummary = ({
   onCheckoutSubmit,
   cartType = "regular",
   isBuyNow = false,
-  onCouponApplied,
-  onCouponRemoved,
-  appliedCoupon: externalAppliedCoupon = null,
-  couponDiscount: externalCouponDiscount = 0,
   placeOrderRef,
   onRemoveItem,
   onUpdateQuantity,
@@ -68,13 +63,6 @@ const OrderSummary = ({
 
   // Terms & Conditions state (Checked by default)
   const [termsAgreed, setTermsAgreed] = useState(true);
-
-  // Coupon state
-  const [couponCode, setCouponCode] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState(externalAppliedCoupon);
-  const [couponError, setCouponError] = useState("");
-  const [couponSuccess, setCouponSuccess] = useState("");
-  const [validatingCoupon, setValidatingCoupon] = useState(false);
 
   // IntersectionObserver for Place Order button docking on mobile
   const mainButtonRef = React.useRef(null);
@@ -95,9 +83,6 @@ const OrderSummary = ({
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    setAppliedCoupon(externalAppliedCoupon);
-  }, [externalAppliedCoupon]);
 
   // Format price helper with proper font-black Taka symbol
   const renderPrice = (price) => {
@@ -171,31 +156,11 @@ const OrderSummary = ({
         ? currentCharges.outsideDhaka
         : currentCharges.insideDhaka;
 
-    const calculateCouponDiscount = () => {
-      if (!appliedCoupon) return 0;
-      let discount = 0;
-      const discountValue = parseFloat(appliedCoupon.discountValue || 0);
-
-      if (appliedCoupon.discountType === "Fixed") {
-        discount = discountValue;
-      } else if (appliedCoupon.discountType === "Percentage") {
-        discount = (subtotalAfterDiscount * discountValue) / 100;
-        if (appliedCoupon.maxDiscountAmount) {
-          const maxDiscount = parseFloat(appliedCoupon.maxDiscountAmount);
-          if (discount > maxDiscount) discount = maxDiscount;
-        }
-      }
-      return Math.min(discount, subtotalAfterDiscount);
-    };
-
-    const couponDiscount = externalCouponDiscount || calculateCouponDiscount();
-
     const finalTotal = Math.max(
       0,
       subtotalAfterDiscount +
         totalVAT +
-        shippingCost -
-        couponDiscount
+        shippingCost
     );
 
     return {
@@ -204,14 +169,11 @@ const OrderSummary = ({
       totalVAT,
       subtotalAfterDiscount,
       shippingCost,
-      couponDiscount,
       finalTotal,
     };
   }, [
     cart,
     watch,
-    appliedCoupon,
-    externalCouponDiscount,
     externalDeliveryCharges,
     orderBumpItem,
     orderBumpDiscount,
@@ -331,15 +293,6 @@ const OrderSummary = ({
         )}
       </div>
     );
-  };
-
-  const handleApplyCoupon = () => {
-    if (!couponCode.trim()) {
-      setCouponError("Please enter a coupon code");
-      return;
-    }
-    // Coupon validation logic can be plugged here
-    toast.error("Invalid coupon code");
   };
 
   if (cart.length === 0) {
@@ -560,17 +513,6 @@ const OrderSummary = ({
           </span>
         </div>
 
-        {totals.couponDiscount > 0 && (
-          <div className="flex justify-between items-center text-sm text-[#B88348]">
-            <span className="flex items-center gap-2">
-              <Percent size={15} className="text-[#B88348]" />
-              Coupon Discount
-            </span>
-            <span className="font-semibold">
-              -{renderPrice(totals.couponDiscount)}
-            </span>
-          </div>
-        )}
 
         <div className="border-t-2 border-gray-100 pt-3 mt-3 flex justify-between items-center text-lg font-bold">
           <span className="flex items-center gap-2 text-gray-900">
