@@ -10,7 +10,7 @@ import CourierSettlementPanel from "./CourierSettlementPanel";
 import OrderUpsellPanel from "./OrderUpsellPanel";
 import OrderCustomerCard from "./OrderCustomerCard";
 
-import { ORDER_STATUS_OPTIONS, normalizeOrderStatus, formatOrderStatusDisplay, isOrderWithCourier, COURIER_ONLY_STATUSES, getManualStatusOptions } from "@/app/(dashboard)/online-order/page";
+import { ORDER_STATUS_OPTIONS, normalizeOrderStatus, formatOrderStatusDisplay, isOrderWithCourier, isStatusLocked, COURIER_ONLY_STATUSES, getManualStatusOptions } from "@/app/(dashboard)/online-order/page";
 
 const OrderManageModal = ({ isOpen, onClose, order, onSuccess, onRefresh }) => {
     const [loading, setLoading] = useState(false);
@@ -150,14 +150,14 @@ const OrderManageModal = ({ isOpen, onClose, order, onSuccess, onRefresh }) => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                         Update Order Status <span className="text-rose-500">*</span>
                     </label>
-                    {isOrderWithCourier(order) && (
+                    {isStatusLocked(order) && (
                         <div className="mb-2 p-2.5 rounded-md bg-sky-50 border border-sky-200 text-xs text-sky-800">
-                            This parcel is with <b>{order?.shipment?.courier === "PATHAO" ? "Pathao" : "Steadfast"}</b>. Its status updates automatically from the courier and can&apos;t be changed here.
+                            This order was submitted to <b>{order?.shipment?.courier === "PATHAO" ? "Pathao" : "Steadfast"}</b>. Its status updates only from the courier and can&apos;t be changed here.
                         </div>
                     )}
                     <select
                         {...register("status", { required: true })}
-                        disabled={isOrderWithCourier(order)}
+                        disabled={isStatusLocked(order)}
                         className="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition cursor-pointer text-sm disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed"
                     >
                         {getManualStatusOptions(normalizeOrderStatus(order?.status)).map((status) => (
@@ -214,8 +214,8 @@ const OrderManageModal = ({ isOpen, onClose, order, onSuccess, onRefresh }) => {
 
                     <button
                         type="submit"
-                        disabled={!isValid || loading || isOrderWithCourier(order)}
-                        className={`px-4 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || isOrderWithCourier(order)
+                        disabled={!isValid || loading || isStatusLocked(order)}
+                        className={`px-4 py-2 rounded font-medium transition-all duration-200 ${!isValid || loading || isStatusLocked(order)
                             ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                             : "bg-secound hover:bg-secound-hover text-white cursor-pointer"
                             }`}

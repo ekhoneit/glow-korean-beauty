@@ -57,6 +57,10 @@ export const COURIER_ONLY_STATUSES = ["InCourier", "Shipped"];
 // Once a parcel is with Steadfast/Pathao, its status is driven by the courier API
 export const isOrderWithCourier = (order) =>
     Boolean(order?.shipment && !["Cancelled", "Returned"].includes(order.shipment.status));
+// Once submitted to the courier the status never changes by hand, even after the courier cancelled or
+// returned the parcel (the courier's own updates still come in)
+export const isStatusLocked = (order) =>
+    Boolean(order?.shipment) || COURIER_ONLY_STATUSES.includes(normalizeOrderStatus(order?.status));
 // The statuses the team works with: Follow-up (Pending, Confirmed, Cancelled, Fake) and
 // Packaging (To Pack = Confirmed, Packing, Ready To Ship, then the courier's own statuses).
 // Ship Later, Pre-order, Missing, Lost and Trash are not used there, so they are not offered;
@@ -853,8 +857,8 @@ const Order = () => {
     const handleStatusChange = async (item, newStatus) => {
         const previousStatus = item.status;
         const normalizedNew = normalizeOrderStatus(newStatus);
-        if (isOrderWithCourier(item) || COURIER_ONLY_STATUSES.includes(normalizedNew)) {
-            toast.error("This status is controlled automatically by the courier.");
+        if (isStatusLocked(item) || COURIER_ONLY_STATUSES.includes(normalizedNew)) {
+            toast.error("This order was submitted to the courier — its status can not be changed.");
             return;
         }
         if (normalizeOrderStatus(previousStatus) === normalizedNew) return;
@@ -2336,9 +2340,9 @@ const Order = () => {
                                                 </td>
 
                                                 <td className="px-4 py-3 text-sm align-middle whitespace-nowrap">
-                                                    {isOrderWithCourier(item) ? (
+                                                    {isStatusLocked(item) ? (
                                                         <span
-                                                            title={`Auto-updated from ${item.shipment?.courier === "PATHAO" ? "Pathao" : "Steadfast"} — cannot be changed by hand`}
+                                                            title={`Submitted to ${item.shipment?.courier === "PATHAO" ? "Pathao" : "Steadfast"} — the status can not be changed by hand`}
                                                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border cursor-default ${getOrderStatusStyle(item.status)}`}
                                                         >
                                                             <Lock className="w-3 h-3 opacity-70" />

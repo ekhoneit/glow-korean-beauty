@@ -18,7 +18,7 @@ import { apiClient } from "@/lib/apiClient";
 import { getProductThumbnail } from "@/utils/productImage";
 import { clientPDFGenerator, printPDFBlob } from "@/lib/invoicePDF";
 import DispatchModal from "@/components/modal/CourierModal/DispatchModal";
-import { normalizeOrderStatus, isOrderWithCourier } from "@/app/(dashboard)/online-order/page";
+import { normalizeOrderStatus, isOrderWithCourier, isStatusLocked } from "@/app/(dashboard)/online-order/page";
 import { courierStatusInfo, courierName } from "@/lib/courierStatuses";
 import { getSettlement } from "@/components/modal/OrderModal/CourierSettlementPanel";
 
@@ -596,7 +596,7 @@ function PackagingContent() {
                         <div className="font-mono text-[13px] font-semibold text-slate-900 truncate">{o.orderNumber}</div>
                         <div className="flex items-center gap-1 text-[11px] text-slate-500 mt-0.5"><Clock className="w-3 h-3" /> {timeAgo(o.orderDate || o.createdAt)}</div>
                         <span className={`inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md border text-[11px] font-semibold ${STATUS_STYLE[st] || "bg-slate-50 text-slate-600 border-slate-200"}`}>
-                          {isOrderWithCourier(o) && <Lock className="w-3 h-3 opacity-70" />}
+                          {isStatusLocked(o) && <Lock className="w-3 h-3 opacity-70" />}
                           {STATUS_LABEL[st] || st}
                         </span>
                         {o.shipment && (() => {
