@@ -6,12 +6,39 @@ const { readAdvanceInput, applyOrderAdvance } = require('../utils/orderAdvance')
 const { confirmStamp } = require('../utils/orderConfirm');
 const agentTime = require('../services/agentTime');
 const { taskFieldsForOrder } = require('../utils/followUpSync');
+const distribution = require('../utils/orderDistribution');
+
+// Who handles the order after someone acts on it. On Click: whoever acted. On Assign / Auto: the
+// employee it was given to keeps it (a manager helping out does not take it away); the actions'
+// logs still record who did what, so Agent Performance stays right.
+async function ownerAfterAction(task, agentId, agentName) {
+  const { mode } = await distribution.readSettings();
+  if (mode !== "ON_CLICK" && task.assignedAgentId) {
+    return { assignedAgentId: task.assignedAgentId, assignedAgentName: task.assignedAgentName };
+  }
+  return {
+    assignedAgentId: agentId || task.assignedAgentId,
+    assignedAgentName: agentId ? agentName : task.assignedAgentName || agentName,
+  };
+}
+
+// Order Distribution: an employee who only sees their own orders may only work those
+async function blockOthersTask(req, res, task) {
+  const access = await distribution.accessFor(req.user);
+  if (distribution.mayWork(access, task, req.user)) return false;
+  res.status(403).json({ success: false, message: "This order is assigned to another employee" });
+  return true;
+}
 
 // An order that is with the courier is controlled by Steadfast/Pathao only
+// Once submitted to the courier (even if it later cancelled or returned it) the status is never changed by hand
 const isWithCourier = async (orderId) => {
   if (!orderId) return false;
-  const sh = await prisma.shipment.findUnique({ where: { orderId }, select: { status: true } });
-  return Boolean(sh && !["Cancelled", "Returned"].includes(sh.status));
+  const [sh, ord] = await Promise.all([
+    prisma.shipment.findUnique({ where: { orderId }, select: { status: true } }),
+    prisma.onlineOrder.findUnique({ where: { id: orderId }, select: { status: true } }),
+  ]);
+  return Boolean(sh) || ["InCourier", "Shipped"].includes(ord?.status);
 };
 
 // Helper: compute customer's delivery success rate & history badge from Order table
@@ -134,10 +161,16 @@ exports.getFollowUps = async (req, res) => {
     const { bucket, status, agentId, search, minAmount, startDate, endDate } =
       req.query;
 
-    const where = {};
+    // AUTO mode shares new orders out before the list is read
+    await distribution.autoDistribute();
+    const access = await distribution.accessFor(req.user);
+    // an employee (On Assign / Auto) sees only the orders assigned to them
+    const mine = access.restricted ? { assignedAgentId: req.user.id } : {};
+
+    const where = { ...mine };
     if (bucket && bucket !== "ALL") where.bucket = bucket;
     if (status && status !== "ALL") where.status = status;
-    if (agentId && agentId !== "ALL") where.assignedAgentId = agentId;
+    if (!access.restricted && agentId && agentId !== "ALL") where.assignedAgentId = agentId === "UNASSIGNED" ? null : agentId;
     if (minAmount && Number(minAmount) > 0) {
       where.totalAmount = { gte: Number(minAmount) };
     }
@@ -168,6 +201,7 @@ exports.getFollowUps = async (req, res) => {
       },
       orderBy: [{ createdAt: "desc" }],
     }), prisma.followUpTask.findMany({
+      where: mine,
       select: {
         id: true,
         bucket: true,
@@ -265,7 +299,7 @@ exports.getFollowUps = async (req, res) => {
           address: r.shippingAddress || null,
           // the order's own status (Update Status in Manage) and whether the courier controls it
           orderStatus: r.status,
-          withCourier: Boolean(r.shipment && !["Cancelled", "Returned"].includes(r.shipment.status)),
+          withCourier: Boolean(r.shipment) || ["InCourier", "Shipped"].includes(r.status),
         });
       }
     }
@@ -288,6 +322,7 @@ exports.getFollowUps = async (req, res) => {
       },
       bucketCounts,
       cycleDays: await getCycleDays(),
+      distribution: { mode: access.mode, restricted: access.restricted, canAssign: access.canAssign },
     });
   } catch (error) {
     console.error("getFollowUps error:", error);
@@ -488,6 +523,8 @@ const performFollowUpSync = async () => {
       }
     }
 
+    // AUTO mode: share the new orders out right away
+    await distribution.autoDistribute({ force: true });
     return { createdCount, movedCount };
 };
 exports.performFollowUpSync = performFollowUpSync;
@@ -522,9 +559,12 @@ exports.claimFollowUpTask = async (req, res) => {
         .json({ success: false, message: "Follow-up task not found" });
     }
 
+    if (await blockOthersTask(req, res, existing)) return;
     agentTime.openHandle(req.user, { taskId: id, source: "FOLLOW_UP" });
 
-    if (!existing.assignedAgentId && req.user) {
+    // On Assign / Auto: orders are given out, opening one does not take it
+    const { mode } = await distribution.readSettings();
+    if (mode === "ON_CLICK" && !existing.assignedAgentId && req.user) {
       // kept in the task's history (and the Excel "Agent History"); not counted as a call
       await prisma.followUpLog.create({
         data: {
@@ -567,6 +607,7 @@ exports.logFollowUpCall = async (req, res) => {
         .status(404)
         .json({ success: false, message: "Follow-up task not found" });
     }
+    if (await blockOthersTask(req, res, existing)) return;
 
     const newAttemptCount = existing.attemptCount + 1;
     let nextStatus = status || existing.status;
@@ -609,8 +650,7 @@ exports.logFollowUpCall = async (req, res) => {
         attemptCount: newAttemptCount,
         status: nextStatus,
         // whoever acted last handles the task now
-        assignedAgentId: agentId || existing.assignedAgentId,
-        assignedAgentName: agentId ? agentName : existing.assignedAgentName || agentName,
+        ...(await ownerAfterAction(existing, agentId, agentName)),
         lastContactedAt: new Date(),
         nextFollowUpAt: parsedNextDate || existing.nextFollowUpAt,
         notes: note || existing.notes,
@@ -633,6 +673,10 @@ exports.assignFollowUpAgent = async (req, res) => {
   try {
     const id = Number(req.params.id);
     const { assignedAgentId, assignedAgentName } = req.body;
+    const access = await distribution.accessFor(req.user);
+    if (access.mode !== "ON_CLICK" && !access.canAssign) {
+      return res.status(403).json({ success: false, message: "Only a manager can assign orders" });
+    }
 
     const updated = await prisma.followUpTask.update({
       where: { id },
@@ -669,6 +713,7 @@ exports.convertFollowUpToOrder = async (req, res) => {
         .status(404)
         .json({ success: false, message: "Follow-up task not found" });
     }
+    if (await blockOthersTask(req, res, task)) return;
 
     const agentName = req.user?.name || req.user?.email || "Sales Agent";
     const agentId = req.user?.id || null;
@@ -677,7 +722,7 @@ exports.convertFollowUpToOrder = async (req, res) => {
     let recoveredAmount = Number(task.totalAmount || 0);
 
     if (await isWithCourier(task.orderId)) {
-      return res.status(409).json({ success: false, message: "This order is already with the courier — its status updates automatically." });
+      return res.status(409).json({ success: false, message: "This order was submitted to the courier — its status can not be changed." });
     }
 
     if (task.orderId) {
@@ -848,8 +893,7 @@ exports.convertFollowUpToOrder = async (req, res) => {
         orderNumber: finalOrderNumber,
         convertedOrderId: finalOrderId,
         recoveredRevenue: recoveredAmount,
-        assignedAgentId: agentId || task.assignedAgentId,
-        assignedAgentName: agentId ? agentName : task.assignedAgentName || agentName,
+        ...(await ownerAfterAction(task, agentId, agentName)),
         lastContactedAt: new Date(),
       },
       include: { logs: { orderBy: { createdAt: "desc" } } },
@@ -882,12 +926,13 @@ exports.cancelFollowUpOrder = async (req, res) => {
         .status(404)
         .json({ success: false, message: "Follow-up task not found" });
     }
+    if (await blockOthersTask(req, res, task)) return;
 
     const agentName = req.user?.name || req.user?.email || "Sales Agent";
     const agentId = req.user?.id || null;
 
     if (await isWithCourier(task.orderId)) {
-      return res.status(409).json({ success: false, message: "This order is already with the courier — cancel it from Steadfast / Pathao." });
+      return res.status(409).json({ success: false, message: "This order was submitted to the courier — its status can not be changed." });
     }
 
     if (task.orderId) {
@@ -921,8 +966,7 @@ exports.cancelFollowUpOrder = async (req, res) => {
         bucket: "CANCELLED",
         followUpType: "Cancelled Order",
         status: "Not Interested",
-        assignedAgentId: agentId || task.assignedAgentId,
-        assignedAgentName: agentId ? agentName : task.assignedAgentName || agentName,
+        ...(await ownerAfterAction(task, agentId, agentName)),
         lastContactedAt: new Date(),
         notes: note || task.notes,
       },
@@ -952,8 +996,9 @@ exports.markFollowUpFake = async (req, res) => {
     if (!task) {
       return res.status(404).json({ success: false, message: "Follow-up task not found" });
     }
+    if (await blockOthersTask(req, res, task)) return;
     if (await isWithCourier(task.orderId)) {
-      return res.status(409).json({ success: false, message: "This order is already with the courier — it cannot be marked Fake from here." });
+      return res.status(409).json({ success: false, message: "This order was submitted to the courier — its status can not be changed." });
     }
 
     const agentName = req.user?.name || req.user?.email || "Sales Agent";
@@ -980,8 +1025,7 @@ exports.markFollowUpFake = async (req, res) => {
         bucket: "FAKE",
         followUpType: "Fake Order",
         status: "Archived",
-        assignedAgentId: agentId || task.assignedAgentId,
-        assignedAgentName: agentId ? agentName : task.assignedAgentName || agentName,
+        ...(await ownerAfterAction(task, agentId, agentName)),
         lastContactedAt: new Date(),
         notes: note || task.notes,
       },
@@ -1018,13 +1062,14 @@ exports.moveFollowUpTask = async (req, res) => {
 
     const task = await prisma.followUpTask.findUnique({ where: { id } });
     if (!task) return res.status(404).json({ success: false, message: "Follow-up task not found" });
+    if (await blockOthersTask(req, res, task)) return;
 
     let order = { status: target, grandTotal: task.totalAmount };
     if (task.orderId) {
       const ord = await prisma.onlineOrder.findUnique({ where: { id: task.orderId }, select: { id: true, status: true, grandTotal: true } });
       if (ord) {
         if (await isWithCourier(task.orderId)) {
-          return res.status(409).json({ success: false, message: "This order is already with the courier — its status comes from Steadfast / Pathao." });
+          return res.status(409).json({ success: false, message: "This order was submitted to the courier — its status can not be changed." });
         }
         if (ord.status !== target) {
           return res.status(409).json({ success: false, message: `Change the order to ${target} first` });
@@ -1052,8 +1097,7 @@ exports.moveFollowUpTask = async (req, res) => {
       where: { id },
       data: {
         ...data,
-        assignedAgentId: agentId || task.assignedAgentId,
-        assignedAgentName: agentId ? agentName : task.assignedAgentName || agentName,
+        ...(await ownerAfterAction(task, agentId, agentName)),
         lastContactedAt: new Date(),
       },
       include: { logs: { orderBy: { createdAt: "desc" } } },
@@ -1070,6 +1114,9 @@ exports.updateFollowUpStatus = async (req, res) => {
   try {
     const id = Number(req.params.id);
     const { status } = req.body;
+    const current = await prisma.followUpTask.findUnique({ where: { id }, select: { id: true, assignedAgentId: true } });
+    if (!current) return res.status(404).json({ success: false, message: "Follow-up task not found" });
+    if (await blockOthersTask(req, res, current)) return;
     const updated = await prisma.followUpTask.update({
       where: { id },
       data: { status },
@@ -1508,6 +1555,7 @@ const updateFollowUpCustomer = async (req, res) => {
     const id = Number(req.params.id);
     const task = await prisma.followUpTask.findUnique({ where: { id } });
     if (!task) return res.status(404).json({ success: false, message: "Task not found" });
+    if (await blockOthersTask(req, res, task)) return;
 
     if (task.orderId) {
       const r = await o.applyOrderCustomer(task.orderId, v);

@@ -9,6 +9,7 @@ import { apiClient } from "@/lib/apiClient";
 // these values re-run forever ("Maximum update depth exceeded").
 const EMPTY_ARRAY = [];
 const EMPTY_OBJECT = {};
+const DEFAULT_DISTRIBUTION = { mode: "ON_CLICK", restricted: false, canAssign: false };
 
 // Prisma sends Decimal fields as strings; keep the order's payment figures numeric
 const MONEY_KEYS = ["totalAmount", "shippingCost", "discount", "grandTotal", "paidAmount", "dueAmount", "advanceAmount"];
@@ -21,13 +22,16 @@ function orderPaymentFrom(payment, previous) {
 }
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
-const CACHE_KEY = "vg_followups_cache_v1";
+const CACHE_KEY = "vg_followups_cache_v2";
 
 function readFollowUpCache() {
   if (typeof window === "undefined") return undefined;
   try {
     const raw = window.localStorage.getItem(CACHE_KEY);
-    return raw ? JSON.parse(raw) : undefined;
+    const cached = raw ? JSON.parse(raw) : undefined;
+    // with Order Distribution on, each person sees other orders: never show a saved list
+    if (cached?.distribution && cached.distribution.mode !== "ON_CLICK") return undefined;
+    return cached;
   } catch {
     return undefined;
   }
@@ -36,6 +40,10 @@ function readFollowUpCache() {
 function writeFollowUpCache(payload) {
   if (typeof window === "undefined" || !payload?.tasks) return;
   try {
+    if (payload.distribution && payload.distribution.mode !== "ON_CLICK") {
+      window.localStorage.removeItem(CACHE_KEY);
+      return;
+    }
     window.localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
   } catch {}
 }
@@ -391,6 +399,26 @@ export function useFollowUps() {
     return res;
   };
 
+  // Order Distribution: give orders to an employee (agentId null takes them back)
+  const assignTasks = async (taskIds, agentId) => {
+    const res = await apiClient("/api/follow-ups/assign", {
+      method: "POST",
+      body: JSON.stringify({ taskIds, agentId: agentId || null }),
+    });
+    if (res.success && Array.isArray(res.tasks)) {
+      const byId = new Map(res.tasks.map((t) => [t.id, t]));
+      mutate(
+        (current) => {
+          if (!current?.tasks) return current;
+          const nextTasks = current.tasks.map((t) => (byId.has(t.id) ? { ...t, ...byId.get(t.id) } : t));
+          return { ...current, tasks: nextTasks };
+        },
+        { revalidate: true }
+      );
+    }
+    return res;
+  };
+
   const syncFollowUps = async () => {
     const res = await apiClient("/api/follow-ups/sync", { method: "POST" });
     await mutate();
@@ -410,6 +438,8 @@ export function useFollowUps() {
     bucketCounts: data?.bucketCounts || EMPTY_OBJECT,
     // days after delivery before an order shows in the Follow Up tab
     cycleDays: data?.cycleDays ?? 30,
+    // Order Distribution: { mode, restricted (sees only own orders), canAssign }
+    distribution: data?.distribution || DEFAULT_DISTRIBUTION,
     isLoading: isLoading && !data,
     error,
     mutate,
@@ -419,6 +449,7 @@ export function useFollowUps() {
     cancelOrder,
     markFake,
     moveTask,
+    assignTasks,
     syncFollowUps,
   };
 }

@@ -59,8 +59,6 @@ const createOrder = async (req, res) => {
             paymentMethod = "COD",
             items = [],
             bundleItems = [],
-            couponCode = null,
-            couponDiscount = 0,
             pointsToRedeem = 0,
             pointsDiscount = 0
         } = req.body;
@@ -426,50 +424,6 @@ const createOrder = async (req, res) => {
         }
 
         // ============================================
-        // VALIDATE COUPON
-        // ============================================
-        let validatedCoupon = null;
-        let calculatedCouponDiscount = 0;
-
-        if (couponCode) {
-            validatedCoupon = await prisma.coupon.findFirst({
-                where: {
-                    code: couponCode.toUpperCase(),
-                    active: true,
-                    OR: [
-                        { startAt: { lte: new Date() } },
-                        { startAt: null }
-                    ],
-                    OR: [
-                        { endAt: { gte: new Date() } },
-                        { endAt: null }
-                    ]
-                }
-            });
-
-            if (!validatedCoupon) {
-                return errorResponse(res, "Invalid or expired coupon code", 400);
-            }
-
-            if (validatedCoupon.minOrderAmount && parseFloat(totalAmount) < parseFloat(validatedCoupon.minOrderAmount)) {
-                return errorResponse(
-                    res,
-                    `Minimum order amount of ৳${validatedCoupon.minOrderAmount} required for this coupon`,
-                    400
-                );
-            }
-
-            if (validatedCoupon.discountType === 'Percentage') {
-                calculatedCouponDiscount = (parseFloat(totalAmount) * parseFloat(validatedCoupon.discountValue)) / 100;
-                if (validatedCoupon.maxDiscountAmount && calculatedCouponDiscount > parseFloat(validatedCoupon.maxDiscountAmount)) {
-                    calculatedCouponDiscount = parseFloat(validatedCoupon.maxDiscountAmount);
-                }
-            } else if (validatedCoupon.discountType === 'Fixed') {
-                calculatedCouponDiscount = parseFloat(validatedCoupon.discountValue);
-            }
-        }
-
-        // ============================================
         // TRANSACTION - All DB operations
         // ============================================
         const order = await prisma.$transaction(async (tx) => {
@@ -504,7 +458,7 @@ const createOrder = async (req, res) => {
                     throw new Error(`Invalid points discount calculation. ${pointsToRedeemInt} points should equal ৳${pointsToRedeemInt}`);
                 }
 
-                const payableAmount = parseFloat(grandTotal) - calculatedCouponDiscount;
+                const payableAmount = parseFloat(grandTotal);
                 if (pointsDiscountFloat > payableAmount) {
                     throw new Error(`Cannot redeem ${pointsToRedeemInt} points. Maximum redeemable: ${Math.floor(payableAmount)} points`);
                 }
@@ -523,7 +477,7 @@ const createOrder = async (req, res) => {
             // ============================================
             // 2. CREATE ORDER
             // ============================================
-            const voucherPromoTotal = calculatedCouponDiscount + pointsDiscountFloat;
+            const voucherPromoTotal = pointsDiscountFloat;
             const finalGrandTotal = parseFloat(grandTotal) - pointsDiscountFloat;
             const finalDueAmount = parseFloat(dueAmount) - pointsDiscountFloat;
 
@@ -557,7 +511,6 @@ const createOrder = async (req, res) => {
             const ipMeta = clientIp ? `[IP: ${clientIp}]` : '';
 
             let finalNote = note || '';
-            if (validatedCoupon) finalNote += `\nCoupon Code: ${couponCode.toUpperCase()}`;
             if (pointsToRedeemInt > 0) finalNote += `\nRedeemed ${pointsToRedeemInt} loyalty points`;
             if (deviceMeta) finalNote += `\n${deviceMeta}`;
             if (ipMeta) finalNote += `\n${ipMeta}`;
@@ -774,16 +727,6 @@ const createOrder = async (req, res) => {
                 }
             }
 
-            // ============================================
-            // 6. UPDATE COUPON USAGE
-            // ============================================
-            if (validatedCoupon) {
-                await tx.coupon.update({
-                    where: { id: validatedCoupon.id },
-                    data: { redeemedCount: { increment: 1 } }
-                });
-            }
-
             return newOrder;
         }, {
             timeout: 15000,
@@ -893,6 +836,8 @@ const createOrder = async (req, res) => {
         } catch (fuErr) {
             console.warn("Follow-up create on order failed:", fuErr.message);
         }
+        // Order Distribution (Auto): give the new order to an employee now
+        require('../utils/orderDistribution').autoDistribute({ force: true });
 
         // Courier fraud check in the background: ready when the team opens the order
         require('../services/courier/fraudCheckService').checkInBackground(
@@ -914,9 +859,6 @@ const createOrder = async (req, res) => {
         // SUCCESS RESPONSE
         // ============================================
         let successMessage = "Order created successfully";
-        if (validatedCoupon) {
-            successMessage += ` with coupon ${couponCode}`;
-        }
         if (pointsToRedeemInt > 0) {
             successMessage += ` and ${pointsToRedeemInt} loyalty points redeemed (৳${pointsDiscountFloat} discount)`;
         }
@@ -1223,9 +1165,10 @@ const updateOrder = async (req, res) => {
                 if (["InCourier", "Shipped"].includes(nextNorm)) {
                     return errorResponse(res, "This status is set automatically when the parcel is submitted to Steadfast / Pathao.", 400);
                 }
-                const shipmentActive = existingOrder.shipment && !["Cancelled", "Returned"].includes(existingOrder.shipment.status);
-                if (shipmentActive) {
-                    return errorResponse(res, "This order is with the courier — its status updates automatically from Steadfast / Pathao.", 409);
+                // once submitted to the courier the status never changes by hand (even if the courier cancelled or returned it)
+                const submittedToCourier = Boolean(existingOrder.shipment) || ["InCourier", "Shipped"].includes(curNorm);
+                if (submittedToCourier) {
+                    return errorResponse(res, "This order was submitted to the courier — its status can not be changed. It updates only from Steadfast / Pathao.", 409);
                 }
             }
         }
@@ -1762,6 +1705,7 @@ const recordAbandonedOrder = async (req, res) => {
             });
         }
 
+        require('../utils/orderDistribution').autoDistribute({ force: true });
         return res.status(200).json({ success: true, message: "Failed order recorded in Follow-up queue" });
     } catch (error) {
         console.error("Error in recordAbandonedOrder:", error);

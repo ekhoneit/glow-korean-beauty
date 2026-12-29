@@ -3,6 +3,7 @@
 // ensurePermissions() on every server start (existing stores), so a permission added
 // here appears in Role Management everywhere without re-running the seed.
 // When code checks a new permission slug, add it here.
+// module is the group shown in Role Management (follow_up.* slugs are in "all_orders").
 
 const ALL_PERMISSIONS = [
     { module: "courier", action: "Steadfast", slug: "courier.steadfast" },
@@ -70,11 +71,6 @@ const ALL_PERMISSIONS = [
     { module: "invoice", action: "view", slug: "invoice.view" },
     { module: "invoice", action: "view_details", slug: "invoice.view_details" },
     { module: "invoice", action: "export_pdf", slug: "invoice.export_pdf" },
-    { module: "coupon", action: "view", slug: "coupon.view" },
-    { module: "coupon", action: "create", slug: "coupon.create" },
-    { module: "coupon", action: "update", slug: "coupon.update" },
-    { module: "coupon", action: "delete", slug: "coupon.delete" },
-    { module: "coupon", action: "status_update", slug: "coupon.status_update" },
     { module: "discount", action: "view", slug: "discount.view" },
     { module: "discount", action: "create", slug: "discount.create" },
     { module: "discount", action: "update", slug: "discount.update" },
@@ -151,16 +147,20 @@ const ALL_PERMISSIONS = [
     { module: "collection", action: "update", slug: "collection.update" },
     { module: "collection", action: "delete", slug: "collection.delete" },
     { module: "collection", action: "status_update", slug: "collection.status_update" },
-    { module: "follow_up", action: "view", slug: "follow_up.view" },
-    { module: "follow_up", action: "create", slug: "follow_up.create" },
-    { module: "follow_up", action: "manage", slug: "follow_up.manage" },
-    { module: "follow_up", action: "log", slug: "follow_up.log" },
-    { module: "follow_up", action: "convert", slug: "follow_up.convert" },
-    { module: "follow_up", action: "cancel", slug: "follow_up.cancel" },
-    { module: "follow_up", action: "mark_fake", slug: "follow_up.mark_fake" },
-    { module: "follow_up", action: "export_excel", slug: "follow_up.export_excel" },
-    { module: "follow_up", action: "performance_own", slug: "follow_up.performance_own" },
-    { module: "follow_up", action: "performance_all", slug: "follow_up.performance_all" },
+    { module: "all_orders", action: "view", slug: "follow_up.view" },
+    { module: "all_orders", action: "create", slug: "follow_up.create" },
+    { module: "all_orders", action: "manage", slug: "follow_up.manage" },
+    { module: "all_orders", action: "log", slug: "follow_up.log" },
+    { module: "all_orders", action: "convert", slug: "follow_up.convert" },
+    { module: "all_orders", action: "cancel", slug: "follow_up.cancel" },
+    { module: "all_orders", action: "mark_fake", slug: "follow_up.mark_fake" },
+    { module: "all_orders", action: "export_excel", slug: "follow_up.export_excel" },
+    { module: "all_orders", action: "performance_own", slug: "follow_up.performance_own" },
+    { module: "all_orders", action: "performance_all", slug: "follow_up.performance_all" },
+    // Order Distribution: assign orders to employees and see every order (On Assign / Auto)
+    { module: "all_orders", action: "assign_orders", slug: "follow_up.assign" },
+    // General Settings (kept apart from All Orders)
+    { module: "general_settings", action: "order_distribution", slug: "general_settings.order_distribution" },
     { module: "employee_sale", action: "view", slug: "employee_sale.view" },
     { module: "employee_sale", action: "create", slug: "employee_sale.create" },
     { module: "employee_sale", action: "cancel", slug: "employee_sale.cancel" },

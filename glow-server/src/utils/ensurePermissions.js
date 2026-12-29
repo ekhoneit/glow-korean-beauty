@@ -36,10 +36,16 @@ const INHERIT_FROM = {
     'analytics.capi_manage': 'cms.update',
     // Mark as Fake used to come with the cancel permission
     'follow_up.mark_fake': ['follow_up.cancel', 'follow_up.manage'],
+    // managers of follow-up assign orders; whoever manages roles sets the distribution
+    'follow_up.assign': 'follow_up.manage',
+    'general_settings.order_distribution': 'access_management.assign_role_permissions',
     // Inventory -> Stores / Warehouses for whoever already manages stock
     'stock_location.view': 'manage_stock.view',
     'stock_location.manage': 'manage_stock.update',
 };
+
+// Features the store does not have any more: their permissions are taken out of every role
+const REMOVED_MODULES = ['coupon'];
 
 const ROLE_PERMISSIONS = {
     packaging_staff: ['packaging.view', 'packaging.update_status', 'packaging.dispatch', 'packaging.print'],
@@ -48,12 +54,19 @@ const ROLE_PERMISSIONS = {
 };
 
 async function ensurePermissions() {
+    await prisma.permission.deleteMany({ where: { module: { in: REMOVED_MODULES } } });
     const before = await prisma.permission.findMany({
         where: { slug: { in: REQUIRED_PERMISSIONS.map((p) => p.slug) } },
         select: { slug: true },
     });
     const isNew = new Set(REQUIRED_PERMISSIONS.map((p) => p.slug).filter((s) => !before.some((b) => b.slug === s)));
     await prisma.permission.createMany({ data: REQUIRED_PERMISSIONS, skipDuplicates: true });
+    // a permission moved to another group (e.g. follow_up -> all_orders) is moved in the database too
+    const groups = {};
+    for (const p of REQUIRED_PERMISSIONS) (groups[p.module] ||= []).push(p.slug);
+    for (const [module, slugs] of Object.entries(groups)) {
+        await prisma.permission.updateMany({ where: { slug: { in: slugs }, module: { not: module } }, data: { module } });
+    }
     const perms = await prisma.permission.findMany({
         where: { slug: { in: REQUIRED_PERMISSIONS.map((p) => p.slug) } },
         select: { id: true, slug: true },

@@ -1429,6 +1429,8 @@ model StoreSetting {
   performanceAgents           Json?
   // Follow Up tab: a Delivered order shows there this many days after delivery (set by the client)
   followUpCycleDays           Int       @default(30)
+  // Order Distribution: { mode: ON_CLICK | ON_ASSIGN | AUTO, roleIds: [...], batchSize }
+  orderDistribution           Json?
 
   // Google Tag Manager (GTM)
   gtmId                       String?  @default("")

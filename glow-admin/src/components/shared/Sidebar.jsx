@@ -187,7 +187,6 @@ export const NAVIGATION_ITEMS = [
     icon: BadgePercent,
     section: "Marketing",
     subItems: [
-      // { name: "Coupons", href: "/coupon", icon: BadgePercent },
       { name: "Discounts", href: "/discount", icon: Scissors, permission: "discount.view" },
       // { name: "Bundles", href: "/bundle-product", icon: Layers },
     ]
@@ -273,6 +272,7 @@ export const NAVIGATION_ITEMS = [
     section: "Administration",
     subItems: [
       { name: "My Account", href: "/settings", icon: Settings, permission: null },
+      { name: "General Settings", href: "/general-settings", icon: Settings2, permission: "general_settings.order_distribution" },
       { name: "Branding & Colors", href: "/branding-settings", icon: Palette, permission: "cms.update" },
       { name: "Duplicate Orders", href: "/duplicate-order-settings", icon: CopyCheck, permission: "access_management.view" },
     ]

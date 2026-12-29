@@ -73,6 +73,7 @@ export function clearSession() {
         localStorage.removeItem('vg_admin_profile');
         localStorage.removeItem('vg_swr_cache_v1');
         localStorage.removeItem('vg_followups_cache_v1');
+        localStorage.removeItem('vg_followups_cache_v2');
         sessionStorage.clear();
         window.dispatchEvent(new Event('vg-cache-purge'));
     }
@@ -104,6 +105,7 @@ export function purgeAccountCaches() {
         localStorage.removeItem('vg_admin_profile');
         localStorage.removeItem('vg_swr_cache_v1');
         localStorage.removeItem('vg_followups_cache_v1');
+        localStorage.removeItem('vg_followups_cache_v2');
     } catch {}
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('vg-cache-purge'));
 }

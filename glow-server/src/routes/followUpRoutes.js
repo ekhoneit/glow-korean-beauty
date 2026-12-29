@@ -26,6 +26,9 @@ router.get("/performance", authMiddleware, getAgentPerformance);
 router.get("/performance/agents", authMiddleware, getPerformanceAgents);
 router.put("/performance/agents", authMiddleware, savePerformanceAgents);
 router.post("/sync", authMiddleware, syncFollowUps);
+// Order Distribution: the team to assign to, and assigning (checked inside: follow_up.assign)
+router.get("/team", authMiddleware, require("../controllers/orderDistributionController").getTeam);
+router.post("/assign", authMiddleware, require("../controllers/orderDistributionController").assignTasks);
 router.post("/:id/claim", authMiddleware, claimFollowUpTask);
 router.post("/:id/log", authMiddleware, logFollowUpCall);
 router.patch("/:id/assign", authMiddleware, assignFollowUpAgent);

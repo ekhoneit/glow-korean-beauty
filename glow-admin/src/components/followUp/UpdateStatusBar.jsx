@@ -76,69 +76,67 @@ export default function UpdateStatusBar({ task, allowed, busy, onApply }) {
   const sameHold = choice === "Hold" && now === "Hold" && toLocalInput(task?.nextFollowUpAt) === holdUntil;
   const unchanged = (choice === now && choice !== "Hold") || sameHold;
 
+  const hint = !locked && choice === "Confirmed" && now !== "Confirmed"
+    ? "Uses the discount / free delivery / advance from Direct Order Confirmation"
+    : !locked && choice === "Hold"
+      ? "Call again on (optional)"
+      : "";
+
+  // Small, for the corner of the Manage header
   return (
-    <div className="rounded-lg border border-secound/40 bg-secound/5 p-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold text-gray-600">Order status now</p>
-          <span className="inline-block mt-1 px-2.5 py-1 rounded-full text-xs font-bold bg-white border border-gray-200 text-gray-800">
-            {nowLabel}
-          </span>
-        </div>
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <span className="text-[10px] text-gray-500">Now:</span>
+        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-50 border border-gray-200 text-gray-800 whitespace-nowrap">
+          {nowLabel}
+        </span>
         {locked ? (
-          <p className="flex items-center gap-1.5 text-xs text-gray-600 pb-1">
-            <Lock className="w-3.5 h-3.5" />
-            {orderStatus === "Delivered"
-              ? "Delivered — the status can not be changed here."
-              : "With the courier — its status comes from Steadfast / Pathao."}
-          </p>
+          <span
+            className="inline-flex items-center gap-1 text-[10px] text-gray-500"
+            title={orderStatus === "Delivered" ? "Delivered — the status can not be changed here." : "Submitted to the courier — the status can not be changed."}
+          >
+            <Lock className="w-3 h-3" />
+            {orderStatus === "Delivered" ? "Delivered" : "With courier"}
+          </span>
         ) : (
           <>
-            <div className="flex-1 min-w-[160px]">
-              <label className="block text-[11px] font-semibold text-gray-600 mb-1">Update Status</label>
-              <select
-                value={choice}
-                onChange={(e) => setChoice(e.target.value)}
-                disabled={busy}
-                className="w-full px-3 py-2 text-xs rounded border border-gray-300 bg-white font-semibold"
-              >
-                {options.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {choice === "Hold" && (
-              <div className="flex-1 min-w-[190px]">
-                <label className="block text-[11px] font-semibold text-gray-600 mb-1">Call again on (optional)</label>
-                <input
-                  type="datetime-local"
-                  value={holdUntil}
-                  onChange={(e) => setHoldUntil(e.target.value)}
-                  disabled={busy}
-                  className="w-full px-3 py-2 text-xs rounded border border-gray-300 bg-white"
-                />
-              </div>
-            )}
+            <select
+              aria-label="Update Status"
+              value={choice}
+              onChange={(e) => setChoice(e.target.value)}
+              disabled={busy}
+              className="w-28 px-2 py-1 text-[11px] rounded border border-gray-300 bg-white font-semibold"
+            >
+              {options.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               disabled={busy || unchanged}
               onClick={() => onApply(choice, { holdUntil })}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-secound hover:bg-secound-hover text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Update Status"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-secound hover:bg-secound-hover text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${busy ? "animate-spin" : ""}`} />
-              {busy ? "Updating..." : "Update"}
+              <RefreshCw className={`w-3 h-3 ${busy ? "animate-spin" : ""}`} />
+              {busy ? "..." : "Update"}
             </button>
           </>
         )}
       </div>
-      {!locked && choice === "Confirmed" && now !== "Confirmed" && (
-        <p className="text-[11px] text-gray-500 mt-2">Confirms with the discount / free delivery / advance set in &quot;Direct Order Confirmation&quot; below.</p>
-      )}
       {!locked && choice === "Hold" && (
-        <p className="text-[11px] text-gray-500 mt-2">The customer will take it later. Pick a day to see it again in Today&apos;s Scheduled, or leave it empty.</p>
+        <input
+          type="datetime-local"
+          value={holdUntil}
+          onChange={(e) => setHoldUntil(e.target.value)}
+          disabled={busy}
+          title="Call again on (optional)"
+          className="w-48 px-2 py-1 text-[11px] rounded border border-gray-300 bg-white"
+        />
       )}
+      {hint && <p className="text-[10px] text-gray-500 text-right max-w-[260px]">{hint}</p>}
     </div>
   );
 }

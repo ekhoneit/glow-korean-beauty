@@ -11,6 +11,7 @@ import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import { FOLLOW_UP_BUCKETS, followUpTabLabel } from "@/lib/followUp";
 import FollowUpCycleModal from "@/components/followUp/FollowUpCycleModal";
 import UpdateStatusBar from "@/components/followUp/UpdateStatusBar";
+import { AssignBar, AssignSelect, useTeam } from "@/components/followUp/AssignBar";
 import { AdvancePaymentFields, AdvanceBadge } from "@/components/shared/AdvancePayment";
 import { advanceSummary, emptyAdvance, round2 } from "@/lib/advance";
 import Link from "next/link";
@@ -29,7 +30,6 @@ import {
   Search,
   X,
   ShoppingBag,
-  Copy,
   Calendar,
   TrendingUp,
   FileSpreadsheet,
@@ -120,9 +120,26 @@ function FollowUpContent() {
     cancelOrder,
     markFake,
     moveTask,
+    assignTasks,
+    distribution,
     syncFollowUps,
     mutate: mutateFollowUps,
   } = useFollowUps();
+
+  // Order Distribution (General Settings): a manager assigns orders; an employee sees only theirs
+  const assignMode = distribution.canAssign && distribution.mode !== "ON_CLICK";
+  const { team, mutateTeam } = useTeam(assignMode);
+  const [agentFilter, setAgentFilter] = useState("ALL");
+  const [selectedIds, setSelectedIds] = useState([]);
+  const handleAssign = async (ids, agentId) => {
+    const res = await assignTasks(ids, agentId);
+    mutateTeam();
+    if (Array.isArray(res?.tasks)) {
+      const mine = res.tasks.find((t) => t.id === selectedTask?.id);
+      if (mine) setSelectedTask((cur) => (cur ? { ...cur, ...mine } : cur));
+    }
+    return res;
+  };
 
   const [syncing, setSyncing] = useState(false);
   const [cycleOpen, setCycleOpen] = useState(false);
@@ -183,6 +200,8 @@ function FollowUpContent() {
     return allTasks.filter((t) => {
       if (activeBucket !== "ALL" && t.bucket !== activeBucket) return false;
       if (statusFilter !== "ALL" && t.status !== statusFilter) return false;
+      if (agentFilter === "UNASSIGNED" && t.assignedAgentId) return false;
+      if (agentFilter !== "ALL" && agentFilter !== "UNASSIGNED" && t.assignedAgentId !== agentFilter) return false;
       if (minAmt > 0 && Number(t.totalAmount || 0) < minAmt) return false;
       if (q) {
         const match =
@@ -199,7 +218,7 @@ function FollowUpContent() {
       }
       return true;
     });
-  }, [allTasks, activeBucket, statusFilter, minAmount, search, startDate, endDate]);
+  }, [allTasks, activeBucket, statusFilter, agentFilter, minAmount, search, startDate, endDate]);
 
   // Courier fraud check: delivery history of each number across all connected couriers
   const [fraudSummaries, setFraudSummary] = useFraudSummaries(tasks.map((t) => t.customerPhone));
@@ -408,7 +427,9 @@ function FollowUpContent() {
 
   // Instant optimistic Handled By Agent claim when an agent clicks Manage
   const openDrawer = (task) => {
-    const claimed = task.assignedAgentName
+    // On Click: opening an order takes it. On Assign / Auto: orders are given out, opening does not take one.
+    const claimOnOpen = distribution.mode === "ON_CLICK";
+    const claimed = task.assignedAgentName || !claimOnOpen
       ? task
       : { ...task, assignedAgentName: agentDisplayName };
     setSelectedTask(claimed);
@@ -426,7 +447,7 @@ function FollowUpContent() {
       task.notes?.replace(/^Address:\s*/i, "") || "Dhaka, Bangladesh"
     );
 
-    if (!task.assignedAgentName) {
+    if (!task.assignedAgentName && claimOnOpen) {
       claimTask(task, agentDisplayName).then((updated) => {
         if (updated) setSelectedTask((cur) => (cur?.id === updated.id ? updated : cur));
       });
@@ -796,7 +817,7 @@ function FollowUpContent() {
       </div>
 
       {/* Filters Bar (matching Online Orders inputs) */}
-      <div className="bg-white p-3.5 rounded-lg border border-gray-200 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+      <div className={`bg-white p-3.5 rounded-lg border border-gray-200 shadow-2xs grid grid-cols-1 sm:grid-cols-2 ${assignMode ? "lg:grid-cols-7" : "lg:grid-cols-6"} gap-2.5`}>
         <div className="lg:col-span-2 relative">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -822,6 +843,21 @@ function FollowUpContent() {
           <option value="Not Interested">Not Interested</option>
           <option value="Archived">Archived</option>
         </select>
+
+        {assignMode && (
+          <select
+            value={agentFilter}
+            onChange={(e) => setAgentFilter(e.target.value)}
+            className="px-3 py-2 text-xs rounded border border-gray-300 bg-white text-gray-700 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
+            title="Orders of one employee"
+          >
+            <option value="ALL">All Employees</option>
+            <option value="UNASSIGNED">Not Assigned</option>
+            {team.map((e) => (
+              <option key={e.id} value={e.id}>{e.name}</option>
+            ))}
+          </select>
+        )}
 
         <select
           value={minAmount}
@@ -851,13 +887,36 @@ function FollowUpContent() {
         />
       </div>
 
+      {distribution.restricted && (
+        <div className="px-4 py-2.5 rounded-lg border border-secound/30 bg-secound/5 text-xs text-gray-700">
+          {distribution.mode === "AUTO" ? "Orders are shared out automatically." : "Orders are assigned by your manager."} You see only the orders given to you.
+        </div>
+      )}
+
       {/* Main Follow-up Table (matching Online Orders / Product table horizontal scroll) */}
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+        {assignMode && (
+          <AssignBar selectedIds={selectedIds} team={team} onAssign={handleAssign} onClear={() => setSelectedIds([])} />
+        )}
         <Pagination placement="top" currentPage={tablePg.currentPage} totalPages={tablePg.totalPages} onPageChange={tablePg.setCurrentPage} totalRecords={tablePg.totalRecords} indexOfFirstRecord={tablePg.indexOfFirstRecord} indexOfLastRecord={tablePg.indexOfLastRecord} pageSize={tablePg.pageSize} onPageSizeChange={tablePg.setPageSize} label="tasks" className="border-b border-gray-100" />
         <div className="overflow-x-auto relative">
           <table className="w-full min-w-[1050px] text-left text-xs">
             <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold uppercase tracking-wider text-[11px]">
               <tr>
+                {assignMode && (
+                  <th className="py-3 pl-4 pr-0 w-8">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all on this page"
+                      className="w-4 h-4 accent-secound cursor-pointer align-middle"
+                      checked={tablePg.currentRecords.length > 0 && tablePg.currentRecords.every((t) => selectedIds.includes(t.id))}
+                      onChange={(e) => {
+                        const ids = tablePg.currentRecords.map((t) => t.id);
+                        setSelectedIds((cur) => (e.target.checked ? [...new Set([...cur, ...ids])] : cur.filter((id) => !ids.includes(id))));
+                      }}
+                    />
+                  </th>
+                )}
                 <th className="py-3 px-4 whitespace-nowrap">Customer Info</th>
                 <th className="py-3 px-4 whitespace-nowrap">Order / Cart Details</th>
                 <th className="py-3 px-4 whitespace-nowrap">Follow-up Type</th>
@@ -870,7 +929,7 @@ function FollowUpContent() {
             <tbody className="divide-y divide-gray-100">
               {loading && allTasks.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 px-4">
+                  <td colSpan={assignMode ? 8 : 7} className="py-8 px-4">
                     <div className="space-y-3 animate-pulse">
                       <div className="h-10 bg-gray-100 rounded w-full" />
                       <div className="h-10 bg-gray-100 rounded w-full" />
@@ -879,7 +938,7 @@ function FollowUpContent() {
                 </tr>
               ) : tasks.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-gray-400">
+                  <td colSpan={assignMode ? 8 : 7} className="py-12 text-center text-gray-400">
                     No follow-up tasks yet. Incomplete checkouts &amp; new orders will appear here live!
                   </td>
                 </tr>
@@ -900,6 +959,19 @@ function FollowUpContent() {
                       className={`transition-colors ${isDuplicate ? "bg-amber-50 hover:bg-amber-100/70" : "hover:bg-gray-50/70"}`}
                       title={isDuplicate ? `Possible duplicate: same IP and device as ${duplicateOrders.map((d) => "#" + d.orderNumber).join(", ")}` : undefined}
                     >
+                      {assignMode && (
+                        <td className="py-3 pl-4 pr-0 w-8">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${task.customerName}`}
+                            className="w-4 h-4 accent-secound cursor-pointer align-middle"
+                            checked={selectedIds.includes(task.id)}
+                            onChange={(e) =>
+                              setSelectedIds((cur) => (e.target.checked ? [...cur, task.id] : cur.filter((id) => id !== task.id)))
+                            }
+                          />
+                        </td>
+                      )}
                       {/* Customer Info */}
                       <td className="py-3 px-4 whitespace-nowrap">
                         <button
@@ -1066,9 +1138,9 @@ function FollowUpContent() {
         <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs">
           <div className="w-full max-w-xl lg:max-w-5xl bg-white h-full overflow-y-auto shadow-2xl flex flex-col">
             {/* Drawer Header */}
-            <div className="p-5 border-b border-gray-200 flex items-center justify-between sticky top-0 bg-white z-10">
-              <div>
-                <div className="flex items-center gap-2">
+            <div className="px-5 py-4 border-b border-gray-200 flex items-start justify-between gap-3 sticky top-0 bg-white z-10">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-mono font-bold text-primary">
                     {selectedTask.taskCode}
                   </span>
@@ -1094,28 +1166,32 @@ function FollowUpContent() {
                 <h2 className="text-lg font-bold text-gray-900 mt-1">
                   {selectedTask.customerName} ({selectedTask.customerPhone})
                 </h2>
+                {assignMode && (
+                  <div className="mt-2">
+                    <AssignSelect task={selectedTask} team={team} onAssign={handleAssign} />
+                  </div>
+                )}
               </div>
-              <button
-                onClick={() => setSelectedTask(null)}
-                className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="px-5 pt-5">
-              <UpdateStatusBar
-                task={selectedTask}
-                busy={statusBusy || converting || cancelling}
-                allowed={{
-                  Pending: canLog || canConvert || canSetCycle,
-                  Hold: canLog || canConvert || canSetCycle,
-                  Confirmed: canConvert,
-                  Cancelled: canCancel,
-                  Fake: canMarkFake,
-                }}
-                onApply={handleApplyStatus}
-              />
+              <div className="flex items-start gap-2 shrink-0">
+                <UpdateStatusBar
+                  task={selectedTask}
+                  busy={statusBusy || converting || cancelling}
+                  allowed={{
+                    Pending: canLog || canConvert || canSetCycle,
+                    Hold: canLog || canConvert || canSetCycle,
+                    Confirmed: canConvert,
+                    Cancelled: canCancel,
+                    Fake: canMarkFake,
+                  }}
+                  onApply={handleApplyStatus}
+                />
+                <button
+                  onClick={() => setSelectedTask(null)}
+                  className="p-1.5 rounded hover:bg-gray-100 text-gray-500 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             {/* two columns on a wide screen, so nothing needs scrolling */}
@@ -1143,7 +1219,7 @@ function FollowUpContent() {
                 <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
                   1. Quick Communication
                 </h3>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <a
                     href={`tel:${selectedTask.customerPhone}`}
                     className="py-2 px-3 rounded bg-blue-50 hover:bg-blue-100 text-primary text-xs font-semibold flex items-center justify-center gap-1.5 border border-blue-200"
@@ -1160,19 +1236,6 @@ function FollowUpContent() {
                     <FaWhatsapp className="w-4 h-4 text-[#25D366]" />
                     <span>WhatsApp</span>
                   </a>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(
-                        `Use coupon GLOW10 for 10% OFF at ${storeName}!`
-                      );
-                      toast.success("Coupon reminder copied for SMS!");
-                    }}
-                    className="py-2 px-3 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer border border-gray-200"
-                  >
-                    <Copy className="w-4 h-4" />
-                    <span>SMS Coupon</span>
-                  </button>
                 </div>
               </div>
 
