@@ -3,6 +3,7 @@
 
 import { useState, useCallback } from "react";
 import { toast } from "react-hot-toast";
+import { lightWebp } from "@/lib/cloudinaryWebp";
 import Swal from "sweetalert2";
 import { ProtectedRoute } from "@/ProtectedRoute/ProtectedRoute";
 import CloudinaryImageInput from "@/components/ui/CloudinaryImageInput";
@@ -619,7 +620,7 @@ const ProjectModal = ({ project, details, onSave, onClose, onAddDetail, onEditDe
 
                 const data = await response.json();
                 if (data.secure_url) {
-                    uploadedUrls.push(data.secure_url);
+                    uploadedUrls.push(await lightWebp(data.secure_url));
                 }
             } catch (error) {
                 console.error('Upload error:', error);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { lightWebp } from "@/lib/cloudinaryWebp";
 
 export const useCloudinaryUpload = () => {
     const [uploading, setUploading] = useState(false);
@@ -22,7 +23,7 @@ export const useCloudinaryUpload = () => {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error?.message || "Upload failed");
 
-            return data.secure_url; 
+            return await lightWebp(data.secure_url);
         } catch (error) {
             console.error("Cloudinary upload failed:", error);
             return null;
