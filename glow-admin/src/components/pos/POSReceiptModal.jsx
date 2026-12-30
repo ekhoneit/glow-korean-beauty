@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, Printer, FileText, Plus, X, ArrowRight, Loader2 } from "lucide-react";
-import { clientPDFGenerator, getInvoiceNumber } from "@/lib/invoicePDF";
+import { clientPDFGenerator, getInvoiceNumber, printPDFBlob } from "@/lib/invoicePDF";
 import toast from "react-hot-toast";
 
 const POSReceiptModal = ({
@@ -24,8 +24,11 @@ const POSReceiptModal = ({
             let pdfBlob;
             let fileName = "";
             if (format === "pos") {
+                // the counter slip goes straight to the printer dialog, no file download
                 pdfBlob = await clientPDFGenerator.generatePOSReceipt(order);
-                fileName = `POS-Receipt-${invoiceNumber}.pdf`;
+                printPDFBlob(pdfBlob);
+                toast.success("Opening print dialog", { id: toastId });
+                return;
             } else {
                 pdfBlob = await clientPDFGenerator.generateInvoice(order);
                 fileName = `Invoice-${invoiceNumber}.pdf`;
