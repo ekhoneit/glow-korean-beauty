@@ -25,7 +25,7 @@ const POSReceiptModal = ({
             let fileName = "";
             if (format === "pos") {
                 // the counter slip goes straight to the printer dialog, no file download
-                pdfBlob = await clientPDFGenerator.generatePOSReceipt(order);
+                pdfBlob = await clientPDFGenerator.generatePOSReceipt(order, order.shop);
                 printPDFBlob(pdfBlob);
                 toast.success("Opening print dialog", { id: toastId });
                 return;

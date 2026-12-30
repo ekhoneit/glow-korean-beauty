@@ -912,8 +912,11 @@ class ClientPDFGenerator {
     );
   }
 
-  async generatePOSReceipt(rawInvoiceData) {
+  // shop = { name, address, phone } from the store's own settings, so the slip carries the shop's real details
+  async generatePOSReceipt(rawInvoiceData, shop = {}) {
     const invoiceData = this.normalizeInvoiceData(rawInvoiceData);
+    const shopName = String(shop?.name || "").trim();
+    const shopLine = [shop?.address, shop?.phone].map((x) => String(x || "").trim()).filter(Boolean).join(" | ");
     const items =
       invoiceData.invoiceItems ||
       invoiceData.order?.orderItems ||
@@ -926,15 +929,21 @@ class ClientPDFGenerator {
     const w = 70;
     let y = 10;
 
-    doc.setFont("Helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("Glow Korean Beauty", 40, y, { align: "center" });
-    y += 5;
+    if (shopName) {
+      doc.setFont("Helvetica", "bold");
+      doc.setFontSize(12);
+      doc.text(shopName, 40, y, { align: "center", maxWidth: w });
+      y += 5;
+    }
 
-    doc.setFont("Helvetica", "normal");
-    doc.setFontSize(8);
-    doc.text("Premium Fashion & Wearables", 40, y, { align: "center" });
-    y += 6;
+    if (shopLine) {
+      doc.setFont("Helvetica", "normal");
+      doc.setFontSize(8);
+      const lines = doc.splitTextToSize(shopLine, w);
+      doc.text(lines, 40, y, { align: "center" });
+      y += lines.length * 3.5;
+    }
+    y += 2;
 
     doc.setDrawColor(200, 200, 200);
     doc.line(mx, y, mx + w, y);
@@ -1049,7 +1058,7 @@ class ClientPDFGenerator {
     y += 4;
     doc.setFont("Helvetica", "normal");
     doc.setFontSize(7);
-    doc.text("Powered by Glow Korean Beauty", 40, y, { align: "center" });
+    if (shopName) doc.text(`Powered by ${shopName}`, 40, y, { align: "center" });
 
     return doc.output("blob");
   }

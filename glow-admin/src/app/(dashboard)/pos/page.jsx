@@ -19,6 +19,7 @@ import { useProducts, useCategories, useCustomers } from "@/lib/dataFetch";
 import { apiClient } from "@/lib/apiClient";
 import { useStores } from "@/hooks/useOurStore";
 import { useContact } from "@/hooks/useContact";
+import { useStoreSetting } from "@/hooks/useStoreSetting";
 import { usePermission } from "@/context/PermissionProvider";
 import POSProductGrid from "@/components/pos/POSProductGrid";
 import POSCart from "@/components/pos/POSCart";
@@ -30,6 +31,7 @@ const POSPage = () => {
     // the shop's own address and phone (Online Store → Our Stores, else Contact) are used for walk-in sales
     const { stores } = useStores();
     const { contactData } = useContact();
+    const { settings: storeSettings } = useStoreSetting();
     const shop = useMemo(() => {
         const st = Array.isArray(stores) ? stores.find((x) => x?.address) : null;
         const address = (st?.address || contactData?.address || "").trim();
@@ -451,6 +453,7 @@ const POSPage = () => {
             // Set completed order for receipt modal
             setCompletedOrder({
                 ...createdOrder,
+                shop: { name: storeSettings?.siteTitle || "", address: shop.address, phone: shop.phone },
                 customer: customerToUse,
                 items: calculations.itemsWithTotals,
                 paidAmount: numPaid,
