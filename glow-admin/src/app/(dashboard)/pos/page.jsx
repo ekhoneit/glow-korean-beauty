@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { useProducts, useCategories, useCustomers } from "@/lib/dataFetch";
 import { apiClient } from "@/lib/apiClient";
+import { useStores } from "@/hooks/useOurStore";
+import { useContact } from "@/hooks/useContact";
 import { usePermission } from "@/context/PermissionProvider";
 import POSProductGrid from "@/components/pos/POSProductGrid";
 import POSCart from "@/components/pos/POSCart";
@@ -25,6 +27,26 @@ import POSReceiptModal from "@/components/pos/POSReceiptModal";
 
 const POSPage = () => {
     const { hasPermission } = usePermission();
+    // the shop's own address and phone (Online Store → Our Stores, else Contact) are used for walk-in sales
+    const { stores } = useStores();
+    const { contactData } = useContact();
+    const shop = useMemo(() => {
+        const st = Array.isArray(stores) ? stores.find((x) => x?.address) : null;
+        const address = (st?.address || contactData?.address || "").trim();
+        const phone = String(st?.phone_number || contactData?.phone_number || "").replace(/\D/g, "");
+        const parts = address.split(",").map((x) => x.trim()).filter(Boolean);
+        return { address, phone, area: parts[0] || address, district: parts[parts.length - 1] || address };
+    }, [stores, contactData]);
+    const shopAddressBody = useCallback((name, phone) => ({
+        recipientName: name || "Walk-in Customer",
+        phoneNumber: phone || shop.phone,
+        address: shop.address,
+        upazila: shop.area,
+        district: shop.district,
+        division: shop.district,
+        city: shop.district,
+        isDefault: true,
+    }), [shop]);
 
     // Data hooks
     const { data: rawProducts = [], isLoading: isLoadingProducts, mutate: mutateProducts } = useProducts(1, 1000);
@@ -86,9 +108,12 @@ const POSPage = () => {
     const ensureWalkInCustomer = useCallback(async () => {
         // Look in cached customers for "Walk-in"
         let walkIn = allCustomers.find(c => 
-            c.fullName?.toLowerCase().includes("walk-in") || 
-            c.phone === "01000000000"
+            c.fullName?.toLowerCase().includes("walk-in")
         );
+        if (!shop.address || !shop.phone) {
+            toast.error("Add your shop address and phone in Online Store → Our Stores first");
+            return null;
+        }
 
         if (walkIn && walkIn.customerAddresses?.length > 0) {
             return walkIn;
@@ -100,17 +125,7 @@ const POSPage = () => {
                 await apiClient(`/api/customer/${walkIn.id}/addresses`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        recipientName: "Walk-in Customer",
-                        phoneNumber: walkIn.phone || "01700000000",
-                        address: "Jigatola, Dhaka",
-                        upazila: "Jigatola",
-                        district: "Dhaka",
-                        division: "Dhaka",
-                        postalCode: "1209",
-                        city: "Dhaka",
-                        isDefault: true
-                    })
+                    body: JSON.stringify(shopAddressBody("Walk-in Customer", walkIn.phone))
                 });
                 if (mutateCustomers) await mutateCustomers();
             } catch (err) {
@@ -124,18 +139,7 @@ const POSPage = () => {
             const res = await apiClient("/api/customer", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    fullName: "Walk-in Customer",
-                    phone: "01700000000",
-                    email: null,
-                    address: "Jigatola, Dhaka",
-                    division: "Dhaka",
-                    district: "Dhaka",
-                    upazila: "Jigatola",
-                    postalCode: "1209",
-                    city: "Dhaka",
-                    isDefault: true
-                })
+                body: JSON.stringify({ fullName: "Walk-in Customer", phone: shop.phone, email: null, ...shopAddressBody("Walk-in Customer", shop.phone) })
             });
 
             const created = res?.data || res;
@@ -148,23 +152,17 @@ const POSPage = () => {
             console.error("Error creating walk-in customer:", err);
         }
 
-        // Fallback to first customer in list if creation failed
-        return allCustomers[0] || null;
-    }, [allCustomers, mutateCustomers]);
+        // never bill a walk-in sale to some other customer
+        toast.error("Could not create the walk-in customer. Please try again.");
+        return null;
+    }, [allCustomers, mutateCustomers, shop, shopAddressBody]);
 
     // Initialize with walk-in customer once customers load
     useEffect(() => {
         if (!selectedCustomer && allCustomers.length > 0 && isWalkIn) {
-            const walkIn = allCustomers.find(c => 
-                c.fullName?.toLowerCase().includes("walk-in") || 
-                c.phone === "01000000000"
-            );
-            if (walkIn) {
-                setSelectedCustomer(walkIn);
-            } else {
-                // If not found yet, select the first available as default
-                setSelectedCustomer(allCustomers[0]);
-            }
+            // the walk-in customer is created on the first sale if it does not exist yet
+            const walkIn = allCustomers.find(c => c.fullName?.toLowerCase().includes("walk-in"));
+            if (walkIn) setSelectedCustomer(walkIn);
         }
     }, [allCustomers, selectedCustomer, isWalkIn]);
 
@@ -386,17 +384,7 @@ const POSPage = () => {
                 const addRes = await apiClient(`/api/customer/${customerToUse.id}/addresses`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        recipientName: customerToUse.fullName || "Customer",
-                        phoneNumber: customerToUse.phone || "01700000000",
-                        address: "Jigatola, Dhaka",
-                        upazila: "Jigatola",
-                        district: "Dhaka",
-                        division: "Dhaka",
-                        postalCode: "1209",
-                        city: "Dhaka",
-                        isDefault: true
-                    })
+                    body: JSON.stringify(shopAddressBody(customerToUse.fullName, customerToUse.phone))
                 });
                 addressId = addRes?.data?.id || addRes?.id;
             }
@@ -427,7 +415,7 @@ const POSPage = () => {
                 paymentStatus: finalPaymentStatus,
                 paymentMethod: paymentMethod, // "Cash", "OnlinePayment", "COD"
                 note: note || "POS Sale",
-                orderSource: "OTHERS",
+                orderSource: "POS",
                 items: calculations.itemsWithTotals.map(item => ({
                     productId: item.id,
                     productVariantId: item.productVariantId || null,

@@ -91,6 +91,7 @@ export const NAVIGATION_ITEMS = [
     section: "Sales",
     subItems: [
       { name: "Online Orders", href: "/online-order", icon: ShoppingCart, permission: "order.view" },
+      { name: "POS", href: "/pos", icon: Store, permission: "order.create" },
       { name: "Packaging", href: "/packaging", icon: Boxes, permission: "packaging.view" },
       { name: "All Orders", href: "/follow-up", icon: PhoneCall, permission: "all_orders.view" },
       { name: "Agent Performance", href: "/agent-performance", icon: BarChart3, permission: ["all_orders.performance_own", "all_orders.performance_all"] },

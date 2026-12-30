@@ -3,7 +3,7 @@
 // and sends it as metaTracking.origin; no ad click = ORGANIC. Orders made in the admin carry the source the
 // staff member picked (phone call, Messenger ...). A checkout recovered by follow-up = INCOMPLETE.
 
-const SOURCES = ['META', 'GOOGLE', 'TIKTOK', 'ORGANIC', 'INCOMPLETE', 'PHONE_CALL', 'TELESALES', 'MESSENGER', 'WHATSAPP', 'WEBSITE', 'OTHERS'];
+const SOURCES = ['META', 'GOOGLE', 'TIKTOK', 'ORGANIC', 'INCOMPLETE', 'PHONE_CALL', 'TELESALES', 'MESSENGER', 'WHATSAPP', 'WEBSITE', 'POS', 'OTHERS'];
 const LABEL = {
     META: 'Meta',
     GOOGLE: 'Google',
@@ -15,6 +15,7 @@ const LABEL = {
     MESSENGER: 'Messenger',
     WHATSAPP: 'WhatsApp',
     WEBSITE: 'Connected website',
+    POS: 'POS (shop sale)',
     OTHERS: 'Others',
     UNKNOWN: 'Not recorded',
 };

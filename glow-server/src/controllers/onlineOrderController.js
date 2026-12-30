@@ -158,7 +158,9 @@ const createOrder = async (req, res) => {
         try {
             const storeSetting = await prisma.storeSetting.findUnique({ where: { id: 1 } });
             // orders from the client's connected website were already accepted there
-            const isDuplicateCheckActive = !req.externalOrder && (storeSetting ? storeSetting.checkDuplicateOrder !== false : true);
+            // a counter sale from the admin POS is made by staff for a walk-in customer: never a duplicate
+            const isPosSale = orderSource.clean(req.body.orderSource) === 'POS' && (await isAdminRequest(req));
+            const isDuplicateCheckActive = !req.externalOrder && !isPosSale && (storeSetting ? storeSetting.checkDuplicateOrder !== false : true);
 
             if (isDuplicateCheckActive) {
                 const windowHours = storeSetting?.duplicateOrderWindowHours || 24;
