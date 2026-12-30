@@ -25,6 +25,7 @@ import POSProductGrid from "@/components/pos/POSProductGrid";
 import POSCart from "@/components/pos/POSCart";
 import POSCheckout from "@/components/pos/POSCheckout";
 import POSReceiptModal from "@/components/pos/POSReceiptModal";
+import POSSalesReport from "@/components/pos/POSSalesReport";
 
 const POSPage = () => {
     const { hasPermission } = usePermission();
@@ -32,6 +33,8 @@ const POSPage = () => {
     const { stores } = useStores();
     const { contactData } = useContact();
     const { settings: storeSettings } = useStoreSetting();
+    // "sell" = the till, "sales" = list and report of POS sales
+    const [view, setView] = useState("sell");
     const shop = useMemo(() => {
         const st = Array.isArray(stores) ? stores.find((x) => x?.address) : null;
         const address = (st?.address || contactData?.address || "").trim();
@@ -553,6 +556,20 @@ const POSPage = () => {
                 </div>
 
                 <div className="flex items-center gap-3">
+                    {/* Till / sales report switch */}
+                    <div className="flex rounded border border-gray-200 bg-gray-50 p-0.5 gap-0.5">
+                        {[{ v: "sell", label: "New sale" }, { v: "sales", label: "Sales" }].map((t) => (
+                            <button
+                                key={t.v}
+                                type="button"
+                                onClick={() => setView(t.v)}
+                                className={`px-3 py-1.5 rounded text-xs font-semibold transition cursor-pointer ${view === t.v ? "bg-secound text-white" : "text-gray-600 hover:bg-white"}`}
+                            >
+                                {t.label}
+                            </button>
+                        ))}
+                    </div>
+
                     {/* Time & Date Display */}
                     <div className="hidden md:flex items-center gap-3 px-3 py-1.5 rounded bg-gray-50 border border-gray-200 text-xs text-gray-600 font-medium">
                         <div className="flex items-center gap-1">
@@ -578,8 +595,12 @@ const POSPage = () => {
                 </div>
             </div>
 
+            {view === "sales" && (
+                <POSSalesReport shop={{ name: storeSettings?.siteTitle || "", address: shop.address, phone: shop.phone }} />
+            )}
+
             {/* Main 2-Column POS Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start min-h-[calc(100vh-175px)]">
+            <div className={`${view !== "sell" ? "hidden" : "grid"} grid-cols-1 lg:grid-cols-12 gap-4 items-start min-h-[calc(100vh-175px)]`}>
                 {/* Left Column: Product Catalog & Scanner */}
                 <div className="lg:col-span-7 xl:col-span-7 h-[calc(100vh-190px)] min-h-[600px]">
                     <POSProductGrid

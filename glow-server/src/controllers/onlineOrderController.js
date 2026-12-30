@@ -975,7 +975,8 @@ const getAllOrder = async (req, res) => {
             limit = 20, 
             search, 
             status, 
-            paymentStatus 
+            paymentStatus,
+            channel
         } = req.query;
 
         const skip = (parseInt(page) - 1) * parseInt(limit);
@@ -999,6 +1000,13 @@ const getAllOrder = async (req, res) => {
 
         if (paymentStatus && paymentStatus !== 'all') {
             where.paymentStatus = paymentStatus;
+        }
+
+        // sales channel: "pos" = counter sales from the admin POS, "online" = every other order
+        if (channel === 'pos') {
+            where.orderSource = 'POS';
+        } else if (channel === 'online') {
+            where.AND = [{ OR: [{ orderSource: null }, { orderSource: { not: 'POS' } }] }];
         }
 
         // Get total count

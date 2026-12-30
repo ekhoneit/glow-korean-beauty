@@ -237,8 +237,10 @@ export const useCustomers = (page = 1, limit = 20, search = '', status = 'all') 
 };
 
 // ---------------------- ORDER --------------------------
-export const useOrders = (page = 1, limit = 20, search = '', status = '', paymentStatus = '') => {
+// channel: "online" (every order but POS counter sales) or "pos" (only POS sales); empty = all
+export const useOrders = (page = 1, limit = 20, search = '', status = '', paymentStatus = '', channel = '') => {
     let url = `${API_URL}/api/order?page=${page}&limit=${limit}`;
+    if (channel) url += `&channel=${channel}`;
     if (search) url += `&search=${encodeURIComponent(search)}`;
     if (status && status !== 'all') url += `&status=${status}`;
     if (paymentStatus && paymentStatus !== 'all') url += `&paymentStatus=${paymentStatus}`;

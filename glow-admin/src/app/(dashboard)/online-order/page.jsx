@@ -104,10 +104,6 @@ export const formatOrderStatusDisplay = (status) => {
     return item ? item.label : (status || "Pending");
 };
 
-// a counter sale made from the admin POS (OnlineOrder.orderSource = "POS")
-const isPosOrder = (o) => o?.orderSource === "POS";
-const matchesChannel = (o, channel) => channel === "all" || (channel === "pos" ? isPosOrder(o) : !isPosOrder(o));
-
 export const isSalesMetricStatus = (status) => {
     if (!status) return false;
     const s = String(status).toLowerCase().replace(/[\s\-_]/g, '');
@@ -287,8 +283,6 @@ const Order = () => {
     const [searchTerm, setSearchTerm] = useState(initialSearch);
     const [statusFilter, setStatusFilter] = useState(initialStatus);
     const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
-    // sales channel: online orders vs counter sales from the admin POS
-    const [channelFilter, setChannelFilter] = useState(searchParams?.get("channel") || "all");
     const [currentPage, setCurrentPage] = useState(1);
     const [isFilterExpanded, setIsFilterExpanded] = useState(false);
     const [, setCurrentTick] = useState(0);
@@ -491,10 +485,10 @@ const Order = () => {
     // SWR fetch for paginated structure (triggers correctly)
     const {
         mutate
-    } = useOrders(currentPage, RECORDS_PER_PAGE, searchTerm, statusFilter, paymentStatusFilter);
+    } = useOrders(currentPage, RECORDS_PER_PAGE, searchTerm, statusFilter, paymentStatusFilter, "online");
 
     // Global orders for correct stats calculation and client-side filtering/pagination
-    const { data: allOrders = [], isLoading, error, mutate: mutateAllOrders } = useOrders(1, 10000);
+    const { data: allOrders = [], isLoading, error, mutate: mutateAllOrders } = useOrders(1, 10000, "", "", "", "online");
 
     // Global customers query to check status for blocking/unblocking context
     const { data: customersList = [] } = useCustomers(1, 10000);
@@ -967,15 +961,13 @@ const Order = () => {
         setStartDate("");
         setEndDate("");
         setOrderLimit("all");
-        setChannelFilter("all");
         setCurrentPage(1);
     };
 
-    const hasActiveFilters = channelFilter !== "all" || searchTerm || statusFilter !== "all" || paymentStatusFilter !== "all" || paymentMethodFilter !== "all" || startDate || endDate || orderLimit !== "all";
+    const hasActiveFilters = searchTerm || statusFilter !== "all" || paymentStatusFilter !== "all" || paymentMethodFilter !== "all" || startDate || endDate || orderLimit !== "all";
 
     const activeFilterCount = useMemo(() => {
         let count = 0;
-        if (channelFilter !== "all") count++;
         if (searchTerm) count++;
         if (statusFilter !== "all") count++;
         if (paymentStatusFilter !== "all") count++;
@@ -984,7 +976,7 @@ const Order = () => {
         if (endDate) count++;
         if (orderLimit !== "all") count++;
         return count;
-    }, [channelFilter, searchTerm, statusFilter, paymentStatusFilter, paymentMethodFilter, startDate, endDate, orderLimit]);
+    }, [searchTerm, statusFilter, paymentStatusFilter, paymentMethodFilter, startDate, endDate, orderLimit]);
 
     // Get unique status and payment status values for filter options from global data
     const statusOptions = useMemo(() => {
@@ -1052,9 +1044,9 @@ const Order = () => {
                 if (orderTime < limitTime) matchesDate = false;
             }
 
-            return matchesChannel(order, channelFilter) && matchesSearch && matchesStatus && matchesPaymentStatus && matchesPaymentMethod && matchesDate;
+            return matchesSearch && matchesStatus && matchesPaymentStatus && matchesPaymentMethod && matchesDate;
         });
-    }, [allOrders, channelFilter, searchTerm, statusFilter, paymentStatusFilter, paymentMethodFilter, startDate, endDate, orderLimit]);
+    }, [allOrders, searchTerm, statusFilter, paymentStatusFilter, paymentMethodFilter, startDate, endDate, orderLimit]);
 
     /** Pagination hook client-side */
     const {
@@ -1102,7 +1094,6 @@ const Order = () => {
 
         allOrders.forEach(o => {
             if (!isSalesMetricStatus(o.status)) return;
-            if (!matchesChannel(o, channelFilter)) return;
 
             const dateStr = o.orderDate || o.createdAt;
             if (!dateStr) return;
@@ -1136,28 +1127,6 @@ const Order = () => {
             lastMonth: { val: lastMonthVal, count: lastMonthCount },
             allTime: { val: allTimeVal, count: allTimeCount }
         };
-    }, [allOrders, channelFilter]);
-
-    // online vs shop (POS) sales side by side, counted the same way as the cards above
-    const channelSplit = useMemo(() => {
-        const now = new Date();
-        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-        const blank = () => ({ today: { val: 0, count: 0 }, month: { val: 0, count: 0 }, all: { val: 0, count: 0 } });
-        const out = { online: blank(), pos: blank() };
-        allOrders.forEach((o) => {
-            if (!isSalesMetricStatus(o.status)) return;
-            const dateStr = o.orderDate || o.createdAt;
-            if (!dateStr) return;
-            const date = new Date(dateStr);
-            const val = parseFloat(o.grandTotal || 0) || 0;
-            const b = isPosOrder(o) ? out.pos : out.online;
-            const add = (k) => { b[k].val += val; b[k].count += 1; };
-            add("all");
-            if (date >= monthStart) add("month");
-            if (date >= todayStart) add("today");
-        });
-        return out;
     }, [allOrders]);
 
     const excludedStats = useMemo(() => {
@@ -1700,41 +1669,6 @@ const Order = () => {
                     <p className="text-xs text-slate-400">
                         Active Pipeline Orders · Revenue based on Delivered
                     </p>
-                </div>
-
-                {/* Sales channel: online vs shop (POS) */}
-                <div className="mb-4 flex flex-col lg:flex-row lg:items-stretch gap-2.5">
-                    <div className="flex shrink-0 rounded border border-slate-200 bg-white p-1 gap-1 self-start">
-                        {[
-                            { v: "all", label: "All sales" },
-                            { v: "online", label: "Online" },
-                            { v: "pos", label: "Shop (POS)" },
-                        ].map((t) => (
-                            <button
-                                key={t.v}
-                                type="button"
-                                onClick={() => { setChannelFilter(t.v); setCurrentPage(1); }}
-                                className={`px-3 py-1.5 rounded text-xs font-semibold transition cursor-pointer ${channelFilter === t.v ? "bg-secound text-white" : "text-slate-600 hover:bg-slate-100"}`}
-                            >
-                                {t.label}
-                            </button>
-                        ))}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1">
-                        {[
-                            { key: "online", title: "Online sales", data: channelSplit.online },
-                            { key: "pos", title: "Shop (POS) sales", data: channelSplit.pos },
-                        ].map((c) => (
-                            <div key={c.key} className="rounded border border-slate-200 bg-white px-3 py-2 flex items-center justify-between gap-3 text-xs">
-                                <span className="font-semibold text-slate-700 whitespace-nowrap">{c.title}</span>
-                                <div className="flex items-center gap-4 text-slate-500 tabular-nums">
-                                    <span>Today: <b className="text-slate-800">৳{c.data.today.val.toLocaleString()}</b> ({c.data.today.count})</span>
-                                    <span>This month: <b className="text-slate-800">৳{c.data.month.val.toLocaleString()}</b> ({c.data.month.count})</span>
-                                    <span className="hidden xl:inline">All time: <b className="text-slate-800">৳{c.data.all.val.toLocaleString()}</b> ({c.data.all.count})</span>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
                 </div>
 
                 {/* KPI Cards Grid */}
