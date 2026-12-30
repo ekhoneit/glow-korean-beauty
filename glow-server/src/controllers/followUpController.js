@@ -8,6 +8,14 @@ const agentTime = require('../services/agentTime');
 const { taskFieldsForOrder } = require('../utils/followUpSync');
 const distribution = require('../utils/orderDistribution');
 
+// order total after product discounts and redeemed points, without delivery (same every time it is read)
+function itemsNet(order) {
+  const items = order.orderItems || [];
+  if (!items.length) return Math.max(0, Number(order.grandTotal || 0) - Number(order.shippingCost || 0));
+  const lines = items.reduce((s, i) => s + Number(i.lineTotal || 0), 0);
+  return Math.max(0, Math.round((lines - Number(order.voucher_promo || 0)) * 100) / 100);
+}
+
 // Who handles the order after someone acts on it. On Click: whoever acted. On Assign / Auto: the
 // employee it was given to keeps it (a manager helping out does not take it away); the actions'
 // logs still record who did what, so Agent Performance stays right.
@@ -281,7 +289,7 @@ exports.getFollowUps = async (req, res) => {
     if (orderIds.length) {
       const rows = await prisma.onlineOrder.findMany({
         where: { id: { in: orderIds } },
-        select: { id: true, totalAmount: true, shippingCost: true, discount: true, grandTotal: true, paidAmount: true, dueAmount: true, paymentStatus: true, advanceAmount: true, advanceMethod: true, advanceReference: true, status: true, shipment: { select: { status: true } }, shippingAddress: { select: { recipientName: true, phoneNumber: true, address: true, upazila: true, district: true } } },
+        select: { id: true, totalAmount: true, shippingCost: true, discount: true, voucher_promo: true, grandTotal: true, paidAmount: true, orderItems: { select: { lineTotal: true } }, dueAmount: true, paymentStatus: true, advanceAmount: true, advanceMethod: true, advanceReference: true, status: true, shipment: { select: { status: true } }, shippingAddress: { select: { recipientName: true, phoneNumber: true, address: true, upazila: true, district: true } } },
       });
       for (const r of rows) {
         payments.set(r.id, {
@@ -289,6 +297,8 @@ exports.getFollowUps = async (req, res) => {
           shippingCost: r.shippingCost === null ? null : Number(r.shippingCost),
           discount: Number(r.discount || 0),
           grandTotal: Number(r.grandTotal || 0),
+          // what the products cost after their own discounts (the confirm total starts here)
+          itemsNet: itemsNet(r),
           paidAmount: Number(r.paidAmount || 0),
           dueAmount: Number(r.dueAmount ?? r.grandTotal ?? 0),
           paymentStatus: r.paymentStatus,
@@ -728,18 +738,18 @@ exports.convertFollowUpToOrder = async (req, res) => {
     if (task.orderId) {
       const existingOrder = await prisma.onlineOrder.findUnique({
         where: { id: task.orderId },
+        include: { orderItems: { select: { lineTotal: true } } },
       });
       if (existingOrder) {
-        const discountVal = Number(specialDiscount || 0);
+        const specialVal = Math.max(0, Number(specialDiscount || 0));
         const shippingVal = freeDelivery
           ? 0
           : Number(existingOrder.shippingCost ?? 80);
-        const newGrand = Math.max(
-          0,
-          Number(existingOrder.totalAmount || existingOrder.grandTotal) +
-            shippingVal -
-            discountVal
-        );
+        // products keep their own discount; the special discount comes on top of it
+        const net = itemsNet(existingOrder);
+        const productDiscount = Math.max(0, Number(existingOrder.totalAmount || 0) - net - Number(existingOrder.voucher_promo || 0));
+        const discountVal = productDiscount + specialVal;
+        const newGrand = Math.max(0, net + shippingVal - specialVal);
         const confirmFields = await confirmStamp(req, existingOrder, "Confirmed", "FOLLOW_UP", agentName);
         await prisma.$transaction(async (tx) => {
           const confirmed = await tx.onlineOrder.update({

@@ -490,7 +490,7 @@ function FollowUpContent() {
     if (selectedTask.orderId && op) {
       const shipping = freeDelivery ? 0 : Number(op.shippingCost ?? 80);
       return {
-        total: Math.max(0, round2(Number(op.totalAmount || op.grandTotal || 0) + shipping - discount)),
+        total: Math.max(0, round2(Number(op.itemsNet ?? Math.max(0, Number(op.grandTotal || 0) - Number(op.shippingCost || 0))) + shipping - discount)),
         otherPaid: Math.max(0, round2(Number(op.paidAmount || 0) - Number(op.advanceAmount || 0))),
       };
     }
