@@ -70,9 +70,17 @@ const POSPage = () => {
 
     // Normalized Products
     const products = useMemo(() => {
-        if (Array.isArray(rawProducts)) return rawProducts;
-        if (rawProducts?.products && Array.isArray(rawProducts.products)) return rawProducts.products;
-        return [];
+        const list = Array.isArray(rawProducts) ? rawProducts
+            : (Array.isArray(rawProducts?.products) ? rawProducts.products : []);
+        // a combo keeps no stock of its own: the component that runs out first decides how many can be sold
+        return list.map((p) => {
+            if (p?.productType !== "combo" || !Array.isArray(p.comboItems) || !p.comboItems.length) return p;
+            const sets = Math.min(...p.comboItems.map((ci) => {
+                const per = Math.max(1, Number(ci.quantity) || 1);
+                return Math.max(0, Math.floor((Number(ci.product?.quantity) || 0) / per));
+            }));
+            return { ...p, quantity: sets };
+        });
     }, [rawProducts]);
 
     // Normalized Customers
