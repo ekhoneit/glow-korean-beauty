@@ -83,14 +83,45 @@ async function ensureSubCategory(path, cache) {
     return sub.id;
 }
 
-// copy a picture to our Cloudinary (unsigned preset) so the product keeps it even if the old site goes away
+// copy a picture to our Cloudinary (unsigned preset) so the product keeps it even if the old site goes away.
+// The saved link asks Cloudinary for a light WebP (max 1200px, auto quality) of at most 200 KB.
+const MAX_IMAGE_BYTES = 200 * 1024;
+const WEBP_STEPS = [
+    'f_webp,q_auto:good,c_limit,w_1200',
+    'f_webp,q_auto:eco,c_limit,w_1200',
+    'f_webp,q_auto:eco,c_limit,w_1000',
+    'f_webp,q_auto:low,c_limit,w_800',
+];
+
+async function sizeOf(url) {
+    try {
+        const r = await axios.head(url, { timeout: 30000 });
+        return Number(r.headers['content-length']) || null;
+    } catch {
+        return null;
+    }
+}
+
+// the first WebP step that is 200 KB or less (Cloudinary makes each one the first time it is asked for)
+async function lightWebp(secureUrl) {
+    if (!secureUrl.includes('/image/upload/')) return secureUrl;
+    let last = secureUrl;
+    for (const step of WEBP_STEPS) {
+        last = secureUrl.replace('/image/upload/', `/image/upload/${step}/`);
+        const bytes = await sizeOf(last);
+        if (bytes !== null && bytes <= MAX_IMAGE_BYTES) return last;
+        if (bytes === null) return last; // size unknown: the light link is still far smaller than the original
+    }
+    return last;
+}
+
 async function copyImage(url, conn) {
     const cfg = conn.settings || {};
-    if (!conn.copyImages || !cfg.cloudName || !cfg.uploadPreset || !/^https?:\/\//i.test(url)) return url;
+    if (!url || !conn.copyImages || !cfg.cloudName || !cfg.uploadPreset || !/^https?:\/\//i.test(url)) return url;
     try {
         const form = new URLSearchParams({ file: url, upload_preset: cfg.uploadPreset });
         const { data } = await axios.post(`https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/upload`, form, { timeout: 60000 });
-        return data.secure_url || url;
+        return data.secure_url ? await lightWebp(data.secure_url) : url;
     } catch {
         return url;
     }
@@ -117,6 +148,14 @@ async function upsertProduct(conn, p, ctx) {
     if (!product || JSON.stringify(oldMeta.src || []) !== JSON.stringify(srcList)) {
         images = [];
         for (const u of srcList) images.push(await copyImage(u, conn));
+    }
+
+    // variant pictures: copied (outside the transaction) only for variants not brought in before
+    const variantImages = {};
+    for (const v of p.variants) {
+        if (!v.image) continue;
+        const known = await getLink(conn.id, 'VARIANT', v.externalId);
+        if (!known) variantImages[v.externalId] = await copyImage(v.image, conn);
     }
 
     const subCategoryId = await ensureSubCategory(p.categoryPath, ctx.cats);
@@ -170,7 +209,7 @@ async function upsertProduct(conn, p, ctx) {
                 price: v.salePrice,
                 regularPrice: v.regularPrice > v.salePrice ? v.regularPrice : null,
                 attributes: v.attributes,
-                ...(v.image ? { image: v.image } : {}),
+                ...(variantImages[v.externalId] && (!local || !local.image) ? { image: variantImages[v.externalId] } : {}),
             };
             if (local) {
                 await tx.productVariant.update({ where: { id: local.id }, data: { ...data, ...(conn.syncStock && v.stock !== null ? { quantity: v.stock } : {}) } });

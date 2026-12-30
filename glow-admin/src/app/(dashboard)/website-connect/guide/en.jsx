@@ -128,7 +128,7 @@ export default function GuideEn({ toggle }) {
           <li>If a product with the same <b>SKU</b> is already here, it is linked instead of making a new one.</li>
           <li>Draft products on the website arrive hidden here.</li>
           <li>With <b>Sync stock too</b> off, stock comes in once and then stays — run stock from here.</li>
-          <li>With <b>Copy product pictures here</b> on, pictures are copied to this admin&apos;s storage and stay even if the old site goes away.</li>
+          <li>With <b>Copy product pictures here</b> on, pictures are copied to this admin&apos;s Cloudinary as light, clear WebP (under 200 KB) and stay even if the old site goes away.</li>
           <li>A sub category, pictures (unless the site&apos;s pictures change) and on/off state changed by hand here are not overwritten by a sync.</li>
         </ul>
       </Section>
