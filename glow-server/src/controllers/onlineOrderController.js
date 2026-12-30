@@ -785,7 +785,9 @@ const createOrder = async (req, res) => {
         // ============================================
         // LIVE FOLLOW-UP QUEUE SYNC (Move Failed Order -> Pending Confirmation)
         // ============================================
-        try {
+        // a POS counter sale is already paid and handed over: no confirmation call, no fraud check
+        const isPosOrder = completeOrder.orderSource === 'POS';
+        if (!isPosOrder && completeOrder.status === 'Pending') try {
             const ordPhone = completeOrder.customer?.phone || completeOrder.shippingAddress?.phoneNumber || "";
             // Failed-order tasks store the phone as local 01XXXXXXXXX, while customers may
             // type +880/880 prefixes — match every variant so the task is always cleared.
@@ -843,7 +845,7 @@ const createOrder = async (req, res) => {
         require('../utils/orderDistribution').autoDistribute({ force: true });
 
         // Courier fraud check in the background: ready when the team opens the order
-        require('../services/courier/fraudCheckService').checkInBackground(
+        if (!isPosOrder) require('../services/courier/fraudCheckService').checkInBackground(
             completeOrder.customer?.phone || completeOrder.shippingAddress?.phoneNumber,
             completeOrder.id
         );

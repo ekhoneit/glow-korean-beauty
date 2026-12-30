@@ -389,6 +389,8 @@ const performFollowUpSync = async () => {
     const orders = [...recentOrders, ...repeatDue].filter((o) => (seen.has(o.id) ? false : seen.add(o.id)));
 
     for (const ord of orders) {
+      // POS counter sales are walk-in customers on the shop's own phone: nobody to call
+      if (ord.orderSource === "POS") continue;
       const addr = ord.shippingAddress || {};
       const phone = ord.customer?.phone || addr.phoneNumber || addr.phone || "N/A";
       const name = ord.customer?.fullName || addr.recipientName || addr.fullName || "Customer";
