@@ -76,8 +76,11 @@ app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors());
 // Keep the raw bytes for the Steadfast webhook: its X-Signature is an HMAC of the exact body
 app.use(express.json({
+  limit: '5mb',
   verify: (req, _res, buf) => {
     if (req.originalUrl && req.originalUrl.startsWith('/api/shipments/webhook')) req.rawBody = buf;
+    // WooCommerce signs the exact body of its webhooks (Website Connect)
+    if (req.originalUrl && req.originalUrl.startsWith('/api/v1/webhooks')) req.rawBody = buf;
   },
 }));
 app.use(morgan('dev'));
@@ -124,6 +127,9 @@ app.use('/api/stock-locations', stockLocationRoutes);
 app.use('/api/employee-sales', employeeSaleRoutes);
 app.use('/api/follow-ups', followUpRoutes);
 app.use('/api/order-distribution', require('./routes/orderDistributionRoutes'));
+// Website Connect: the client's own website (WooCommerce / Next.js / Node) sends products and orders here
+app.use('/api/integrations', require('./routes/integrationRoutes').admin);
+app.use('/api/v1', require('./routes/integrationRoutes').v1);
 app.use('/api/landing-page', landingPageRoutes);
 app.use('/api/ai', aiRoutes);
 

@@ -101,6 +101,9 @@ process.on('uncaughtException', (err) => {
   console.log(`[ads-auto-sync] enabled — every ${minutes} min`);
 })();
 
+// ---- Website Connect: missed orders from the client's website + order status back to it (INTEGRATION_SYNC=off stops it) ----
+require('./services/integrations/importer').start();
+
 // ---- Make sure newer permissions (e.g. packaging.*) exist on every deployed store ----
 require('./utils/defaultAccountHeads')
   .ensureAccountHeads(require('./utils/db'))

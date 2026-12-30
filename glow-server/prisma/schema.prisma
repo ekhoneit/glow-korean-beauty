@@ -2076,3 +2076,79 @@ model StockLocation {
   @@unique([type, name])
   @@map("StockLocations")
 }
+
+// ---- Website Connect: the client's own website (WooCommerce / Next.js / Node) sends its products and orders here ----
+model StoreConnection {
+  id                   Int       @id @default(autoincrement())
+  name                 String
+  // WOOCOMMERCE | CUSTOM (Next.js / Node / any site that gives JSON)
+  platform             String
+  baseUrl              String
+  consumerKey          String?
+  consumerSecret       String?
+  // CUSTOM: where we read products / orders, and the header their API wants (e.g. "Authorization: Bearer xxx")
+  productsUrl          String?
+  ordersUrl            String?
+  authHeader           String?
+  // their site sends orders to /api/v1 with this key; we sign what we send them with webhookSecret
+  apiKey               String    @unique
+  webhookSecret        String
+  // CUSTOM: we tell their site when an order's status changes
+  statusWebhookUrl     String?
+  syncStock            Boolean   @default(true)
+  copyImages           Boolean   @default(true)
+  pushStatus           Boolean   @default(true)
+  autoOrderSyncMinutes Int       @default(10)
+  statusMap            Json?
+  // { cloudName, uploadPreset } for copying their product images to our Cloudinary
+  settings             Json?
+  isActive             Boolean   @default(true)
+  lastProductSyncAt    DateTime?
+  lastOrderSyncAt      DateTime?
+  lastOrderReceivedAt  DateTime?
+  lastError            String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  links ExternalLink[]
+  logs  IntegrationSyncLog[]
+}
+
+// which product / variant / order here is which one on the client's site
+model ExternalLink {
+  id             Int             @id @default(autoincrement())
+  connectionId   Int
+  connection     StoreConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  // PRODUCT | VARIANT | ORDER
+  kind           String
+  externalId     String
+  localId        Int
+  externalNumber String?
+  lastStatusSent String?
+  // PRODUCT: source image URLs and the copies we made, so a re-sync does not upload them again
+  meta           Json?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([connectionId, kind, externalId])
+  @@index([kind, localId])
+}
+
+model IntegrationSyncLog {
+  id           Int             @id @default(autoincrement())
+  connectionId Int
+  connection   StoreConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  // PRODUCTS | ORDERS | ORDER_IN | STATUS
+  type         String
+  // MANUAL | AUTO | WEBHOOK | API
+  trigger      String
+  ok           Boolean         @default(true)
+  created      Int             @default(0)
+  updated      Int             @default(0)
+  skipped      Int             @default(0)
+  failed       Int             @default(0)
+  message      String?
+  createdAt    DateTime        @default(now())
+
+  @@index([connectionId, createdAt])
+}

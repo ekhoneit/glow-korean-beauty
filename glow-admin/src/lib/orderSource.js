@@ -9,6 +9,7 @@ export const ORDER_SOURCES = [
     { value: "TELESALES", label: "Telesales", color: "#0891b2", manual: true },
     { value: "MESSENGER", label: "Messenger", color: "#7c3aed", manual: true },
     { value: "WHATSAPP", label: "WhatsApp", color: "#22c55e", manual: true },
+    { value: "WEBSITE", label: "Connected website", color: "#B88348" },
     { value: "OTHERS", label: "Others", color: "#94a3b8", manual: true },
     { value: "UNKNOWN", label: "Not recorded", color: "#cbd5e1" },
 ];

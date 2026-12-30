@@ -34,6 +34,7 @@ import {
   Scissors,
   Settings,
   Settings2,
+  PlugZap,
   Shield,
   ShieldCheck,
   ShoppingCart,
@@ -228,6 +229,7 @@ export const NAVIGATION_ITEMS = [
       { name: "Enquiries", href: "/enquiry-us", icon: MailQuestion, permission: "enquiry_us.view" },
     ]
   },
+  { id: "website-connect", name: "Website Connect", href: "/website-connect", icon: PlugZap, section: "Storefront", permission: ["integrations.view", "integrations.manage"] },
 
   // ----- FINANCE -----
   {

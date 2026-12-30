@@ -161,6 +161,9 @@ const ALL_PERMISSIONS = [
     { module: "all_orders", action: "assign_orders", slug: "all_orders.assign" },
     // General Settings (kept apart from All Orders)
     { module: "general_settings", action: "order_distribution", slug: "general_settings.order_distribution" },
+    // Website Connect: the client's own website (WooCommerce / Next.js) — products, orders, API keys
+    { module: "integrations", action: "view", slug: "integrations.view" },
+    { module: "integrations", action: "manage", slug: "integrations.manage" },
     { module: "employee_sale", action: "view", slug: "employee_sale.view" },
     { module: "employee_sale", action: "create", slug: "employee_sale.create" },
     { module: "employee_sale", action: "cancel", slug: "employee_sale.cancel" },

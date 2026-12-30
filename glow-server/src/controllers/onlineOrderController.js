@@ -157,7 +157,8 @@ const createOrder = async (req, res) => {
         // ============================================
         try {
             const storeSetting = await prisma.storeSetting.findUnique({ where: { id: 1 } });
-            const isDuplicateCheckActive = storeSetting ? storeSetting.checkDuplicateOrder !== false : true;
+            // orders from the client's connected website were already accepted there
+            const isDuplicateCheckActive = !req.externalOrder && (storeSetting ? storeSetting.checkDuplicateOrder !== false : true);
 
             if (isDuplicateCheckActive) {
                 const windowHours = storeSetting?.duplicateOrderWindowHours || 24;
@@ -369,8 +370,8 @@ const createOrder = async (req, res) => {
         }
 
         // Storefront orders: item prices (product discount + live campaign) come from the server, not the browser.
-        // Admin / POS orders and landing-page offers keep the prices they were given.
-        if (validatedItems.length && !isLandingPageOrder && !(await isAdminRequest(req))) {
+        // Admin / POS orders, landing-page offers and orders from a connected website keep the prices they were given.
+        if (validatedItems.length && !isLandingPageOrder && !req.externalOrder && !(await isAdminRequest(req))) {
             const { lineDelta, regularDelta } = await priceStoreItems(validatedItems);
             if (lineDelta || regularDelta) {
                 totalAmount = Math.max(0, parseFloat(totalAmount || 0) + regularDelta);
