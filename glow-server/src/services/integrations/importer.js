@@ -512,7 +512,9 @@ async function tick() {
     try {
         const conns = await prisma.storeConnection.findMany({ where: { isActive: true } });
         for (const conn of conns) {
-            const due = conn.autoOrderSyncMinutes > 0 &&
+            // a site without an order list (plain WordPress / API-only) sends its orders itself: nothing to read
+            const canRead = conn.platform === 'WOOCOMMERCE' || Boolean(conn.ordersUrl);
+            const due = canRead && conn.autoOrderSyncMinutes > 0 &&
                 (!conn.lastOrderSyncAt || Date.now() - conn.lastOrderSyncAt.getTime() >= conn.autoOrderSyncMinutes * 60000);
             if (due && !running.has(`${conn.id}:ORDERS`)) await syncOrders(conn, { trigger: 'AUTO' }).catch(() => {});
             await safePushStatuses(conn).catch(() => {});
