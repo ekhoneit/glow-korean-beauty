@@ -244,6 +244,15 @@ const localPhone = (p) => {
 async function resolveLine(conn, it) {
     let productId = null;
     let productVariantId = null;
+    // picked from this admin's catalog (WordPress plugin order form)
+    if (it.localVariantId) {
+        const v = await prisma.productVariant.findUnique({ where: { id: it.localVariantId }, select: { id: true, productId: true } });
+        if (v) { productVariantId = v.id; productId = v.productId; }
+    }
+    if (!productId && it.localProductId) {
+        const p = await prisma.product.findFirst({ where: { id: it.localProductId, deletedAt: null }, select: { id: true } });
+        if (p) productId = p.id;
+    }
     if (it.externalVariantId) {
         const l = await getLink(conn.id, 'VARIANT', it.externalVariantId);
         if (l) {
@@ -265,6 +274,11 @@ async function resolveLine(conn, it) {
             const p = await prisma.product.findFirst({ where: { sku: it.sku, deletedAt: null }, select: { id: true } });
             if (p) productId = p.id;
         }
+    }
+    // a form that only has the product name (WordPress forms)
+    if (!productId && it.name && !it.externalProductId) {
+        const p = await prisma.product.findFirst({ where: { productName: { equals: it.name, mode: 'insensitive' }, deletedAt: null }, select: { id: true } });
+        if (p) productId = p.id;
     }
     if (!productId) {
         const p = await prisma.product.create({
@@ -336,16 +350,25 @@ async function importOrder(conn, o, { trigger = 'AUTO' } = {}) {
     });
 
     const items = [];
+    let pricedHere = false;
     for (const it of o.items) {
         const { productId, productVariantId } = await resolveLine(conn, it);
+        let unit = it.unitPrice;
+        // no price sent (WordPress form): the product's price in this admin
+        if (!(unit > 0)) {
+            const v = productVariantId ? await prisma.productVariant.findUnique({ where: { id: productVariantId }, select: { price: true } }) : null;
+            const p = v ? null : await prisma.product.findUnique({ where: { id: productId }, select: { price: true } });
+            unit = num(v?.price ?? p?.price);
+            pricedHere = true;
+        }
         items.push({
             productId, productVariantId, sku: it.sku || null,
-            quantity: it.quantity, unitPrice: it.unitPrice, price: it.unitPrice,
-            discount: 0, tax: 0, lineTotal: Math.round(it.unitPrice * it.quantity * 100) / 100,
+            quantity: it.quantity, unitPrice: unit, price: unit,
+            discount: 0, tax: 0, lineTotal: Math.round(unit * it.quantity * 100) / 100,
         });
     }
     const subtotal = items.reduce((s, i) => s + i.lineTotal, 0);
-    const grand = o.total > 0 ? o.total : Math.max(0, subtotal + o.shippingCost - o.discount);
+    const grand = o.total > 0 && !pricedHere ? o.total : Math.max(0, subtotal + o.shippingCost - o.discount);
     const paid = o.paid ? grand : 0;
     // what the customer wrote at checkout + where the order came from (internal note: never sent to the courier)
     const note = [`[Website: ${conn.name} #${o.number}]`, o.note ? `Customer note: ${o.note}` : ''].filter(Boolean).join('\n');

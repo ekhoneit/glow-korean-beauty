@@ -13,7 +13,8 @@ import { usePermission } from "@/context/PermissionProvider";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
 
-const PLATFORM_LABEL = { WOOCOMMERCE: "WooCommerce (WordPress)", CUSTOM: "Next.js / Node / অন্য ওয়েবসাইট" };
+const PLATFORM_LABEL = { WP_PLUGIN: "WordPress প্লাগইন (WooCommerce / WordPress)", WOOCOMMERCE: "WooCommerce (key দিয়ে, প্লাগইন ছাড়া)", CUSTOM: "Next.js / Node / অন্য ওয়েবসাইট" };
+const PLUGIN_ZIP = "/downloads/store-admin-connect.zip";
 
 const when = (d) => (d ? new Date(d).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 
@@ -55,7 +56,7 @@ function Toggle({ checked, onChange, label, hint }) {
 }
 
 const EMPTY = {
-  name: "", platform: "WOOCOMMERCE", baseUrl: "", consumerKey: "", consumerSecret: "",
+  name: "", platform: "WP_PLUGIN", baseUrl: "", consumerKey: "", consumerSecret: "",
   productsUrl: "", ordersUrl: "", authHeader: "", statusWebhookUrl: "",
   autoOrderSyncMinutes: 10, syncStock: true, copyImages: true, pushStatus: true, isActive: true,
 };
@@ -65,6 +66,7 @@ function ConnectionForm({ initial, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v?.target ? v.target.value : v }));
   const isWoo = f.platform === "WOOCOMMERCE";
+  const isPlugin = f.platform === "WP_PLUGIN";
 
   const save = async (e) => {
     e.preventDefault();
@@ -103,8 +105,9 @@ function ConnectionForm({ initial, onClose, onSaved }) {
             <input className={inputCls} value={f.name} onChange={set("name")} placeholder="Main Website" />
           </Field>
 
-          <Field label="ওয়েবসাইট কোন ধরনের?" hint="WordPress এ WooCommerce থাকলে WooCommerce। Next.js / Node / Laravel বা নিজের বানানো সাইট হলে দ্বিতীয়টা। পরে বদলানো যায় না।">
+          <Field label="ওয়েবসাইট কোন ধরনের?" hint="WordPress সাইট (WooCommerce থাকুক বা না থাকুক) হলে WordPress প্লাগইন — সবচেয়ে সহজ। প্লাগইন দিতে না চাইলে WooCommerce (key দিয়ে)। Next.js / Node / নিজের বানানো সাইট হলে শেষেরটা। পরে বদলানো যায় না।">
             <select className={inputCls} value={f.platform} onChange={set("platform")} disabled={Boolean(initial?.id)}>
+              <option value="WP_PLUGIN">{PLATFORM_LABEL.WP_PLUGIN}</option>
               <option value="WOOCOMMERCE">{PLATFORM_LABEL.WOOCOMMERCE}</option>
               <option value="CUSTOM">{PLATFORM_LABEL.CUSTOM}</option>
             </select>
@@ -114,7 +117,17 @@ function ConnectionForm({ initial, onClose, onSaved }) {
             <input className={inputCls} value={f.baseUrl} onChange={set("baseUrl")} placeholder="https://www.example.com" />
           </Field>
 
-          {isWoo ? (
+          {isPlugin ? (
+            <div className="p-3 rounded border border-amber-200 bg-amber-50 text-[11.5px] text-amber-900 leading-relaxed space-y-1.5">
+              <p>সেভ করার পর:</p>
+              <ol className="list-decimal pl-4 space-y-1">
+                <li>প্লাগইন ডাউনলোড করুন: <a href={PLUGIN_ZIP} download className="font-semibold text-primary underline">store-admin-connect.zip</a></li>
+                <li>WordPress → <b>Plugins → Add New → Upload Plugin</b> → zip দিয়ে Install → <b>Activate</b>।</li>
+                <li>WordPress → <b>Settings → Store Admin Connect</b> এ এই পেজের <b>API base URL</b> (শেষে /api/v1 ছাড়া) আর <b>API key</b> বসিয়ে সেভ করুন। ধরন (WooCommerce / শুধু WordPress) সেখানেই বেছে নেবেন।</li>
+              </ol>
+              <p>বাকি লিংক আর secret প্লাগইন নিজে বসিয়ে নেয়।</p>
+            </div>
+          ) : isWoo ? (
             <>
               <div className="p-3 rounded border border-amber-200 bg-amber-50 text-[11.5px] text-amber-900 leading-relaxed">
                 WordPress অ্যাডমিনে যান: <b>WooCommerce → Settings → Advanced → REST API → Add key</b>। Permission <b>Read/Write</b> দিয়ে key বানান। যে ২টি key দেবে (ck_… আর cs_…) নিচে বসান।
@@ -323,11 +336,21 @@ function ConnectionCard({ c, canManage, onEdit, onChanged, onDeleted }) {
 
       {showKeys && (
         <div className="border-t border-slate-100 p-4 grid gap-3 md:grid-cols-2">
+          {c.platform === "WP_PLUGIN" && (
+            <>
+              <KeyRow label="Admin API URL (প্লাগইনে বসান)" value={API_URL} hint="WordPress → Settings → Store Admin Connect → Admin API URL ঘরে এটা।" />
+              <div className="text-[11.5px] text-slate-600">
+                <div className="text-[11px] font-semibold text-slate-600 mb-1">WordPress প্লাগইন</div>
+                <a href={PLUGIN_ZIP} download className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded bg-secound text-white text-[12px] font-semibold hover:opacity-90">store-admin-connect.zip ডাউনলোড</a>
+                <Hint>Plugins → Add New → Upload Plugin দিয়ে ইনস্টল করে Activate করুন। {c.statusWebhookUrl ? "প্লাগইন যুক্ত হয়েছে।" : "প্লাগইন এখনো যুক্ত হয়নি।"}</Hint>
+              </div>
+            </>
+          )}
           {isWoo && (
             <KeyRow label="Webhook delivery URL" value={webhookUrl} hint="WooCommerce → Settings → Advanced → Webhooks → Add webhook। Topic: Order created (আর আরেকটা Order updated)। Delivery URL এ এটা, Secret এ নিচের webhook secret। তাহলে অর্ডার সাথে সাথে চলে আসবে।" />
           )}
-          <KeyRow label="Webhook secret" value={c.webhookSecret} canManage={canManage} onRegenerate={() => regenerate("webhookSecret")} hint={isWoo ? "WooCommerce webhook এর Secret ঘরে এটা বসান।" : "স্ট্যাটাস পাঠালে X-Signature হেডারে এই secret দিয়ে সই করা থাকে — ওয়েবসাইট এটা দিয়ে যাচাই করবে।"} />
-          <KeyRow label="API key" value={c.apiKey} canManage={canManage} onRegenerate={() => regenerate("apiKey")} hint="ওয়েবসাইট নিজে অর্ডার / প্রোডাক্ট পাঠালে x-api-key হেডারে এটা দেবে। গোপন রাখুন — ব্রাউজারের কোডে নয়, শুধু সার্ভারে।" />
+          <KeyRow label="Webhook secret" value={c.webhookSecret} canManage={canManage} onRegenerate={() => regenerate("webhookSecret")} hint={isWoo ? "WooCommerce webhook এর Secret ঘরে এটা বসান।" : c.platform === "WP_PLUGIN" ? "প্লাগইন এটা নিজে নিয়ে নেয় — কোথাও বসাতে হবে না।" : "স্ট্যাটাস পাঠালে X-Signature হেডারে এই secret দিয়ে সই করা থাকে — ওয়েবসাইট এটা দিয়ে যাচাই করবে।"} />
+          <KeyRow label="API key" value={c.apiKey} canManage={canManage} onRegenerate={() => regenerate("apiKey")} hint="প্লাগইনের API key ঘরে, অথবা ওয়েবসাইট নিজে অর্ডার / প্রোডাক্ট পাঠালে x-api-key হেডারে এটা দেবে। গোপন রাখুন — ব্রাউজারের কোডে নয়, শুধু সার্ভারে।" />
           <KeyRow label="API base URL" value={`${API_URL}/api/v1`} hint="ডেভেলপারের জন্য: POST /orders, GET /orders/{id}, POST /products, GET /ping।" />
         </div>
       )}
@@ -397,7 +420,7 @@ export default function WebsiteConnectPage() {
   }, [anyRunning, load]);
 
   return (
-    <div className="space-y-5 max-w-5xl mx-auto pb-16">
+    <div className="space-y-5 pb-16">
       <div className="flex flex-col sm:flex-row sm:items-end gap-3">
         <div className="flex-1">
           <div className="flex items-center gap-2 text-primary text-[11px] font-semibold uppercase tracking-wider mb-1"><PlugZap size={13} /> Integration</div>

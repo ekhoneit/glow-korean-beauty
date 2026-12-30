@@ -23,6 +23,8 @@ admin.post("/:id/sync-orders", ...manage, wrap(c.syncOrders));
 const v1 = express.Router();
 v1.post("/webhooks/woocommerce/:id", wrap(c.wooWebhook));
 v1.get("/ping", wrap(c.apiKeyAuth), wrap(c.v1Ping));
+v1.post("/register", wrap(c.apiKeyAuth), wrap(c.v1Register));
+v1.get("/catalog", wrap(c.apiKeyAuth), wrap(c.v1Catalog));
 v1.post("/orders", wrap(c.apiKeyAuth), wrap(c.v1CreateOrder));
 v1.get("/orders/:externalId", wrap(c.apiKeyAuth), wrap(c.v1GetOrder));
 v1.post("/products", wrap(c.apiKeyAuth), wrap(c.v1UpsertProducts));

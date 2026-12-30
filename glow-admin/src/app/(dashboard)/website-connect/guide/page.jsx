@@ -22,7 +22,8 @@ const Steps = ({ children }) => <ol className="list-decimal pl-5 space-y-1.5">{c
 
 const TOC = [
   ["what", "১. এটা কী কাজ করে"],
-  ["woo", "২. WooCommerce (WordPress) ওয়েবসাইট যুক্ত করা"],
+  ["plugin", "★ WordPress প্লাগইন — সবচেয়ে সহজ উপায়"],
+  ["woo", "২. WooCommerce key দিয়ে যুক্ত করা (প্লাগইন ছাড়া)"],
   ["webhook", "৩. অর্ডার সাথে সাথে আনা (WooCommerce Webhook)"],
   ["products", "৪. প্রোডাক্ট সিঙ্ক"],
   ["orders", "৫. অর্ডার সিঙ্ক — কোনো অর্ডার মিস হবে না"],
@@ -34,7 +35,7 @@ const TOC = [
 
 export default function WebsiteConnectGuide() {
   return (
-    <div className="max-w-4xl mx-auto pb-16 space-y-4">
+    <div className="pb-16 space-y-4">
       <div>
         <Link href="/website-connect" className="inline-flex items-center gap-1 text-[12px] text-primary font-semibold hover:underline"><ArrowLeft size={13} /> Website Connect</Link>
         <div className="flex items-center gap-2 text-primary text-[11px] font-semibold uppercase tracking-wider mt-3 mb-1"><BookOpenText size={13} /> ব্যবহার নির্দেশিকা</div>
@@ -58,7 +59,35 @@ export default function WebsiteConnectGuide() {
         <p className="p-2.5 rounded border border-amber-200 bg-amber-50 text-[12px] text-amber-900">ওয়েবসাইট থেকে আসা অর্ডারের দাম ওয়েবসাইটে কাস্টমার যা দিয়েছে তাই থাকে — এখানকার ক্যাম্পেইন বা ডিসকাউন্ট দিয়ে দাম বদলায় না। অর্ডারের নোটে লেখা থাকে কোন ওয়েবসাইটের কত নম্বর অর্ডার। এই নোট শুধু ভেতরের, কুরিয়ারে যায় না।</p>
       </Section>
 
-      <Section id="woo" title="২. WooCommerce (WordPress) ওয়েবসাইট যুক্ত করা">
+      <Section id="plugin" title="★ WordPress প্লাগইন — সবচেয়ে সহজ উপায়">
+        <p>WordPress সাইট হলে (WooCommerce থাকুক বা না থাকুক) প্লাগইন দিন। কোনো key বা webhook হাতে বানাতে হয় না, আর অর্ডার পাঠাতে না পারলে প্লাগইন ৫ মিনিট পর পর আবার পাঠায় — অর্ডার হারায় না।</p>
+        <Steps>
+          <li>এখানে <b>ওয়েবসাইট যুক্ত করুন</b> → ধরন <b>WordPress প্লাগইন</b> → নাম আর ওয়েবসাইটের ঠিকানা দিয়ে সেভ।</li>
+          <li><a href="/downloads/store-admin-connect.zip" download className="text-primary font-semibold underline">store-admin-connect.zip</a> ডাউনলোড করুন।</li>
+          <li>WordPress → <b>Plugins → Add New → Upload Plugin</b> → zip বেছে Install → <b>Activate</b>।</li>
+          <li>WordPress → <b>Settings → Store Admin Connect</b>:
+            <ul className="list-disc pl-5 mt-1 space-y-1">
+              <li><b>ওয়েবসাইট কোন ধরনের?</b> — WooCommerce থাকলে <b>WooCommerce</b>, না থাকলে <b>শুধু WordPress</b>।</li>
+              <li><b>Admin API URL</b> আর <b>API key</b> — এখানে connection এর <b>Key ও সেটআপ লিংক</b> থেকে কপি করুন।</li>
+            </ul>
+          </li>
+          <li><b>সেভ করুন ও যুক্ত করুন</b> চাপুন। সবুজ &quot;যুক্ত&quot; দেখালে কাজ শেষ।</li>
+        </Steps>
+        <p className="pt-1"><b>WooCommerce মোডে</b></p>
+        <ul className="list-disc pl-5 space-y-1 text-[12.5px]">
+          <li>প্লাগইনের <b>সব প্রোডাক্ট এখনই পাঠান</b> বাটন একবার চাপুন — অথবা এখানকার <b>Product sync</b>। দুটোই একই কাজ করে।</li>
+          <li>এরপর অর্ডার হলে সাথে সাথে আসে, প্রোডাক্ট বানালে/বদলালে নিজে থেকে আসে। এখানে স্ট্যাটাস বদলালে WooCommerce অর্ডারও বদলায়।</li>
+        </ul>
+        <p className="pt-1"><b>শুধু WordPress মোডে</b> (WooCommerce নেই) — প্রোডাক্ট আর দাম এই অ্যাডমিন থেকে আসে। অর্ডার নেওয়ার দুই উপায়:</p>
+        <ul className="list-disc pl-5 space-y-1 text-[12.5px]">
+          <li><b>প্লাগইনের অর্ডার ফর্ম:</b> যেকোনো পেজে <K>[store_admin_order_form]</K> লিখুন — অ্যাডমিনের সব প্রোডাক্ট ড্রপডাউনে আসবে, দাম আর ডেলিভারি চার্জসহ মোট দেখাবে। একটি প্রোডাক্টের ল্যান্ডিং পেজে <K>[store_admin_order_form sku=&quot;SKU&quot;]</K>।</li>
+          <li><b>আপনার আগের ফর্ম:</b> Contact Form 7, Elementor Pro, WPForms বা Fluent Forms বেছে নিন, তারপর কোন ঘরে নাম, মোবাইল, ঠিকানা, প্রোডাক্ট আছে তার নাম মিলিয়ে দিন (প্রতিটা ঘরের নিচে বাংলায় লেখা আছে)। প্রোডাক্টের ঘরে অ্যাডমিনের প্রোডাক্টের <b>SKU বা হুবহু নাম</b> থাকতে হবে।</li>
+          <li>ঢাকার ভিতরে / বাইরে ডেলিভারি চার্জ প্লাগইনের সেটিংসে দিন।</li>
+        </ul>
+        <p className="text-[12px] text-slate-500">প্লাগইনের নিচে &quot;শেষ পাঠানো অর্ডার&quot; তালিকায় প্রতিটা অর্ডার অ্যাডমিনে গেছে কিনা, এখানকার অর্ডার নম্বর আর এখনকার স্ট্যাটাস দেখা যায়।</p>
+      </Section>
+
+      <Section id="woo" title="২. WooCommerce key দিয়ে যুক্ত করা (প্লাগইন ছাড়া)">
         <p><b>ধাপ ১ — WordPress এ key বানানো</b></p>
         <Steps>
           <li>WordPress অ্যাডমিনে লগইন করুন।</li>

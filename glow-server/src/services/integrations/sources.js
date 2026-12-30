@@ -182,6 +182,9 @@ function normalizeCustomOrder(o) {
         return {
             externalProductId: str(it.productId ?? it.product_id ?? it.id),
             externalVariantId: str(it.variantId ?? it.variant_id ?? it.variationId),
+            // WordPress plugin order form: the product picked from this admin's own catalog
+            localProductId: parseInt(it.localProductId) || null,
+            localVariantId: parseInt(it.localVariantId) || null,
             sku: str(it.sku),
             name: str(it.name || it.title),
             quantity: qty,

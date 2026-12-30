@@ -37,7 +37,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter), var(--font-manrope), sans-serif;
+  --font-sans: var(--font-inter), var(--font-hind-siliguri), var(--font-manrope), sans-serif;
   --font-inter: var(--font-inter);
   --font-manrope: var(--font-manrope);
   --font-hind-siliguri: var(--font-hind-siliguri), 'Hind Siliguri', sans-serif;
@@ -73,7 +73,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-inter), var(--font-manrope), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-inter), var(--font-hind-siliguri), var(--font-manrope), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -206,7 +206,7 @@ body {
 
 /* ---- Page titles: one size, one weight, everywhere ---- */
 .admin-main h1 {
-  font-family: var(--font-inter), system-ui, sans-serif !important;
+  font-family: var(--font-inter), var(--font-hind-siliguri), system-ui, sans-serif !important;
   font-size: 1.375rem !important;
   line-height: 1.85rem !important;
   font-weight: 700 !important;
@@ -221,7 +221,7 @@ body {
   -webkit-text-fill-color: #0f172a;
 }
 .admin-main .font-philosopher,
-.admin-main .font-exo { font-family: var(--font-inter), system-ui, sans-serif; }
+.admin-main .font-exo { font-family: var(--font-inter), var(--font-hind-siliguri), system-ui, sans-serif; }
 
 /* ---- Data tables: identical header + row treatment on every page ---- */
 .admin-main table thead,
@@ -274,7 +274,7 @@ body {
    Swal writes button colours inline (serialized as rgb()). Generic/off-brand
    colours are remapped to the theme; destructive reds are left untouched. */
 .swal2-container { z-index: 100000 !important; } /* always above drawers and modals */
-.swal2-popup { border-radius: 12px !important; font-family: var(--font-inter), system-ui, sans-serif !important; padding: 1.5rem 1.25rem 1.25rem !important; }
+.swal2-popup { border-radius: 12px !important; font-family: var(--font-inter), var(--font-hind-siliguri), system-ui, sans-serif !important; padding: 1.5rem 1.25rem 1.25rem !important; }
 .swal2-title { font-size: 1.2rem !important; font-weight: 700 !important; color: #0f172a !important; }
 .swal2-html-container { font-size: 0.9rem !important; color: #475569 !important; }
 .swal2-actions { gap: 0.5rem; }

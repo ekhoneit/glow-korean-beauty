@@ -4,7 +4,8 @@ const prisma = require('../utils/db');
 const importer = require('../services/integrations/importer');
 const src = require('../services/integrations/sources');
 
-const PLATFORMS = ['WOOCOMMERCE', 'CUSTOM'];
+// WP_PLUGIN: our WordPress plugin (WooCommerce or plain WordPress); it works like CUSTOM, the plugin fills its own links
+const PLATFORMS = ['WOOCOMMERCE', 'CUSTOM', 'WP_PLUGIN'];
 const newKey = (prefix) => `${prefix}_${crypto.randomBytes(24).toString('hex')}`;
 const mask = (v) => (v ? `${String(v).slice(0, 6)}••••${String(v).slice(-4)}` : '');
 const by = (req) => req.user?.name || req.user?.email || 'Admin';
@@ -169,6 +170,60 @@ async function v1Ping(req, res) {
     res.json({ success: true, connection: req.connection_.name });
 }
 
+// the WordPress plugin tells us its own links (status / products / orders) when it is set up
+async function v1Register(req, res) {
+    const conn = req.connection_;
+    const b = req.body || {};
+    const url = (v) => (typeof v === 'string' && /^https?:\/\/\S+$/i.test(v.trim()) ? v.trim() : null);
+    const mode = b.mode === 'wordpress' ? 'wordpress' : 'woocommerce';
+    const data = {
+        statusWebhookUrl: url(b.statusWebhookUrl),
+        // plain WordPress has no product / order list to read: products live in this admin, orders come from forms
+        productsUrl: mode === 'woocommerce' ? url(b.productsUrl) : null,
+        ordersUrl: mode === 'woocommerce' ? url(b.ordersUrl) : null,
+        authHeader: `X-Store-Admin-Key: ${conn.apiKey}`,
+        settings: { ...(conn.settings || {}), pluginMode: mode, pluginVersion: String(b.version || '').slice(0, 20), siteUrl: url(b.siteUrl) },
+        lastError: null,
+    };
+    await prisma.storeConnection.update({ where: { id: conn.id }, data });
+    await importer.log(conn, 'STATUS', 'API', {}, `WordPress plugin connected (${mode === 'wordpress' ? 'WordPress' : 'WooCommerce'} mode)`);
+    // the plugin keeps the secret to check the status messages we sign
+    res.json({ success: true, connection: conn.name, mode, webhookSecret: conn.webhookSecret });
+}
+
+// products of this admin, for the WordPress plugin's order form
+async function v1Catalog(req, res) {
+    const search = String(req.query.search || '').trim();
+    const rows = await prisma.product.findMany({
+        where: {
+            status: true, isArchived: false, deletedAt: null,
+            ...(search ? { OR: [{ productName: { contains: search, mode: 'insensitive' } }, { sku: { contains: search, mode: 'insensitive' } }] } : {}),
+        },
+        select: {
+            id: true, productName: true, sku: true, price: true, regularPrice: true, images: true, stockStatus: true,
+            productVariants: { select: { id: true, sku: true, price: true, regularPrice: true, attributes: true } },
+        },
+        orderBy: { productName: 'asc' },
+        take: Math.min(500, Math.max(1, parseInt(req.query.limit) || 300)),
+    });
+    res.json({
+        success: true,
+        data: rows.map((p) => ({
+            id: p.id,
+            name: p.productName,
+            sku: p.sku,
+            price: Number(p.price),
+            regularPrice: p.regularPrice ? Number(p.regularPrice) : null,
+            image: Array.isArray(p.images) ? p.images[0] || null : null,
+            inStock: p.stockStatus !== 'OUT_OF_STOCK',
+            variants: p.productVariants.map((v) => ({
+                id: v.id, sku: v.sku, price: Number(v.price),
+                label: v.attributes && typeof v.attributes === 'object' ? Object.values(v.attributes).filter(Boolean).join(' - ') : v.sku,
+            })),
+        })),
+    });
+}
+
 async function v1CreateOrder(req, res) {
     const conn = req.connection_;
     const o = src.normalizeCustomOrder(req.body || {});
@@ -264,5 +319,5 @@ async function wooWebhook(req, res) {
 
 module.exports = {
     list, create, update, remove, regenerate, test, syncProducts, syncOrders, logs,
-    apiKeyAuth, v1Ping, v1CreateOrder, v1GetOrder, v1UpsertProducts, wooWebhook,
+    apiKeyAuth, v1Ping, v1Register, v1Catalog, v1CreateOrder, v1GetOrder, v1UpsertProducts, wooWebhook,
 };
